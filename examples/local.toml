@@ -1,0 +1,16 @@
+# Disposable, isolated development nodes. Data disappears on stop.
+# Change to "defradb" or the absolute path of your installed executable.
+binary = "defra"
+refresh_seconds = 3
+
+[[nodes]]
+name = "alpha"
+url = "http://127.0.0.1:19181"
+rootdir = "~/.local/share/lazydefra/alpha"
+start_args = ["--no-p2p", "--no-keyring", "--development", "--store=memory"]
+
+[[nodes]]
+name = "beta"
+url = "http://127.0.0.1:19182"
+rootdir = "~/.local/share/lazydefra/beta"
+start_args = ["--no-p2p", "--no-keyring", "--development", "--store=memory"]

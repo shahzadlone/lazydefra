@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 244" role="img" aria-labelledby="title desc">
+  <title id="title">LazyDefra</title>
+  <desc id="desc">A terminal prompt on a stack of cyan database layers, connected to a constellation of peers.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".5"><stop stop-color="#0b1528"/><stop offset="1" stop-color="#10283a"/></linearGradient>
+    <linearGradient id="ice" x2="1" y2="1"><stop stop-color="#99ffdd"/><stop offset="1" stop-color="#52cdf7"/></linearGradient>
+    <linearGradient id="edge"><stop stop-color="#43d0e8" stop-opacity="0"/><stop offset="1" stop-color="#43d0e8" stop-opacity=".8"/></linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1.1" fill="#acd8eb" opacity=".12"/></pattern>
+    <clipPath id="card"><rect width="1120" height="244" rx="20"/></clipPath>
+    <g id="node"><circle r="11" fill="#184251" stroke="#4ce7d4" stroke-width="1.5"/><circle r="4" fill="#8effdf"/></g>
+    <path id="plate" d="M-71-6 -8-40 Q0-44 8-40 L71-6 Q81 0 71 6 L8 40 Q0 44-8 40 L-71 6 Q-81 0-71-6Z"/>
+  </defs>
+  <g clip-path="url(#card)">
+    <rect width="1120" height="244" fill="url(#sky)"/>
+    <rect width="1120" height="244" fill="url(#grid)"/>
+    <g fill="none" stroke="url(#edge)" stroke-width="1.8">
+      <path d="M645 93H771L831 33H929L1000 104H1140"/>
+      <path d="M601 146H787L848 207H993L1110 90"/>
+      <path d="M664 120H872L960 32H1142M872 120l88 88h184"/>
+      <path d="M712 177H888L1029 36V-6M886 253l88-88h165"/>
+    </g>
+    <use href="#node" x="831" y="33"/><use href="#node" x="872" y="120"/><use href="#node" x="993" y="207"/>
+    <use href="#node" x="1000" y="104"/><use href="#node" x="1078" y="165"/>
+    <circle cx="872" cy="120" r="24" stroke="#4ce7d4" stroke-width="1.5" fill="none" opacity=".42"/>
+    <g transform="translate(144 89)">
+      <use href="#plate" y="66" fill="#17445a" stroke="#49bcf2" stroke-width="3"/>
+      <use href="#plate" y="44" fill="#17637a" stroke="#54dce9" stroke-width="3"/>
+      <use href="#plate" y="22" fill="#16889a" stroke="#5de5dc" stroke-width="3"/>
+      <use href="#plate" fill="url(#ice)"/>
+      <path d="M-25-10 -10 0-25 10M1 10H24" fill="none" stroke="#092336" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g font-family="DejaVu Sans, sans-serif">
+      <text x="257" y="132" font-size="78" font-weight="700" letter-spacing="-4" fill="#f2f8ff">Lazy<tspan fill="url(#ice)">Defra</tspan></text>
+      <text x="263" y="179" font-family="DejaVu Sans Mono, monospace" font-size="17" letter-spacing="2.4" fill="#a0c7d9">DEFRADB IN YOUR TERMINAL<tspan fill="#68f3d8"> _</tspan></text>
+    </g>
+  </g>
+</svg>

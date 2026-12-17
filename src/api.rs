@@ -1,0 +1,249 @@
+use std::time::Duration;
+
+use anyhow::{Context, Result, bail, ensure};
+use reqwest::{Client, Response, StatusCode, redirect, retry};
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::config::Node;
+
+const MAX_BODY: usize = 2 * 1024 * 1024;
+const MAX_QUERY: usize = 256 * 1024;
+
+#[derive(Debug)]
+pub struct Item {
+    pub name: String,
+    pub detail: String,
+}
+
+pub fn client() -> Result<Client> {
+    Ok(Client::builder()
+        .connect_timeout(Duration::from_secs(2))
+        .timeout(Duration::from_secs(10))
+        .redirect(redirect::Policy::none())
+        .retry(retry::never())
+        .build()?)
+}
+
+async fn json(mut response: Response) -> Result<Value> {
+    let size = response.content_length().unwrap_or(0);
+    ensure!(size <= MAX_BODY as u64, "Response exceeds 2 MiB");
+    let mut body = Vec::with_capacity(size as usize);
+    while let Some(chunk) = response.chunk().await? {
+        ensure!(
+            body.len() + chunk.len() <= MAX_BODY,
+            "Response exceeds 2 MiB"
+        );
+        body.extend_from_slice(&chunk);
+    }
+    decode(response.status(), &body)
+}
+
+fn decode(status: StatusCode, body: &[u8]) -> Result<Value> {
+    let value = serde_json::from_slice(body);
+    if !status.is_success() {
+        match value {
+            Ok(value) => bail!("HTTP {status}: {}", serde_json::to_string_pretty(&value)?),
+            Err(_) => bail!("HTTP {status}: {:?}", String::from_utf8_lossy(body)),
+        }
+    }
+    value.context("Invalid DefraDB JSON response")
+}
+
+async fn get(client: &Client, node: &Node, path: &str) -> Result<(&'static str, Value)> {
+    let request = |api| client.get(format!("{}/api/{api}/{path}", node.url)).send();
+    let response = request("v1").await?;
+    if response.status() == StatusCode::NOT_FOUND {
+        Ok(("v0", json(request("v0").await?).await?))
+    } else {
+        Ok(("v1", json(response).await?))
+    }
+}
+
+pub async fn health(client: &Client, node: &Node) -> Result<String> {
+    let response = client
+        .get(format!("{}/health-check", node.url))
+        .timeout(Duration::from_secs(3))
+        .send()
+        .await?;
+    ensure!(
+        json(response).await? == "Healthy",
+        "Unexpected health response"
+    );
+
+    // Some nodes expose the health check but restrict the version endpoint.
+    let version = tokio::time::timeout(Duration::from_secs(2), get(client, node, "version")).await;
+    if let Ok(Ok((_, info))) = version
+        && let Some(text) = info
+            .get("release")
+            .or_else(|| info.get("version"))
+            .and_then(Value::as_str)
+        && !text.is_empty()
+        && !text.contains(char::is_control)
+    {
+        return Ok(text.chars().take(48).collect());
+    }
+    Ok("Healthy".into())
+}
+
+fn items(list: &Value) -> Result<Vec<Item>> {
+    let mut items = list
+        .as_array()
+        .context("Expected an array from DefraDB")?
+        .iter()
+        .map(|entry| {
+            let name = entry
+                .as_str()
+                .or_else(|| entry["Name"].as_str())
+                .filter(|name| !name.is_empty() && !name.contains(char::is_control))
+                .context("Missing or invalid item name")?;
+            Ok(Item {
+                name: name.to_owned(),
+                detail: serde_json::to_string_pretty(entry)?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    items.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    Ok(items)
+}
+
+pub async fn collections(client: &Client, node: &Node) -> Result<Vec<Item>> {
+    let (_, list) = get(client, node, "collections").await?;
+    // v0.20 returns {"collections":["Book"]}, even on its /api/v1 alias.
+    items(list.get("collections").unwrap_or(&list))
+}
+
+pub async fn peers(client: &Client, node: &Node) -> Result<Vec<Item>> {
+    let (_, list) = get(client, node, "p2p/active-peers").await?;
+    items(&list)
+}
+
+async fn execute(client: &Client, node: &Node, api: &str, query: &str) -> Result<String> {
+    #[derive(Serialize)]
+    struct Request<'a> {
+        query: &'a str,
+    }
+
+    ensure!(query.len() <= MAX_QUERY, "GraphQL query exceeds 256 KiB");
+    let response = client
+        .post(format!("{}/api/{api}/graphql", node.url))
+        .json(&Request { query })
+        .send()
+        .await?;
+    // A successful HTTP response can contain both partial data and errors.
+    Ok(serde_json::to_string_pretty(&json(response).await?)?)
+}
+
+pub async fn graphql(client: &Client, node: &Node, query: &str) -> Result<String> {
+    ensure!(
+        !node.readonly,
+        "Free-form GraphQL is disabled on read-only nodes"
+    );
+    // Probe the route without a query. Never replay a potentially mutating POST.
+    let probe = client
+        .head(format!("{}/api/v1/graphql", node.url))
+        .send()
+        .await?;
+    let api = if probe.status() == StatusCode::NOT_FOUND {
+        "v0"
+    } else {
+        "v1"
+    };
+    execute(client, node, api, query).await
+}
+
+fn identifier(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    matches!(bytes.next(), Some(b'A'..=b'Z' | b'a'..=b'z' | b'_'))
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+fn preview_query(collection: &str, schema: &Value) -> Result<String> {
+    let fields = schema["Fields"]
+        .as_array()
+        .context("Missing collection fields")?;
+    let mut query = format!("query {{ {collection}(limit: 10) {{ _docID");
+    // DefraDB encodes scalar and scalar-list kinds as integers, relations as objects.
+    for name in fields
+        .iter()
+        .filter(|field| field["Kind"].is_u64())
+        .filter_map(|field| field["Name"].as_str())
+        .filter(|name| *name != "_docID" && identifier(name))
+        .take(8)
+    {
+        query.push(' ');
+        query.push_str(name);
+    }
+    query.push_str(" } }");
+    Ok(query)
+}
+
+pub async fn inspect_collection(
+    client: &Client,
+    node: &Node,
+    collection: &str,
+    preview: bool,
+) -> Result<String> {
+    ensure!(identifier(collection), "Invalid GraphQL collection name");
+    let (api, list) = get(client, node, &format!("collections?name={collection}")).await?;
+    let legacy;
+    let schema = if list.get("collections").is_some() {
+        let url = format!("{}/api/{api}/collections/{collection}/describe", node.url);
+        legacy = json(client.get(url).send().await?).await?;
+        &legacy
+    } else {
+        list.as_array()
+            .and_then(|items| items.iter().find(|item| item["Name"] == collection))
+            .context("Collection no longer available")?
+    };
+    if !preview {
+        return Ok(serde_json::to_string_pretty(schema)?);
+    }
+    let query = preview_query(collection, schema)?;
+    execute(client, node, api, &query).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn collection_names_are_queryable_and_details_preserve_schema() {
+        let schema = json!({"Name": "Book", "Fields": [{"Name": "title", "Kind": 11}]});
+        let entries = items(&json!([schema])).unwrap();
+        assert_eq!(entries[0].name, "Book");
+        assert_eq!(
+            serde_json::from_str::<Value>(&entries[0].detail).unwrap(),
+            schema
+        );
+        assert_eq!(items(&json!(["Book"])).unwrap()[0].name, "Book");
+        assert!(items(&json!([{"VersionID": "unknown"}])).is_err());
+    }
+
+    #[test]
+    fn preview_excludes_relations_duplicate_doc_id_and_injected_fields() {
+        let schema = json!({"Fields": [
+            {"Name": "_docID", "Kind": 1},
+            {"Name": "author", "Kind": {"CollectionID": "abc", "Array": false}},
+            {"Name": "x } } mutation { delete_Book { _docID", "Kind": 11},
+            {"Name": "chapter_2", "Kind": 11}
+        ]});
+        assert_eq!(
+            preview_query("Book", &schema).unwrap(),
+            "query { Book(limit: 10) { _docID chapter_2 } }"
+        );
+        assert!(!identifier("1Book"));
+        assert!(!identifier("Book { title } } mutation { delete_Book"));
+    }
+
+    #[test]
+    fn graphql_errors_survive_both_http_success_and_failure() {
+        let body = br#"{"data":{"Book":[]},"errors":[{"message":"denied"}]}"#;
+        let result = decode(StatusCode::OK, body).unwrap();
+        assert_eq!(result["errors"][0]["message"], "denied");
+        assert_eq!(result["data"]["Book"], json!([]));
+        let error = decode(StatusCode::FORBIDDEN, body).unwrap_err().to_string();
+        assert!(error.contains("403") && error.contains("denied"));
+    }
+}

@@ -1,0 +1,95 @@
+.TH LAZYDEFRA 1 "2026-12-17" "LazyDefra 0.1.0" "User Commands"
+.SH NAME
+lazydefra \- manage DefraDB nodes in a keyboard-driven terminal
+.SH SYNOPSIS
+.B lazydefra
+.RB [ \-c " file" ]
+.RB [ \-n " name" ]
+.RB [ \-\-check ]
+.br
+.B lazydefra
+.RB [ \-c " file" ]
+.B \-\-init
+.SH DESCRIPTION
+Browse local and remote DefraDB nodes, inspect collections and peers,
+run GraphQL and DefraDB client commands, and supervise local processes.
+Requires a UTF-8 terminal of at least 64 columns by 18 rows.
+The selected node is always the target, even when another panel has focus.
+.SH OPTIONS
+.TP
+.BR \-c ", " \-\-config " FILE"
+Read this TOML workspace instead of the default. An explicit file must exist
+unless creating it with \fB\-\-init\fR.
+.TP
+.BR \-n ", " \-\-node " NAME"
+Select the named node instead of the first. Names are case-sensitive.
+.TP
+.B \-\-init
+Create a starter configuration and exit. Never overwrite an existing file.
+.TP
+.B \-\-check
+Validate the existing workspace and optional selection, then exit without
+contacting any nodes or running the configured executable.
+.TP
+.BR \-h ", " \-\-help
+Display help and exit.
+.TP
+.BR \-V ", " \-\-version
+Print the program version and exit.
+.SH KEYS
+.TP
+.B 1 2 3 4 5
+Focus nodes, collections, peers, detail or activity. Tab and Shift-Tab cycle.
+.TP
+.B j k
+Move down or up. Arrow keys also work. Page Down and Page Up move ten rows.
+.TP
+.B Enter
+Inspect the selected profile, schema, peer or activity line in detail.
+Use h and l to pan, Home to reset, and Escape to return to nodes.
+.TP
+.B a
+Add a node. Tab between fields, F2 toggles read-only, Enter saves.
+.TP
+.B d
+Forget a profile from the nodes panel. Does not delete data.
+.TP
+.B s
+In the nodes panel, start a managed local node or stop its owned process.
+.TP
+.B v
+Preview documents from the selected collection.
+.TP
+.B :
+Enter DefraDB client arguments, optionally prefixed with \fBclient\fR.
+For example, \fBcollection list\fR. Shell-style quoting is supported;
+commands are not evaluated by a shell. Standard input is closed.
+.TP
+.B g
+Enter a one-line GraphQL operation, for example \fB{ Book { title } }\fR.
+In either editor use Up and Down for history, Enter to review,
+y to execute, n to cancel, and Escape to go back.
+.TP
+.B r
+Refresh all health checks and reload collections and peers for the active node.
+.TP
+.B ?
+Display key bindings.
+.TP
+.B q
+Quit. Confirm if a managed child or operation is active.
+.SH NOTES
+Activity is newest first. The last 300 entries and 50 submissions per node
+are kept in memory. HTTP responses are limited to 2 MiB. Client commands
+have a 60-second timeout and show up to 256 KiB per output stream.
+A timeout or interruption does not prove a write failed. Check before retrying.
+On Unix a managed child receives SIGTERM and, if still running after five
+seconds, is forcibly stopped. External processes are never stopped.
+.SH FILES
+.I $XDG_CONFIG_HOME/lazydefra/config.toml
+or \fI$HOME/.config/lazydefra/config.toml\fR.
+.SH EXIT STATUS
+Zero on normal exit; nonzero for configuration, argument or terminal errors.
+An individual node failure is shown in the interface and does not end the session.
+.SH SEE ALSO
+.BR lazydefra (5)

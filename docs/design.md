@@ -1,0 +1,33 @@
+# Interaction and architecture plan
+
+## Workflow
+
+A workspace is a set of named endpoints, not a cluster. Choosing a row in Nodes changes the target immediately. The header identifies that target regardless of keyboard focus. Focus traversal follows the numbered panes; actions operate on the highlighted row in their own pane. The detail pane is a viewer, not a second selection mechanism.
+
+```mermaid
+flowchart LR
+    N[Select node] --> B[Browse collections or peers]
+    B --> D[Inspect schema, documents or peer]
+    N --> E[Edit CLI or GraphQL input]
+    E --> C[Review target and operation]
+    C -->|Esc| E
+    C -->|y| R[Run once]
+    R --> D
+    D --> N
+    N --> L[Manage owned local process]
+    L --> A[Activity and health]
+```
+
+## Boundaries
+
+- `main` owns the terminal and multiplexes input, health timers, redraws and worker responses. Terminal input must remain responsive during subprocesses and network timeouts.
+- `app` owns navigation, dialogs and per-profile state. An operation snapshots the selected profile before dispatch. Replies carry a monotonically assigned ID, never a row number or name. Late replies for deleted profiles are discarded. One foreground operation per node prevents output races while other nodes remain usable.
+- `ui` renders state through Ratatui. It does not perform I/O against nodes. `config` validates profiles and writes edits through a temporary file. A changed on-disk workspace requires a restart rather than an automatic merge.
+- `api` uses structured HTTP for reads and GraphQL, including different collection response shapes. It probes for the GraphQL route before submitting a user operation. A failed POST is not replayed against another API version.
+- `process` invokes the configured executable directly with argument vectors. A managed process has a private stop channel and child handle. No PID lookup, port-based termination or remote process control. Exiting asks all owned children to stop before the runtime closes.
+
+## Design choices
+
+Keep the database out of the TUI process. This allows a single build to inspect multiple servers without linking a particular engine version. The cost is a version boundary: the HTTP adapter needs wire-format tests, and commands and start flags depend on the installed CLI. Prefer structured HTTP for new read views and explicit reviews for mutating actions. Never use a shell to interpret user input.
+
+Health is not evidence of ownership, synchronization or authorization. Report these independently. Keep history in memory, bound HTTP and subprocess output, and avoid background polling of documents. An explicit refresh reloads metadata; health probes continue even when another profile is selected.

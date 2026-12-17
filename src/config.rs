@@ -1,0 +1,248 @@
+use std::{
+    env, fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
+
+use anyhow::{Context, Result, ensure};
+use serde::Deserialize;
+use toml_edit::{ArrayOfTables, DocumentMut, Table, value};
+
+const TEMPLATE: &str = r#"# LazyDefra workspace. See lazydefra(5).
+binary = "defradb"
+refresh_seconds = 5
+
+[[nodes]]
+name = "local"
+url = "http://127.0.0.1:9181"
+"#;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Node {
+    pub name: String,
+    pub url: String,
+    pub rootdir: Option<PathBuf>,
+    #[serde(default)]
+    pub readonly: bool,
+    #[serde(default)]
+    pub start_args: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    #[serde(default = "default_binary")]
+    pub binary: String,
+    #[serde(default = "default_refresh")]
+    pub refresh_seconds: u64,
+    pub nodes: Vec<Node>,
+}
+
+fn default_binary() -> String {
+    "defradb".into()
+}
+fn default_refresh() -> u64 {
+    5
+}
+
+fn home() -> Result<PathBuf> {
+    env::var_os("HOME")
+        .filter(|h| !h.is_empty())
+        .map(PathBuf::from)
+        .context("set HOME or use an absolute path")
+}
+
+pub fn default_path() -> Result<PathBuf> {
+    let base = match env::var_os("XDG_CONFIG_HOME").map(PathBuf::from) {
+        Some(path) if path.is_absolute() => path,
+        _ => home()?.join(".config"),
+    };
+    Ok(base.join("lazydefra/config.toml"))
+}
+
+fn parse(text: &str) -> Result<Config> {
+    let mut config: Config = toml::from_str(text)?;
+    ensure!(!config.binary.trim().is_empty(), "binary cannot be empty");
+    ensure!(
+        (1..=3600).contains(&config.refresh_seconds),
+        "refresh_seconds must be 1..3600"
+    );
+    ensure!(
+        !config.nodes.is_empty(),
+        "configure at least one [[nodes]] entry"
+    );
+    let mut names = std::collections::HashSet::new();
+    let mut roots = std::collections::HashSet::new();
+    for node in &mut config.nodes {
+        ensure!(
+            !node.name.trim().is_empty() && !node.name.chars().any(char::is_control),
+            "invalid node name"
+        );
+        ensure!(names.insert(&node.name), "duplicate node: {}", node.name);
+        let url = reqwest::Url::parse(&node.url).context("expected an HTTP(S) origin")?;
+        ensure!(
+            matches!(url.scheme(), "http" | "https")
+                && url.host().is_some()
+                && url.path() == "/"
+                && url.username().is_empty()
+                && url.password().is_none()
+                && url.query().is_none()
+                && url.fragment().is_none()
+                && url.port() != Some(0),
+            "{}: expected HTTP(S) origin without credentials or path",
+            node.name
+        );
+        node.url = url.origin().ascii_serialization();
+        if let Some(root) = &mut node.rootdir {
+            ensure!(
+                !node.readonly
+                    && url.scheme() == "http"
+                    && matches!(url.host_str(), Some("127.0.0.1" | "localhost"))
+                    && url.port().is_some(),
+                "{}: managed nodes need writable http://127.0.0.1:PORT or http://localhost:PORT",
+                node.name
+            );
+            if let Ok(rest) = root.strip_prefix("~") {
+                *root = home()?.join(rest);
+            }
+            ensure!(
+                root.is_absolute()
+                    && !root
+                        .components()
+                        .any(|c| c == std::path::Component::ParentDir),
+                "{}: use an absolute rootdir without ..",
+                node.name
+            );
+            ensure!(
+                roots.insert(root.clone()),
+                "duplicate rootdir: {}",
+                root.display()
+            );
+        } else {
+            ensure!(
+                node.start_args.is_empty(),
+                "{}: start_args requires rootdir",
+                node.name
+            );
+        }
+    }
+    Ok(config)
+}
+
+pub struct Workspace {
+    pub path: PathBuf,
+    pub config: Config,
+    source: Option<String>,
+}
+
+impl Workspace {
+    pub fn load(path: PathBuf, allow_missing: bool) -> Result<Self> {
+        let source = match fs::read_to_string(&path) {
+            Ok(text) => Some(text),
+            Err(e) if allow_missing && e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+        };
+        let config = parse(source.as_deref().unwrap_or(TEMPLATE))
+            .with_context(|| format!("invalid {}", path.display()))?;
+        Ok(Self {
+            path,
+            config,
+            source,
+        })
+    }
+
+    pub fn init(path: &Path) -> Result<()> {
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        let mut out =
+            fs::File::create_new(path).context("cannot create config (will not overwrite)")?;
+        out.write_all(TEMPLATE.as_bytes())?;
+        Ok(())
+    }
+
+    pub fn add(&mut self, name: &str, url: &str, rootdir: &str, readonly: bool) -> Result<()> {
+        let mut table = Table::new();
+        table["name"] = value(name.trim());
+        table["url"] = value(url.trim());
+        if !rootdir.trim().is_empty() {
+            table["rootdir"] = value(rootdir.trim());
+            table["start_args"] = value(toml_edit::Array::from_iter(["--no-p2p"]));
+        }
+        if readonly {
+            table["readonly"] = value(true);
+        }
+        self.update(|nodes| nodes.push(table))
+    }
+
+    pub fn remove(&mut self, index: usize) -> Result<()> {
+        self.update(|nodes| nodes.remove(index))
+    }
+
+    fn update(&mut self, f: impl FnOnce(&mut ArrayOfTables)) -> Result<()> {
+        let mut doc: DocumentMut = self.source.as_deref().unwrap_or(TEMPLATE).parse()?;
+        f(doc["nodes"]
+            .as_array_of_tables_mut()
+            .context("use [[nodes]] tables for editing")?);
+        let text = doc.to_string();
+        let config = parse(&text)?;
+        let dir = self
+            .path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        fs::create_dir_all(dir)?;
+        let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+        tmp.write_all(text.as_bytes())?;
+        if let Some(original) = &self.source {
+            ensure!(
+                !self.path.is_symlink() && fs::read_to_string(&self.path)? == *original,
+                "config changed or symlinked; edit manually and restart"
+            );
+            tmp.persist(&self.path)?;
+        } else {
+            tmp.persist_noclobber(&self.path)?;
+        }
+        self.source = Some(text);
+        self.config = config;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edits_preserve_other_profiles_and_refuse_external_changes() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("workspace.toml");
+        let mut w = Workspace::load(path.clone(), true)?;
+        w.add("beta", "https://example.org/", "", true)?;
+        w.remove(0)?;
+        let saved = Workspace::load(path.clone(), false)?;
+        assert_eq!(saved.config.nodes[0].url, "https://example.org");
+        assert!(saved.config.nodes[0].readonly);
+        assert!(w.remove(0).is_err());
+        fs::write(&path, TEMPLATE)?;
+        assert!(w.add("gamma", "http://example.org", "", false).is_err());
+        assert_eq!(fs::read_to_string(path)?, TEMPLATE);
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_targets_are_not_saved() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("config");
+        let mut w = Workspace::load(path.clone(), true)?;
+        assert!(w.add("local", "https://other", "", false).is_err());
+        assert!(
+            w.add("prod", "https://user:pass@example.org", "", false)
+                .is_err()
+        );
+        assert!(w.add("bad", "http://0.0.0.0:9181", "/data", false).is_err());
+        assert!(!path.exists());
+        Ok(())
+    }
+}

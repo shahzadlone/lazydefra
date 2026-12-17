@@ -1,0 +1,75 @@
+.TH LAZYDEFRA 5 "2026-12-17" "LazyDefra 0.1.0" "File Formats"
+.SH NAME
+lazydefra \- TOML workspace format for LazyDefra
+.SH DESCRIPTION
+A workspace contains global settings followed by one or more
+.B [[nodes]]
+tables. Unknown fields are errors. Only open trusted files: the workspace
+selects a local executable and arguments. Changes made in the TUI are saved
+immediately. Restart after editing externally.
+.SH LOCATION
+Use \fBlazydefra \-c FILE\fR to select a workspace. The default is
+.I $XDG_CONFIG_HOME/lazydefra/config.toml
+when XDG_CONFIG_HOME is absolute, otherwise
+.IR $HOME/.config/lazydefra/config.toml .
+If the implicit file is absent, interactive use starts with a single external
+profile named local at http://127.0.0.1:9181.
+.SH GLOBAL SETTINGS
+.TP
+.B binary
+String. Executable name on PATH or path to the DefraDB CLI.
+Default: \fBdefradb\fR. Use \fBdefra\fR for releases with that name.
+Not a shell command. Use an absolute path rather than a tilde.
+.TP
+.B refresh_seconds
+Integer from 1 to 3600. Health probe interval; default 5 seconds.
+.SH NODE SETTINGS
+.TP
+.B name
+Required unique, nonempty display name.
+.TP
+.B url
+Required HTTP or HTTPS origin without credentials, path, query or fragment.
+The DefraDB CLI runner requires HTTP with an IP address or localhost.
+Use HTTP exploration and GraphQL for other hosts.
+.TP
+.B readonly
+Boolean, default false. Disables process management, CLI commands and
+free-form GraphQL. Generated document previews are still available.
+This does not replace server-side access controls.
+.TP
+.B rootdir
+Optional absolute data directory. A leading ~/ expands using HOME.
+Specifying a directory enables local process management and requires a writable
+HTTP profile at 127.0.0.1 or localhost with an explicit nondefault port.
+Use separate directories and ports. Without this field the node is external.
+.TP
+.B start_args
+Array of argument strings appended to \fBstart\fR for a managed node.
+Default empty. The add dialog supplies \fB\-\-no\-p2p\fR for new managed
+nodes. Use flags supported by the installed release. The selected node
+supplies \fB\-\-url\fR and \fB\-\-rootdir\fR; do not override them.
+.SH EXAMPLE
+.nf
+binary = "defra"
+refresh_seconds = 5
+
+[[nodes]]
+name = "dev"
+url = "http://127.0.0.1:19181"
+rootdir = "~/.local/share/lazydefra/dev"
+start_args = ["\-\-no\-p2p"]
+
+[[nodes]]
+name = "staging"
+url = "https://db.example.org"
+readonly = true
+.fi
+.SH SECURITY
+HTTP exploration does not supply credentials. Processes inherit the calling
+environment and DefraDB may load its own configuration and keyring.
+Use a named identity rather than pasting keys into the command editor.
+Do not put credentials in the workspace. Set up the DefraDB keyring before
+starting a persistent node.
+.SH SEE ALSO
+.BR lazydefra (1)

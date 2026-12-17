@@ -1,0 +1,405 @@
+use ratatui::{
+    prelude::*,
+    widgets::{Block, BorderType, Clear, List, ListItem, ListState, Paragraph, Wrap},
+};
+use tui_input::Input;
+
+use crate::app::{App, Confirm, Listing, Mode, Panel, Prompt};
+
+const ACCENT: Color = Color::LightCyan;
+const MUTED: Color = Color::DarkGray;
+const GOOD: Color = Color::LightGreen;
+const WARN: Color = Color::Yellow;
+const BAD: Color = Color::LightRed;
+
+pub fn draw(f: &mut Frame, app: &App) {
+    let area = f.area();
+    if area.width < 64 || area.height < 18 {
+        f.render_widget(
+            Paragraph::new("LazyDefra · resize to 64 × 18 or larger").fg(WARN),
+            area,
+        );
+        return;
+    }
+    let [header, body, footer] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Fill(1),
+        Constraint::Length(1),
+    ])
+    .areas(area);
+    let node = app.node();
+    let state = app.state();
+    let access = if node.readonly { " READ ONLY " } else { "" };
+    let top = Line::from(vec![
+        " LazyDefra ".black().bg(ACCENT).bold(),
+        access.black().bg(WARN).bold(),
+        format!("  {}  ", node.name).bold(),
+        node.url.as_str().fg(ACCENT),
+    ]);
+    f.render_widget(top, header);
+    let [left, right] = Layout::horizontal([
+        Constraint::Length((body.width / 3).clamp(23, 40)),
+        Constraint::Fill(1),
+    ])
+    .areas(body);
+    let [nodes, collections, peers] = Layout::vertical([
+        Constraint::Fill(3),
+        Constraint::Fill(4),
+        Constraint::Fill(3),
+    ])
+    .areas(left);
+    let [detail, log] = Layout::vertical([Constraint::Fill(2), Constraint::Fill(1)]).areas(right);
+    let rows = app
+        .workspace
+        .config
+        .nodes
+        .iter()
+        .zip(&app.states)
+        .map(|(n, s)| {
+            let mark = match &s.health {
+                Some(Ok(_)) => "● ".fg(GOOD),
+                Some(Err(_)) => "× ".fg(BAD),
+                None => "· ".fg(WARN),
+            };
+            let tag = if n.readonly {
+                " RO"
+            } else if s.running() {
+                " PID"
+            } else if n.rootdir.is_some() {
+                " M"
+            } else {
+                ""
+            };
+            ListItem::new(Line::from(vec![
+                mark,
+                Span::raw(n.name.as_str()),
+                tag.fg(WARN),
+            ]))
+        });
+    list(
+        f,
+        nodes,
+        panel("1 Nodes", app.panel == Panel::Nodes),
+        rows,
+        app.selected,
+    );
+    listing(
+        f,
+        collections,
+        "2 Collections",
+        &state.collections,
+        app.panel == Panel::Collections,
+        state.loading,
+    );
+    listing(
+        f,
+        peers,
+        "3 Peers",
+        &state.peers,
+        app.panel == Panel::Peers,
+        state.loading,
+    );
+
+    let overview = state.title.is_empty();
+    let title = if overview {
+        "Node overview"
+    } else {
+        &state.title
+    };
+    let block = panel(&format!("4 {title}"), app.panel == Panel::Detail);
+    if overview {
+        let status = match &state.health {
+            Some(Ok(s)) => format!("● Online  ·  {s}").fg(GOOD),
+            Some(Err(e)) => format!("× Unavailable  ·  {e}").fg(BAD),
+            None => "Checking health…".fg(WARN),
+        };
+        let mut lines = vec![
+            Line::from(status),
+            Line::default(),
+            field(
+                "Process",
+                if state.running() {
+                    "Owned by LazyDefra"
+                } else if node.rootdir.is_some() {
+                    "Managed · s to start"
+                } else {
+                    "External"
+                },
+            ),
+            field(
+                "Access",
+                if node.readonly {
+                    "Read only"
+                } else {
+                    "Read / write"
+                },
+            ),
+            field("CLI", &app.workspace.config.binary),
+        ];
+        if let Some(root) = &node.rootdir {
+            lines.push(field("Data", root.display().to_string()));
+        }
+        lines.push(field("Config", app.workspace.path.display().to_string()));
+        lines.push(Line::default());
+        lines.push(Line::from(vec![
+            " : ".fg(ACCENT),
+            "Client command   ".into(),
+            "g ".fg(ACCENT),
+            "GraphQL".into(),
+        ]));
+        f.render_widget(
+            Paragraph::new(lines)
+                .wrap(Wrap { trim: false })
+                .block(block),
+            detail,
+        );
+    } else {
+        let (row, col) = state.scroll;
+        let lines: Vec<_> = state
+            .output
+            .lines()
+            .skip(row as usize)
+            .take(detail.height as usize)
+            .map(output_line)
+            .collect();
+        f.render_widget(Paragraph::new(lines).scroll((0, col)).block(block), detail);
+    }
+    let entries = state
+        .activity
+        .iter()
+        .rev()
+        .map(|line| ListItem::new(line.as_str()));
+    let active = app.panel == Panel::Activity;
+    let log_block = panel("5 Activity · newest first", active);
+    if state.activity.is_empty() {
+        f.render_widget(
+            Paragraph::new("Waiting for activity…")
+                .fg(MUTED)
+                .block(log_block),
+            log,
+        );
+    } else {
+        list(f, log, log_block, entries, state.log_offset);
+    }
+    let hints = match app.panel {
+        Panel::Nodes => "a Add  d Remove  s Start/stop",
+        Panel::Collections => "Enter Schema  v Documents",
+        Panel::Peers => "Enter Inspect peer",
+        Panel::Detail => "j/k Scroll  h/l Pan  Home Reset",
+        Panel::Activity => "j/k Select  Enter Inspect",
+    };
+    let hint = if app.notice.is_empty() {
+        format!(" ? Help  : CLI  g GraphQL  {hints}  r Refresh  q Quit").fg(ACCENT)
+    } else {
+        app.notice.as_str().fg(WARN)
+    };
+    f.render_widget(Line::from(hint), footer);
+    overlay(f, app, body);
+}
+
+fn field<'a>(label: &str, text: impl Into<Span<'a>>) -> Line<'a> {
+    Line::from(vec![format!("{label:<10}").fg(ACCENT), text.into()])
+}
+
+// Highlight visible pretty-printed JSON fields without parsing or copying a response.
+fn output_line(line: &str) -> Line<'_> {
+    if line.trim_start().starts_with('"')
+        && let Some((key, value)) = line.split_once("\": ")
+    {
+        let color = if value.starts_with('"') { GOOD } else { WARN };
+        return Line::from(vec![
+            key.fg(ACCENT),
+            "\"".fg(ACCENT),
+            ": ".into(),
+            value.fg(color),
+        ]);
+    }
+    Line::raw(line)
+}
+
+fn panel(title: &str, active: bool) -> Block<'static> {
+    let color = if active { ACCENT } else { MUTED };
+    Block::bordered()
+        .border_type(BorderType::Rounded)
+        .border_style(Style::new().fg(color))
+        .title(
+            format!(" {title} ")
+                .bold()
+                .fg(if active { ACCENT } else { Color::Gray }),
+        )
+}
+
+fn list<'a>(
+    f: &mut Frame,
+    area: Rect,
+    block: Block<'static>,
+    rows: impl Iterator<Item = ListItem<'a>>,
+    index: usize,
+) {
+    let widget = List::new(rows)
+        .block(block)
+        .highlight_symbol("▸ ")
+        .highlight_style(Style::new().bg(Color::Rgb(35, 54, 71)).bold());
+    f.render_stateful_widget(
+        widget,
+        area,
+        &mut ListState::default().with_selected(Some(index)),
+    );
+}
+
+fn listing(f: &mut Frame, area: Rect, title: &str, data: &Listing, active: bool, loading: bool) {
+    let block = panel(title, active);
+    if data.items.is_empty() {
+        let label = if loading {
+            "Loading…".fg(WARN)
+        } else if data.disabled {
+            "P2P disabled".fg(MUTED)
+        } else if data.error.is_some() {
+            "Unavailable · Enter".fg(BAD)
+        } else {
+            "None".fg(MUTED)
+        };
+        f.render_widget(Paragraph::new(Line::from(label)).block(block), area);
+    } else {
+        list(
+            f,
+            area,
+            block,
+            data.items
+                .iter()
+                .map(|item| ListItem::new(item.name.as_str())),
+            data.index,
+        );
+    }
+}
+
+fn modal(f: &mut Frame, area: Rect, title: &str, height: u16) -> Rect {
+    let w = area.width.min(80) - 2;
+    let h = height.min(area.height);
+    let rect = Rect::new(
+        area.x + (area.width - w) / 2,
+        area.y + (area.height - h) / 2,
+        w,
+        h,
+    );
+    let block = panel(title, true);
+    let inner = block.inner(rect);
+    f.render_widget(Clear, rect);
+    f.render_widget(block, rect);
+    inner.inner(Margin::new(1, 0))
+}
+
+fn row(area: Rect, n: u16) -> Rect {
+    Rect::new(area.x, area.y + n, area.width, 1)
+}
+
+fn editor(f: &mut Frame, area: Rect, input: &Input, active: bool) {
+    let offset = input.visual_scroll(usize::from(area.width - 1));
+    let p = Paragraph::new(input.value()).scroll((0, offset as u16));
+    f.render_widget(
+        if active {
+            p.bg(Color::Rgb(35, 54, 71))
+        } else {
+            p
+        },
+        area,
+    );
+    if active {
+        f.set_cursor_position((
+            area.x + input.visual_cursor().saturating_sub(offset) as u16,
+            area.y,
+        ));
+    }
+}
+
+fn overlay(f: &mut Frame, app: &App, area: Rect) {
+    match &app.mode {
+        Mode::Browse => (),
+        Mode::Help => {
+            let inner = modal(f, area, "LazyDefra · any key to close", 16);
+            let help = [
+                ("1–5 / Tab", "Focus a panel · Shift-Tab goes back"),
+                ("j/k  ↑/↓", "Select or scroll · PgUp/PgDn move 10"),
+                ("h/l  ←/→", "Pan output · Home resets"),
+                ("Enter", "Inspect selected item · Esc to nodes"),
+                ("a", "Add a profile · F2 toggles read-only"),
+                ("d / s", "Remove profile / start or stop local node"),
+                ("v", "Preview documents in selected collection"),
+                (":", "Run a DefraDB client command"),
+                ("g", "Run GraphQL · ↑/↓ for input history"),
+                ("r", "Refresh node health, collections and peers"),
+                ("q", "Quit · stops managed children"),
+                ("Tags", "RO read only · M managed · PID running"),
+            ];
+            f.render_widget(
+                Paragraph::new(
+                    help.into_iter()
+                        .map(|(k, v)| field(k, v))
+                        .collect::<Vec<_>>(),
+                ),
+                inner,
+            );
+        }
+        Mode::Add {
+            fields,
+            index,
+            readonly,
+        } => {
+            let inner = modal(f, area, "Add node", 10);
+            for (i, label) in [
+                "Name",
+                "HTTP(S) URL",
+                "Root directory (optional · enables local management)",
+            ]
+            .iter()
+            .enumerate()
+            {
+                f.render_widget((*label).fg(ACCENT), row(inner, i as u16 * 2));
+                editor(f, row(inner, i as u16 * 2 + 1), &fields[i], i == *index);
+            }
+            f.render_widget(
+                format!("F2  Read only: {}", if *readonly { "yes" } else { "no" }).fg(WARN),
+                row(inner, 6),
+            );
+            f.render_widget(
+                "Tab  Next field    Enter  Save    Esc  Cancel",
+                row(inner, 7),
+            );
+        }
+        Mode::Edit(kind, input, _) => {
+            let title = if *kind == Prompt::Graphql {
+                "GraphQL · one line"
+            } else {
+                "DefraDB client · e.g. collection list"
+            };
+            let inner = modal(f, area, title, 6);
+            f.render_widget(app.node().url.as_str().fg(ACCENT), row(inner, 0));
+            editor(f, row(inner, 1), input, true);
+            f.render_widget("↑/↓ History    Enter Review    Esc Cancel", row(inner, 3));
+        }
+        Mode::Confirm(action) => {
+            let inner = modal(f, area, "Confirm · y yes / n cancel", 10);
+            let message = match action {
+                Confirm::Remove => "Forget this profile? No data files will be removed.".into(),
+                Confirm::Stop => "Stop the process LazyDefra started?".into(),
+                Confirm::Quit => {
+                    "Quit and stop all owned nodes? Pending requests may still commit.".into()
+                }
+                Confirm::Execute(kind, text) => {
+                    let what = if *kind == Prompt::Graphql {
+                        "GraphQL"
+                    } else {
+                        "CLI"
+                    };
+                    format!("Run {what}? This may change data. Esc to edit.\n\n{text}")
+                }
+            };
+            let node = app.node();
+            f.render_widget(
+                Paragraph::new(format!("{}  ·  {}\n\n{message}", node.name, node.url))
+                    .wrap(Wrap { trim: false }),
+                inner,
+            );
+        }
+    }
+}

@@ -1,0 +1,339 @@
+use std::net::SocketAddr;
+use std::process::{ExitStatus, Stdio};
+use std::time::Duration;
+
+use anyhow::{Context, Result, bail, ensure};
+use tokio::io::{self, AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
+use tokio::process::{Child, ChildStderr, ChildStdout, Command};
+use tokio::sync::{mpsc, oneshot};
+use tokio::time::timeout;
+
+use crate::config::Node;
+
+const OUTPUT_LIMIT: usize = 256 * 1024; // per stream
+const LINE_LIMIT: usize = 8192;
+const CLIENT_TIMEOUT: Duration = Duration::from_secs(60);
+
+fn target(node: &Node, command: &str, args: &[String]) -> Result<Vec<String>> {
+    ensure!(!node.readonly, "CLI disabled for read-only nodes");
+    for arg in args {
+        let flag = arg.split_once('=').map_or(arg.as_str(), |(name, _)| name);
+        if let Some(name) = flag.strip_prefix("--") {
+            ensure!(
+                name.is_empty() || !("url".starts_with(name) || "rootdir".starts_with(name)),
+                "--url and --rootdir are set by the selected node"
+            );
+        }
+    }
+
+    // Defra parses --url as SocketAddr even for clients, then supplies its own
+    // scheme from config.yaml. Never silently send an HTTPS request over HTTP.
+    const ADDRESS_ERROR: &str = "The Defra CLI needs an HTTP IP address (or localhost); use GraphQL/HTTP for HTTPS or DNS names";
+    let url = reqwest::Url::parse(&node.url)?;
+    ensure!(url.scheme() == "http", ADDRESS_ERROR);
+    let host = match url.host_str().context(ADDRESS_ERROR)? {
+        "localhost" => "127.0.0.1",
+        host => host,
+    };
+    let address = format!("{host}:{}", url.port().unwrap_or(80));
+    let socket: SocketAddr = address.parse().context(ADDRESS_ERROR)?;
+    ensure!(socket.port() != 0, "Choose a fixed, non-zero port");
+    if command == "start" {
+        ensure!(node.rootdir.is_some(), "Only managed nodes can be started");
+        ensure!(socket.ip().is_loopback(), "Managed nodes must use loopback");
+    }
+
+    let mut prefix = vec!["--url".into(), address];
+    if let Some(root) = &node.rootdir {
+        prefix.push("--rootdir".into());
+        prefix.push(root.to_str().context("rootdir must be UTF-8")?.into());
+    }
+    prefix.push(command.into());
+    Ok(prefix)
+}
+
+pub fn command_args(node: &Node, input: &str) -> Result<Vec<String>> {
+    let words = shell_words::split(input).context("Unclosed quote in client command")?;
+    let skip = usize::from(words.first().is_some_and(|word| word == "client"));
+    let args = &words[skip..];
+    let mut command = target(node, "client", args)?;
+    for arg in args {
+        let flag = arg.split_once('=').map_or(arg.as_str(), |(name, _)| name);
+        // Short boolean switches can be clustered before -i, e.g. -viKEY.
+        let inline = flag
+            .strip_prefix('-')
+            .is_some_and(|s| s.trim_start_matches(['v', 'e', 'f']).starts_with('i'));
+        ensure!(
+            !inline && !matches!(flag, "--identity" | "--secret-file"),
+            "Inline keys and secret files are disabled; use --identity-name"
+        );
+    }
+
+    let mut tokens = args.iter().map(String::as_str);
+    loop {
+        match tokens.next().context("Enter a client subcommand")? {
+            "--tx" | "--identity-name" => {
+                tokens.next().context("Missing client option value")?;
+            }
+            "--verbose" | "-v" => (),
+            arg if arg.starts_with("--identity-name=") || arg.starts_with("--tx=") => (),
+            "action" | "acp" | "backup" | "block" | "collection" | "document" | "dump"
+            | "encrypted-index" | "index" | "lens" | "node-identity" | "p2p" | "purge"
+            | "query" | "storage" | "tx" | "view" | "help" | "--help" | "-h" => break,
+            _ => bail!("Expected a DefraDB client subcommand; try 'client help'"),
+        }
+    }
+    command.extend(words.into_iter().skip(skip));
+    Ok(command)
+}
+
+fn spawn<'a>(
+    binary: &str,
+    args: impl IntoIterator<Item = &'a String>,
+) -> Result<(Child, ChildStdout, ChildStderr)> {
+    let mut child = Command::new(binary)
+        .args(args)
+        .env("DEFRA_NO_LOG_COLOR", "true")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .with_context(|| format!("Cannot launch {binary}"))?;
+    let stdout = child.stdout.take().expect("piped stdout");
+    let stderr = child.stderr.take().expect("piped stderr");
+    Ok((child, stdout, stderr))
+}
+
+async fn capture(mut pipe: impl AsyncRead + Unpin) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    (&mut pipe)
+        .take(OUTPUT_LIMIT as u64 + 1)
+        .read_to_end(&mut bytes)
+        .await?;
+    if bytes.len() > OUTPUT_LIMIT {
+        bytes.truncate(OUTPUT_LIMIT);
+        bytes.extend_from_slice(b"\n[output truncated]");
+        // Keep draining so a large result cannot stall or break the command.
+        io::copy(&mut pipe, &mut io::sink()).await?;
+    }
+    Ok(bytes)
+}
+
+pub async fn run(binary: &str, args: &[String]) -> Result<String> {
+    let (mut child, stdout, stderr) = spawn(binary, args)?;
+    let (status, out, err) = timeout(CLIENT_TIMEOUT, async {
+        tokio::try_join!(child.wait(), capture(stdout), capture(stderr))
+    })
+    .await
+    .context("CLI timed out after 60s; check the node before repeating a write")??;
+    let mut message = status.to_string();
+    for (label, bytes) in [("stdout", out), ("stderr", err)] {
+        if !bytes.is_empty() {
+            message.push('\n');
+            message.push_str(label);
+            message.push_str(":\n");
+            message.push_str(String::from_utf8_lossy(&bytes).trim_end_matches(['\r', '\n']));
+        }
+    }
+    message.retain(|ch| !ch.is_control() || matches!(ch, '\n' | '\t'));
+    ensure!(status.success(), message);
+    Ok(message)
+}
+
+#[derive(Debug)]
+pub enum Event {
+    Log(String),
+    Started,
+    Exited(String),
+}
+
+async fn log_lines(pipe: impl AsyncRead + Unpin, events: &mpsc::Sender<Event>) -> io::Result<()> {
+    let mut reader = BufReader::new(pipe);
+    let mut line = Vec::new();
+    let mut discarding = false;
+    loop {
+        line.clear();
+        let count = (&mut reader)
+            .take(LINE_LIMIT as u64 + 1)
+            .read_until(b'\n', &mut line)
+            .await?;
+        if count == 0 {
+            return Ok(());
+        }
+        let truncated = count > LINE_LIMIT && !line.ends_with(b"\n");
+        // Backpressure from a busy TUI must not block the database on its pipes.
+        if !discarding && let Ok(slot) = events.try_reserve() {
+            line.truncate(LINE_LIMIT);
+            let mut text = String::from_utf8_lossy(&line).into_owned();
+            text.retain(|ch| !ch.is_control() || ch == '\t');
+            if truncated {
+                text.push_str(" [line truncated]");
+            }
+            slot.send(Event::Log(text));
+        }
+        discarding = truncated;
+    }
+}
+
+async fn terminate(child: &mut Child) -> Result<ExitStatus> {
+    #[cfg(unix)]
+    if let Some(pid) = child.id() {
+        // SAFETY: this is our own positive child PID, not a process group. We
+        // have exclusive access to wait, so the PID cannot be reused here.
+        let signalled = unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) } == 0;
+        if signalled && let Ok(status) = timeout(Duration::from_secs(5), child.wait()).await {
+            return Ok(status?);
+        }
+    }
+    child.start_kill().context("Cannot force-stop DefraDB")?;
+    Ok(timeout(Duration::from_secs(1), child.wait())
+        .await
+        .context("Timed out reaping DefraDB after force-stop")??)
+}
+
+async fn supervise(
+    binary: &str,
+    node: &Node,
+    events: &mpsc::Sender<Event>,
+    mut stop: oneshot::Receiver<()>,
+) -> Result<ExitStatus> {
+    let prefix = target(node, "start", &node.start_args)?;
+    let slot = tokio::select! {
+        biased;
+        _ = &mut stop => bail!("Start cancelled"),
+        slot = events.reserve() => slot.context("Node event receiver closed")?,
+    };
+    let (mut child, stdout, stderr) = spawn(binary, prefix.iter().chain(&node.start_args))?;
+    slot.send(Event::Started);
+    let wait = async {
+        tokio::select! {
+            result = child.wait() => result.context("Waiting for DefraDB"),
+            _ = stop => terminate(&mut child).await,
+            _ = events.closed() => terminate(&mut child).await,
+        }
+    };
+    let logs = async { tokio::try_join!(log_lines(stdout, events), log_lines(stderr, events)) };
+    tokio::pin!(logs, wait);
+    tokio::select! {
+        status = &mut wait => {
+            let status = status?;
+            // Drain final diagnostics, but don't wait forever on inherited pipes.
+            if let Ok(result) = timeout(Duration::from_millis(500), logs).await {
+                result.context("Reading DefraDB logs")?;
+            }
+            Ok(status)
+        }
+        result = &mut logs => {
+            result.context("Reading DefraDB logs")?;
+            wait.await
+        }
+    }
+}
+
+pub async fn manage(
+    binary: &str,
+    node: &Node,
+    events: mpsc::Sender<Event>,
+    stop: oneshot::Receiver<()>,
+) {
+    let message = match supervise(binary, node, &events, stop).await {
+        Ok(status) if status.success() => status.to_string(),
+        Ok(status) => format!("{status}; see node logs"),
+        Err(error) => format!("{error:#}"),
+    };
+    let _ = events.send(Event::Exited(message)).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn local() -> Node {
+        Node {
+            name: "dev".into(),
+            url: "http://localhost:9181".into(),
+            rootdir: Some("/tmp/node data".into()),
+            readonly: false,
+            start_args: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn targets_configured_node_and_preserves_quoted_data() {
+        let input = r#"--identity-name 'dev user' query '{ Book(filter: {title: {_eq: "$HOME; --url"}}) { title } }'"#;
+        let args = command_args(&local(), input).unwrap();
+        assert_eq!(
+            args,
+            command_args(&local(), &format!("client {input}")).unwrap()
+        );
+        assert_eq!(
+            args,
+            [
+                "--url",
+                "127.0.0.1:9181",
+                "--rootdir",
+                "/tmp/node data",
+                "client",
+                "--identity-name",
+                "dev user",
+                "query",
+                r#"{ Book(filter: {title: {_eq: "$HOME; --url"}}) { title } }"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn rejects_retargeting_for_clients_and_startup() {
+        for flag in [
+            "--u",
+            "--ur=x",
+            "--url",
+            "--r=x",
+            "--root",
+            "--rootdir=/other",
+        ] {
+            assert!(command_args(&local(), &format!("collection list '{flag}'")).is_err());
+            assert!(target(&local(), "start", &[flag.into()]).is_err());
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_commands_and_inline_secrets() {
+        for input in [
+            "",
+            "client",
+            "start",
+            "client keyring list",
+            "client query 'unterminated",
+            "collection list -i key",
+            "collection list -ikey",
+            "collection list -vikey",
+            "query --identity key",
+            "query --identity=key",
+            "query --secret-file=path",
+        ] {
+            assert!(command_args(&local(), input).is_err(), "{input}");
+        }
+    }
+
+    #[test]
+    fn enforces_node_scope_and_does_not_downgrade_https() {
+        let mut node = local();
+        node.readonly = true;
+        assert!(command_args(&node, "purge --force").is_err());
+        assert!(target(&node, "start", &[]).is_err());
+        node.readonly = false;
+        node.rootdir = None;
+        node.url = "http://[::1]".into();
+        assert!(target(&node, "start", &[]).is_err());
+        assert_eq!(
+            command_args(&node, "node-identity").unwrap(),
+            ["--url", "[::1]:80", "client", "node-identity"]
+        );
+        for url in ["https://127.0.0.1:9181", "http://node.example:9181"] {
+            node.url = url.into();
+            assert!(command_args(&node, "node-identity").is_err());
+        }
+    }
+}
