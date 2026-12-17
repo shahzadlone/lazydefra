@@ -10,16 +10,19 @@
 
 ## Native installers
 
-Use [the install guide](../README.md#install) for the current release. The installers on `main` require an archive for the requested platform **in that release**. `v0.1.0` has only Linux x86-64 (Ubuntu 24.04-compatible glibc). Check the [assets](https://github.com/sourcenetwork/lazydefra/releases) before choosing a tag. Do not run the scripts as root.
+[Install v0.1.0](../README.md#install) on Linux x86-64 or read the [guide for that release](https://github.com/sourcenetwork/lazydefra/blob/v0.1.0/docs/usage.md). This page also covers features on `main`. The release predates the installer, so the quick start pins the installer separately from the binary.
 
-| Platform | Install or upgrade from a trusted checkout | Remove |
-| :--- | :--- | :--- |
-| Linux x86-64 or Apple silicon macOS | `bash scripts/install.sh vX.Y.Z` | `bash scripts/install.sh --uninstall` |
-| Windows x86-64 with PowerShell and Windows tar | `.\scripts\install.ps1 -Tag vX.Y.Z` | `.\scripts\install.ps1 -Uninstall` |
+**Offline install:** save the [installer](https://raw.githubusercontent.com/sourcenetwork/lazydefra/237df92f3198be18daae01685695bfbabbea599f/scripts/install.sh) as `install.sh`. Download `lazydefra-v0.1.0-x86_64-unknown-linux-gnu.tar.gz` and `SHA256SUMS` from the [release assets](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) into the same directory. From that directory, as your regular user:
 
-Replace `vX.Y.Z` with an actual tag. For offline installation, copy the matching `.tar.gz` and `SHA256SUMS` from the same release into one trusted directory. Append `--archive-dir DIR` on Unix or `-ArchiveDir DIR` on Windows. The checksum detects corruption; it is not an independent signature.
+```sh
+bash install.sh v0.1.0 --archive-dir .
+```
 
-Add `$HOME/.local/bin` or `$env:LOCALAPPDATA\Programs\LazyDefra\bin` to `PATH`. Both manuals are installed under `share/man` beside `bin`. The scripts do not edit your shell profile or workspace. They record file hashes, refuse to replace modified or unmanaged files and leave modified files on removal. Use the same method for upgrades. Run `lazydefra --check` on your existing configuration; do not repeat `--init`.
+**Upgrade:** follow the new release's install instructions, then run `lazydefra --check -c /path/to/your/workspace.toml` if you use a workspace file. Don't repeat `--init`.
+
+**Remove:** run `bash install.sh --uninstall` using the same installer. It removes only unchanged files it installed, not your configuration. It won't overwrite unmanaged binaries or manuals.
+
+For development builds from a trusted checkout, use `cargo run --locked`. The checkout also includes [Unix](../scripts/install.sh) and [Windows](../scripts/install.ps1) installers for testing native packages; they require a matching archive. v0.1.0 has no macOS or Windows archive.
 
 ## Connect to a running node
 

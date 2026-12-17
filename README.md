@@ -32,65 +32,34 @@
 
 ## Install
 
-Use a UTF-8 terminal at least 64 columns wide and 18 rows tall. Choose **one** installation method. [Release notes](https://github.com/sourcenetwork/lazydefra/releases) list the exact DefraDB.rs revisions tested with each release.
-
-**Current release:** [v0.1.0](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) ships a Linux x86-64 archive. The command palette, themes, mouse support and installer scripts described below are on `main`. Build the checkout for the new TUI; running an installer with `v0.1.0` installs the older release.
-
-### Install from a checkout
-
-From a trusted checkout, [the installer](scripts/install.sh) downloads the requested archive and verifies it against that release's `SHA256SUMS`. On Linux x86-64:
+**[LazyDefra v0.1.0](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) · Linux x86-64** (Ubuntu 24.04-compatible glibc). No Rust, Git, `sudo` or configuration file required.
 
 ```sh
-bash scripts/install.sh v0.1.0
+curl -fsSL https://raw.githubusercontent.com/sourcenetwork/lazydefra/237df92f3198be18daae01685695bfbabbea599f/scripts/install.sh | bash -s -- v0.1.0
 export PATH="$HOME/.local/bin:$PATH"
+lazydefra
 ```
 
-Repeat with a newer tag to upgrade. Use `bash scripts/install.sh --uninstall` to remove unchanged script-managed files. Existing unmanaged files are never adopted. See [offline and native installation](docs/usage.md#native-installers) for platform requirements and Windows commands.
+The [pinned installer](https://github.com/sourcenetwork/lazydefra/blob/237df92f3198be18daae01685695bfbabbea599f/scripts/install.sh) checks the release archive against `SHA256SUMS` and installs the binary and both manuals under `~/.local`. If needed, add the `export` line to your shell profile.
 
-### Linux x86-64 binary
+[**v0.1.0 usage guide**](https://github.com/sourcenetwork/lazydefra/blob/v0.1.0/docs/usage.md) · [Downloads and checksums](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) · [Offline install, upgrades and removal](docs/usage.md#native-installers)
 
-For glibc systems compatible with Ubuntu 24.04, download and verify the archive in a new directory. No Rust toolchain is needed.
+<details>
+<summary>Build the same release with Cargo</summary>
 
-```sh
-(
-  set -eu
-  work=$(mktemp -d)
-  trap 'rm -rf "$work"' EXIT
-  cd "$work"
-  tag=v0.1.0
-  base="https://github.com/sourcenetwork/lazydefra/releases/download/$tag"
-  archive="lazydefra-$tag-x86_64-unknown-linux-gnu.tar.gz"
-  curl -fsSLO "$base/$archive"
-  curl -fsSLO "$base/SHA256SUMS"
-  sha256sum -c SHA256SUMS
-  tar -xzf "$archive"
-  install -Dm755 lazydefra "$HOME/.local/bin/lazydefra"
-  install -Dm644 man/lazydefra.1 "$HOME/.local/share/man/man1/lazydefra.1"
-  install -Dm644 man/lazydefra.5 "$HOME/.local/share/man/man5/lazydefra.5"
-)
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-### Build from source
-
-With Git and [stable Rust](https://rustup.rs/), install the tagged version directly:
+With Git and [stable Rust](https://rustup.rs/):
 
 ```sh
 cargo install --locked --git https://github.com/sourcenetwork/lazydefra.git --tag v0.1.0 lazydefra
 ```
 
-For an existing development checkout, use `cargo install --locked --path .` instead. Ensure the Cargo installation directory (normally `~/.cargo/bin`) is on `PATH`. Clone the repository for the [example workspaces](examples/).
+Cargo installs the binary only, normally in `~/.cargo/bin`. There are no macOS or Windows binaries in v0.1.0.
 
-### First launch and upgrades
+</details>
 
-```sh
-lazydefra --version
-lazydefra --init
-lazydefra --check
-lazydefra
-```
+### First launch
 
-`--init` creates a starter configuration once. **Upgrading?** Repeat your install method with the new tag, skip `--init` and run `--check` on your existing workspace. The separate DefraDB.rs CLI is required only for managed processes and CLI actions. Set `binary = "defra"` for v0.20.0 or `binary = "defradb"` for current builds in your [workspace](docs/usage.md#workspaces).
+LazyDefra looks for an existing node at `http://127.0.0.1:9181`. It doesn't start a database. Press <kbd>?</kbd> for help or <kbd>q</kbd> to quit. Features marked **on `main`** below are not in v0.1.0.
 
 | Where are your nodes? | Start here |
 | :--- | :--- |
