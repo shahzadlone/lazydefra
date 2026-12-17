@@ -6,7 +6,7 @@
 - Start and stop owned local processes, display recent activity, and leave external nodes alone on quit.
 - Browse collection definitions, preview documents, inspect active peers and run one-line GraphQL and DefraDB client commands with review and per-node history.
 
-Release exercise: follow the [two-node walkthrough](../README.md#try-two-local-nodes), switch nodes during a request, disconnect a node and refresh, then quit. A failed endpoint must not freeze input or replace another node's output. Verify terminal restoration and process cleanup.
+Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), switch nodes during a request, disconnect a node and refresh, then quit. A failed endpoint must not freeze input or replace another node's output. Verify terminal restoration and process cleanup.
 
 ## Next milestones (not shipped)
 

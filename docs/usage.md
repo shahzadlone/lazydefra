@@ -1,0 +1,165 @@
+[LazyDefra](../README.md) / **Usage guide**
+
+# Using LazyDefra
+
+[Install](../README.md#install) · [Connect](#connect-to-a-running-node) · [Two-node tour](#two-node-tour) · [Keys](#keyboard-map) · [Workspaces](#workspaces) · [Troubleshooting](#troubleshooting) · [Manuals](#manuals)
+
+[![Running LazyDefra with two managed nodes, the Book collection selected, a document preview and a per-node activity log](assets/workspace.png)](assets/workspace.png)
+
+**Read the header first.** In this screenshot, `alpha` is the target. `beta` is also online, but a command issued now goes to `alpha`. Pressing <kbd>1</kbd> then <kbd>j</kbd> changes the target to `beta`. Each node keeps its own last result, activity and input history for this session.
+
+## Connect to a running node
+
+After [installing LazyDefra](../README.md#install), run `lazydefra`. The starter profile checks `http://127.0.0.1:9181`. LazyDefra does not start a server automatically.
+
+1. If the starter profile points to your server, select it. Otherwise press <kbd>a</kbd> to add a profile.
+2. Enter a unique name, press <kbd>Tab</kbd> and enter an HTTP(S) origin, for example `https://db.example.org`. Do not include credentials, a path or `/api/v1`.
+3. Leave **Root directory** blank. This makes the node external: LazyDefra cannot start or stop it. Press <kbd>F2</kbd> for [read-only mode](#read-only-profiles), then <kbd>Enter</kbd> to save.
+4. Press <kbd>r</kbd> to refresh. Select **Collections** with <kbd>2</kbd>, move with <kbd>j</kbd> / <kbd>k</kbd>, then press <kbd>Enter</kbd> for the schema or <kbd>v</kbd> to see documents.
+
+The HTTP explorer does not send credentials or require a local CLI. A green dot indicates a successful health check, not permission to read every endpoint.
+
+## Two-node tour
+
+This tour uses [examples/local.toml](../examples/local.toml) from the checkout. The recordings use the Linux [DefraDB.rs v0.20.0 release](https://github.com/sourcenetwork/defradb.rs/releases/tag/v0.20.0). The animations show actual terminal sessions with keystroke captions; pauses have been shortened.
+
+> [!WARNING]
+> The example runs isolated **in-memory** databases with development mode enabled, P2P disabled and no persistent keyring. Stopping a process discards its documents. Use disposable directories, never production data.
+
+### Start both nodes
+
+Install the [Rust DefraDB CLI](https://github.com/sourcenetwork/defradb.rs/releases) separately. The example expects `defra` on `PATH`. If your executable is called `defradb`, change `binary` in the example or a private copy. Check that ports `19181` and `19182` are available. From the repository root:
+
+```sh
+lazydefra -c examples/local.toml --check
+lazydefra -c examples/local.toml -n alpha
+```
+
+1. On `alpha`, press <kbd>s</kbd>. Wait for the green dot or press <kbd>r</kbd>. The `M` label changes to `PID` while LazyDefra owns the child process.
+2. Press <kbd>j</kbd> to select `beta`, then <kbd>s</kbd> to start it. Wait for the health check.
+3. Press <kbd>k</kbd> to return to `alpha`. Check that the header says `alpha` and `http://127.0.0.1:19181`.
+
+### Run a client command
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/client.png">
+  <img src="assets/client.gif" alt="Press colon, enter a collection add command for Book, review the target, confirm, refresh the list and inspect the new schema." width="100%">
+</picture>
+
+[Still image of the command prompt](assets/client.png) · [Open the animation](assets/client.gif)
+
+Press <kbd>:</kbd> and enter the following as **one line** in LazyDefra, not in your shell:
+
+```text
+collection add 'type Book { title: String }'
+```
+
+Press <kbd>Enter</kbd> to review the target and command. Press <kbd>y</kbd> to run, <kbd>Esc</kbd> to edit or <kbd>n</kbd> to cancel. Look for `exit status: 0` in **Detail**. Press <kbd>r</kbd>, then <kbd>2</kbd>. Highlight `Book` and press <kbd>Enter</kbd> to inspect its schema.
+
+Type arguments after `defradb client`: `collection list` and `client collection list` are equivalent. LazyDefra supplies the endpoint and, for a managed node, its data directory. Quoting works; pipelines, redirection, shell expansion and interactive stdin do not. The runner needs an HTTP IP address or `localhost`. Use HTTP exploration or GraphQL for DNS and HTTPS endpoints.
+
+### Write and query documents
+
+Press <kbd>g</kbd> and enter this mutation on one line. Review with <kbd>Enter</kbd> and confirm with <kbd>y</kbd>.
+
+```graphql
+mutation { add_Book(input: {title: "Dune"}) { _docID title } }
+```
+
+The response should contain `data.add_Book` with a document ID and title. Check the result for `errors` even when the HTTP request succeeds. Repeat with a second title if you like. Press <kbd>2</kbd>, select `Book`, then press <kbd>v</kbd> to preview up to ten documents with `_docID` and up to eight scalar fields.
+
+For titles alone, press <kbd>g</kbd> and run:
+
+```graphql
+{ Book { title } }
+```
+
+Press <kbd>1</kbd> then <kbd>j</kbd> to switch to `beta`. Its collection list will be empty on a fresh run. To reproduce the [README animation](assets/demo.gif), create `Book` on `beta` using the same client command, insert `A Wizard of Earthsea` instead of `Dune`, and open its preview. Press <kbd>1</kbd> then <kbd>k</kbd> to return to `alpha`. Its query result is still there. The two nodes are not replicating.
+
+### Stop safely
+
+In **Nodes**, select a process marked `PID` and press <kbd>s</kbd> then <kbd>y</kbd> to stop it. To exit, press <kbd>q</kbd> and confirm if prompted. LazyDefra stops owned processes only. It never adopts a server that was already running. Forgetting a profile with <kbd>d</kbd> does not delete its files.
+
+## Keyboard map
+
+| Key | Action |
+| :--- | :--- |
+| <kbd>1</kbd> … <kbd>5</kbd> | Focus Nodes, Collections, Peers, Detail or Activity. |
+| <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Cycle panels or move between profile fields. |
+| <kbd>j</kbd> / <kbd>k</kbd> or ↓ / ↑ | Move down / up. Page Down and Page Up move ten rows. |
+| <kbd>Enter</kbd> / <kbd>Esc</kbd> | Inspect the selected item / return to Nodes or back out of a dialog. |
+| <kbd>a</kbd> | Add a profile. F2 toggles read-only in the form. |
+| <kbd>d</kbd> / <kbd>s</kbd> | In Nodes, forget a profile / start or stop an owned local process. |
+| <kbd>v</kbd> | In Collections, preview documents. |
+| <kbd>h</kbd> / <kbd>l</kbd> or ← / → | Pan long output. Home resets scrolling. |
+| <kbd>:</kbd> / <kbd>g</kbd> | Open the client command / GraphQL editor. Use ↑ / ↓ to recall input of the same kind for this node. |
+| <kbd>r</kbd> | Refresh health for all nodes and reload collections and peers for the selected node. |
+| <kbd>?</kbd> / <kbd>q</kbd> | Show help / quit. |
+
+## Workspaces
+
+`lazydefra --init` creates `~/.config/lazydefra/config.toml`, or `$XDG_CONFIG_HOME/lazydefra/config.toml` when that directory is absolute. It never overwrites an existing file. Without a default file, interactive mode uses an in-memory `local` profile. In-app profile changes persist immediately. Close LazyDefra before editing the file externally.
+
+```toml
+binary = "defradb"
+refresh_seconds = 5
+
+[[nodes]]
+name = "local"
+url = "http://127.0.0.1:9181"
+
+[[nodes]]
+name = "staging"
+url = "https://db.example.org"
+readonly = true
+```
+
+Keep separate files for different environments. If you saved the example above as `team.toml`, validate and select a profile with:
+
+```sh
+lazydefra --config team.toml --check
+lazydefra --config team.toml --node staging
+```
+
+`--check` validates the file and optional selection. It does not run the CLI, check credentials, test ports or validate version-specific DefraDB flags.
+
+### Managed processes
+
+For a managed node, supply a unique absolute `rootdir` (or a path starting with `~/`) and a loopback HTTP URL with a dedicated port. The add dialog supplies `start_args = ["--no-p2p"]`. Configure separate P2P ports before enabling networking. A persistent file keyring may require `DEFRA_KEYRING_SECRET` in the environment. See [lazydefra(5)](../man/lazydefra.5) for all fields.
+
+Only open trusted workspaces: they choose the executable and its arguments. CLI processes inherit the environment and DefraDB configuration. Use `--identity-name` rather than pasting private keys. Commands, results and logs remain in memory; LazyDefra writes no command history file.
+
+### Read-only profiles
+
+`readonly = true` marks a profile `RO` and disables local process management, arbitrary CLI commands and all free-form GraphQL, including queries. Browsing and generated document previews still work. This is a UI guard, not a server permission. Enforce access at the node.
+
+## Troubleshooting
+
+| Symptom | Next step |
+| :--- | :--- |
+| Node offline | Check the URL and port. Press `s` only for a managed profile. Press `r` after the server starts. |
+| CLI cannot launch | Check `binary` against the installed executable. Use an absolute path, not a shell command. |
+| Startup fails | Press `5`, select an activity line and press Enter. Check keyring settings, port conflicts and flags for your installed release. |
+| Peers says `P2P disabled` | Expected with the example. If a panel says `Unavailable`, focus it and press Enter for the underlying error. |
+| Write timed out, was interrupted or returned CLI exit code 4 | The write may have committed. Inspect the node before retrying. |
+| Screen asks for a resize | Use a UTF-8 terminal at least 64 columns by 18 rows. |
+
+## Manuals
+
+From the checkout, read the [command manual](../man/lazydefra.1) or [configuration manual](../man/lazydefra.5):
+
+```sh
+man -l man/lazydefra.1
+man -l man/lazydefra.5
+```
+
+To install both for your user on Linux:
+
+```sh
+install -Dm644 man/lazydefra.1 ~/.local/share/man/man1/lazydefra.1
+install -Dm644 man/lazydefra.5 ~/.local/share/man/man5/lazydefra.5
+man 1 lazydefra
+man 5 lazydefra
+```
+
+[Back to LazyDefra](../README.md) · [Design](design.md) · [Roadmap](roadmap.md)
