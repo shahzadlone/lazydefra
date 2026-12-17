@@ -1,8 +1,11 @@
+pub mod capabilities;
 pub mod edit;
+pub mod events;
 pub mod explore;
 pub mod heads;
 #[cfg(test)]
 mod live;
+pub mod metrics;
 pub mod network;
 pub mod query;
 pub mod topology;

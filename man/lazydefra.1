@@ -46,6 +46,15 @@ For example, search for "repl map" to open the network map.
 With mouse capture enabled, click a panel or row to select it, click the
 footer for the palette or scroll with the wheel. Confirm by keyboard.
 .TP
+.B F8
+Monitor health and latency, sync counters and Linux child RSS and CPU time.
+Move between profiles with Tab or arrow keys without changing command target.
+Use p to pause periodic samples, r to sample once, a for activity, / to filter,
+and c for unsigned read probes and local CLI help (CLI skipped on read-only
+profiles). A question mark means unavailable, not zero.
+Use d to preview sanitized diagnostics for one profile, y to save a new JSON
+file beside the workspace, or Escape to cancel. Logs and paths are excluded.
+.TP
 .B 1 2 3 4 5
 Focus nodes, collections, peers, detail or activity. Tab and Shift-Tab cycle.
 .TP
@@ -123,10 +132,19 @@ evidence, p to pause or resume, r to refresh once and Escape to return.
 The map reads all workspace profiles at the health interval while open.
 ACTIVE marks an observed peer; PUSH marks a configured replicator.
 Neither proves delivery. A question mark means unavailable evidence.
+SUB counts collection and document subscriptions. Use i to inspect them.
+.TP
+.B P t t
+Open the timeline of observed link changes. Use e to start or stop live
+events on the focused profile, / to filter, Enter to finish filtering,
+j/k to scroll and h/l to pan. Escape returns to the map and closes the stream.
+Up to 200 entries are kept until the map closes. Events can be missed or
+repeated. A merge event is not proof of convergence.
 .TP
 .B m
-In the lab or document explorer, compare document heads. Review every endpoint
-before sending the collection name and document ID. Missing evidence is not
+In the lab, map or document explorer, compare document heads. Review every
+endpoint before sending one collection name and up to ten comma-separated
+document IDs. Missing evidence is not
 convergence. A matching sample does not establish database-wide consistency.
 .TP
 .B :

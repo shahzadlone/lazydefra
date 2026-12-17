@@ -10,6 +10,8 @@ fn status(row: &Profile) -> (&'static str, Color) {
         ("Unavailable", BAD)
     } else if row.active_error.is_some()
         || row.push_error.is_some()
+        || row.collections.is_err()
+        || row.documents.is_err()
         || !row.addresses.as_ref().is_ok_and(|a| !a.is_empty())
     {
         ("Partial", WARN)
@@ -44,6 +46,43 @@ pub(super) fn draw(f: &mut Frame, app: &App, map: &Map, area: Rect) {
         Constraint::Length(1),
     ])
     .areas(area);
+    if map.timeline.visible {
+        let timeline = &map.timeline;
+        let [prompt, filter] =
+            Layout::horizontal([Constraint::Length(2), Constraint::Fill(1)]).areas(header);
+        f.render_widget(" /".fg(ACCENT), prompt);
+        editor(f, filter, &timeline.filter, timeline.filtering);
+        let title = format!(
+            "Timeline · {} · SSE {} · newest first",
+            node.name, timeline.status
+        );
+        let block = panel(&title, true);
+        let inner = block.inner(body);
+        f.render_widget(block, body);
+        let (skip, pan) = timeline.scroll;
+        let lines: Vec<_> = timeline
+            .entries
+            .iter()
+            .filter(|line| line.contains(timeline.filter.value()))
+            .skip(skip)
+            .take(inner.height as usize)
+            .map(|line| Line::raw(line.as_str()))
+            .collect();
+        if lines.is_empty() {
+            f.render_widget("No entries here · Home resets scroll".fg(WARN), inner);
+        } else {
+            f.render_widget(Paragraph::new(lines).scroll((0, pan)), inner);
+        }
+        let keys = if timeline.filtering {
+            " Case-sensitive filter · Ctrl-U Clear  Enter/Esc Finish"
+        } else if map.paused {
+            " Snapshots paused · / Filter  j/k Scroll  h/l Pan  Esc Map"
+        } else {
+            " e Stream on/off  / Filter  j/k Scroll  h/l Pan  Esc Map"
+        };
+        f.render_widget(keys.fg(ACCENT), footer);
+        return;
+    }
     if let Some((text, scroll)) = &map.detail {
         f.render_widget(
             Paragraph::new(text.as_str())
@@ -76,7 +115,7 @@ pub(super) fn draw(f: &mut Frame, app: &App, map: &Map, area: Rect) {
         header,
     );
     f.render_widget(
-        " Tab Node  j/k Peer  Enter Follow  i Info  p Pause  r Read  Esc".fg(ACCENT),
+        " Tab Node j/k Peer Enter Follow i Info t Timeline p Pause r Esc".fg(ACCENT),
         footer,
     );
     let Some(profile) = map.rows.get(map.focus) else {
@@ -118,7 +157,8 @@ pub(super) fn draw(f: &mut Frame, app: &App, map: &Map, area: Rect) {
     );
     let inner = block.inner(graph);
     f.render_widget(block, graph);
-    let [counts, canvas, info, legend] = Layout::vertical([
+    let [counts, subscriptions, canvas, info, legend] = Layout::vertical([
+        Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Fill(1),
         Constraint::Length(1),
@@ -150,6 +190,20 @@ pub(super) fn draw(f: &mut Frame, app: &App, map: &Map, area: Rect) {
             node.url.as_str().fg(MUTED),
         ]),
         counts,
+    );
+    let subs = |items: &anyhow::Result<Vec<String>>| {
+        items
+            .as_ref()
+            .map_or_else(|_| "?".to_owned(), |v| v.len().to_string())
+    };
+    f.render_widget(
+        format!(
+            " SUB {} collections · {} documents   m Compare heads",
+            subs(&profile.collections),
+            subs(&profile.documents)
+        )
+        .fg(ACCENT),
+        subscriptions,
     );
     f.render_widget(
         " ACTIVE = observed peer   PUSH = configured, not delivery".fg(MUTED),

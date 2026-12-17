@@ -53,15 +53,12 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ### 9. Node observability · P0
 
-- Build a health dashboard with latency, availability, live server metrics, local process resource usage and filterable logs. Label source, sample time and stale data. Bound retention and allow monitoring to pause.
-- Add a compatibility inspector for HTTP routes, GraphQL features and CLI capabilities per profile. Use safe read probes, never trial writes. Export a previewable, sanitized diagnostic bundle for bug reports.
+- **Implemented on `main`:** the [F8 node monitor](usage.md#node-monitor) shows bounded latency and availability history, sampled sync counters, Linux child resources and filterable activity. Pause sampling or inspect stale results. Check HTTP routes, GraphQL features and CLI help without trial writes and preview a sanitized diagnostics file before saving.
 - **Acceptance:** stop a node and distinguish lost contact from zero activity. Show which features are unavailable on the pinned release. Verify diagnostics exclude credentials, query variables, documents, private paths and raw logs by default.
 
 ### 10. Visual replication debugger · P0
 
-The [interactive map](usage.md#explore-the-network-map) already distinguishes observed links from push targets. Build on that evidence rather than inferring traffic from configuration.
-
-- Add subscription overlays, link changes over time, per-collection progress and a filterable event timeline to the map. Follow live replication events where available. Compare bounded selections of document IDs and heads across nodes. Expose collection-specific activity only when the server reports it.
+- **Implemented on `main`:** the [replication timeline](usage.md#trace-replication) shows link changes, subscription evidence and opt-in live events. Compare heads across profiles for up to ten selected IDs in one collection. Report progress for the sample only; the API does not establish a collection-wide delivery fraction.
 - **Acceptance:** disconnect one of three peers, edit a document and distinguish confirmed divergence from missing or inaccessible data. Reconnect and show convergence only after reading matching heads. Label coverage; a sample is not a database-wide count.
 
 ### 11. Schema studio · P0

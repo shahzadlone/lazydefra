@@ -94,6 +94,8 @@ async fn run(
     let mut events = EventStream::new();
     let mut refresh = time::interval(Duration::from_secs(app.workspace.config.refresh_seconds));
     refresh.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
+    let mut clock = time::interval(Duration::from_secs(1));
+    clock.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
     let mut frame = time::interval(Duration::from_millis(33));
     frame.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
     let mut dirty = true;
@@ -105,8 +107,12 @@ async fn run(
                 dirty = false;
                 continue;
             }
+            _ = clock.tick(), if matches!(app.mode, app::Mode::Monitor(_)) => (),
             _ = refresh.tick() => {
-                app.probe();
+                if !app.monitoring_paused() {
+                    app.probe();
+                    app.sample_monitor(false);
+                }
                 app.refresh_map(false);
             },
             Some(msg) = rx.recv() => app.receive(msg),

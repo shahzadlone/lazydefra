@@ -1,4 +1,4 @@
-use super::*;
+use super::{input::scroll_report, *};
 use crate::api::query::{self, Kind};
 use anyhow::{bail, ensure};
 use crossterm::event::{Event, KeyCode::*, KeyEvent};
@@ -91,19 +91,6 @@ impl Batch {
                 Outcome::Done(text) => Some((i, text.as_str())),
                 _ => None,
             })
-    }
-}
-
-fn scroll_report(key: crossterm::event::KeyCode, scroll: &mut (usize, u16)) {
-    match key {
-        Char('j') | Down => scroll.0 = scroll.0.saturating_add(1),
-        Char('k') | Up => scroll.0 = scroll.0.saturating_sub(1),
-        PageDown => scroll.0 = scroll.0.saturating_add(10),
-        PageUp => scroll.0 = scroll.0.saturating_sub(10),
-        Char('h') | Left => scroll.1 = scroll.1.saturating_sub(8),
-        Char('l') | Right => scroll.1 = scroll.1.saturating_add(8),
-        Home => *scroll = (0, 0),
-        _ => (),
     }
 }
 

@@ -1,7 +1,11 @@
+mod timeline;
 use super::*;
 use crate::api::topology::{self, Owner, Profile};
-use crossterm::event::KeyCode::{self, *};
+use crossterm::event::{Event, KeyCode::*, KeyEvent};
 use std::fmt::Write;
+pub use timeline::StreamEvent;
+use timeline::Timeline;
+use tui_input::backend::crossterm::EventHandler;
 
 pub struct Map {
     pub rows: Vec<Profile>,
@@ -10,7 +14,8 @@ pub struct Map {
     pub paused: bool,
     pub detail: Option<(String, u16)>,
     pub sampled: Option<Instant>,
-    task: Option<JoinHandle<()>>,
+    pub timeline: Timeline,
+    task: Option<(u64, JoinHandle<()>)>,
 }
 
 impl Drop for Map {
@@ -25,7 +30,7 @@ impl Map {
     }
 
     fn cancel(&mut self) {
-        if let Some(task) = self.task.take() {
+        if let Some((_, task)) = self.task.take() {
             task.abort();
         }
     }
@@ -52,6 +57,33 @@ impl Map {
                 link.observers
             )
             .unwrap();
+            if link.push {
+                match &link.collections {
+                    Some(ids) if ids.is_empty() => text.push_str("No push collection IDs listed\n"),
+                    Some(ids) => {
+                        for id in ids {
+                            writeln!(text, "Push collection ID: {id}").unwrap();
+                        }
+                    }
+                    None => text.push_str("Push collection IDs unavailable\n"),
+                }
+            }
+        }
+        for (label, list) in [
+            ("Collection", &row.collections),
+            ("Document", &row.documents),
+        ] {
+            match list {
+                Ok(items) => {
+                    writeln!(text, "{label} subscriptions: {}", items.len()).unwrap();
+                    for item in items {
+                        writeln!(text, "  {item}").unwrap();
+                    }
+                }
+                Err(error) => {
+                    writeln!(text, "{label} subscriptions unavailable: {error:#}").unwrap()
+                }
+            }
         }
         match &row.addresses {
             Ok(addresses) if addresses.is_empty() => text.push_str("No advertised addresses\n"),
@@ -83,6 +115,7 @@ impl App {
             paused: false,
             detail: None,
             sampled: None,
+            timeline: Timeline::default(),
             task: None,
         })));
         self.refresh_map(true);
@@ -103,16 +136,18 @@ impl App {
             self.tx.clone(),
             self.states[self.selected].id,
         );
-        map.task = Some(tokio::spawn(async move {
-            let rows = topology::snapshot(&client, &nodes).await;
-            let _ = tx.send(Message(id, Update::Topology(token, rows))).await;
-        }));
+        map.task = Some((
+            token,
+            tokio::spawn(async move {
+                let rows = topology::snapshot(&client, &nodes).await;
+                let _ = tx.send(Message(id, Update::Topology(token, rows))).await;
+            }),
+        ));
     }
 
     pub(super) fn map_received(&mut self, token: u64, rows: Vec<Profile>) {
         if let Mode::Lab(lab::Dialog::Map(map)) = &mut self.mode
-            && token == self.resolution
-            && map.loading()
+            && matches!(map.task,Some((pending,_)) if pending == token)
         {
             map.task = None;
             map.link = map
@@ -126,12 +161,41 @@ impl App {
                         .position(|link| link.id == selected.id)
                 })
                 .unwrap_or_default();
+            map.timeline
+                .observe(&self.workspace.config.nodes, &map.rows, &rows);
             map.rows = rows;
             map.sampled = Some(Instant::now());
         }
     }
 
-    pub(super) fn map_key(&mut self, mut map: Box<Map>, key: KeyCode) {
+    pub(super) fn map_key(&mut self, mut map: Box<Map>, event: KeyEvent) {
+        let key = event.code;
+        if map.timeline.visible {
+            let timeline = &mut map.timeline;
+            if timeline.filtering {
+                match key {
+                    Enter | Esc => timeline.filtering = false,
+                    _ => {
+                        timeline.filter.handle_event(&Event::Key(event));
+                    }
+                }
+            } else {
+                match key {
+                    Char('/') => {
+                        timeline.scroll = (0, 0);
+                        timeline.filtering = true;
+                    }
+                    Esc | Char('t') => {
+                        timeline.stop();
+                        timeline.visible = false;
+                    }
+                    Char('e') => self.toggle_events(&mut map),
+                    _ => input::scroll_report(key, &mut timeline.scroll),
+                }
+            }
+            self.mode = Mode::Lab(lab::Dialog::Map(map));
+            return;
+        }
         if let Some((_, scroll)) = &mut map.detail {
             match key {
                 Esc | Char('i') => map.detail = None,
@@ -179,6 +243,11 @@ impl App {
                     }
                 }
             }
+            Char('t') => {
+                map.timeline.visible = true;
+                map.timeline.scroll = (0, 0);
+            }
+            Char('m') => return self.open_lab_form(lab::Task::Compare),
             Char('p') => {
                 map.paused = !map.paused;
                 if map.paused {

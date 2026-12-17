@@ -32,6 +32,10 @@ flowchart LR
 - `api` uses structured HTTP for reads and GraphQL, including different collection response shapes. It probes for the GraphQL route before submitting a user operation. A failed POST is not replayed against another API version.
 - `process` invokes the configured executable directly with argument vectors. A managed process has a private stop channel and child handle. No PID lookup, port-based termination or remote process control. Exiting asks all owned children to stop before the runtime closes.
 
+## Monitoring
+
+The [monitor](usage.md#node-monitor) shares the existing health timer and retains 24 outcomes per profile. Its independent focus never changes the command target. Only the focused summary polls sync status and samples an owned Linux child via a procfs handle bound at launch. Closing, pausing or changing focus cancels the active sample. Capability inspection is explicit and bounded. Diagnostic JSON is assembled from numeric observations and fixed labels rather than redacting a dump of application state.
+
 ## Query isolation
 
 The editor and input history belong to a profile, but explicit saves belong to the workspace. Recalling a saved query never selects a node or runs a request. Explain changes only the reviewed operation. Schema completion uses a generated introspection query, not a scan of documents.
@@ -43,6 +47,8 @@ A subscription holds the node's foreground slot until cancellation, completion o
 A hub is a workspace-owned process, not an HTTP profile. Its validated public loopback address can be substituted only at explicit node startup. Peers and replicators are observed separately: a connection does not prove that data was delivered. The topology labels a peer only when its transport ID maps to one profile. The document comparison samples the selected collection and document on each endpoint and treats missing evidence separately from different heads. No cross-node snapshot is implied.
 
 The [topology map](usage.md#explore-the-network-map) uses independent observations of peers and push targets, with the focused profile at the root. It keeps the command target fixed. One cancellable snapshot runs at a time; a generation check discards late responses. Refresh preserves the selected transport ID when possible. Peer routes are deduplicated before counting reporting profiles.
+
+The [timeline](usage.md#trace-replication) compares consecutive readable observations by transport ID. Lost access breaks continuity. A separate cancellable event stream follows only the explicitly chosen profile. Its local arrival order is not a causal ordering. Head comparisons read one collection definition and node identity per profile per run, with independent document results and at most four profiles in flight.
 
 ## Workspace actions
 

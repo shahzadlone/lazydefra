@@ -37,7 +37,8 @@ const fn lab(key: char, label: &'static str) -> Action {
 }
 
 const ACTIONS: &[Action] = &[
-    lab('t', "Replication: topology map"),
+    lab('t', "Replication: topology map and event timeline"),
+    action(F(8), "Monitor: health, logs, metrics, diagnostics"),
     action(Char('g'), "GraphQL workspace"),
     action(Char(':'), "DefraDB client command"),
     action(Char('W'), "Workspace groups and batch actions"),

@@ -69,6 +69,7 @@ pub(super) fn palette(f: &mut Frame, app: &App, area: Rect, palette: &Palette) {
                 }
             }
             KeyCode::Enter => "Enter".into(),
+            KeyCode::F(n) => format!("F{n}"),
             _ => unreachable!(),
         };
         let disabled = app.unavailable(item).is_some();

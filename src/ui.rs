@@ -5,6 +5,7 @@ use ratatui::{
 use tui_input::Input;
 mod batch;
 mod lab;
+mod monitor;
 mod operations;
 mod pointer;
 mod preferences;
@@ -56,6 +57,10 @@ fn draw_workspace(f: &mut Frame, app: &App) {
             Paragraph::new("LazyDefra · resize to 64 × 18 or larger").fg(WARN),
             area,
         );
+        return;
+    }
+    if let Mode::Monitor(m) = &app.mode {
+        monitor::draw(f, app, m, area);
         return;
     }
     if let Mode::Lab(crate::app::lab::Dialog::Map(map)) = &app.mode {
@@ -548,7 +553,7 @@ fn query_workspace(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
 
 fn overlay(f: &mut Frame, app: &App, area: Rect) {
     match &app.mode {
-        Mode::Browse => (),
+        Mode::Browse | Mode::Monitor(_) => (),
         Mode::Palette(palette) => preferences::palette(f, app, area, palette),
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
         Mode::Batch(dialog) => batch::draw(f, app, area, dialog),
@@ -558,7 +563,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
             let inner = modal(f, area, "LazyDefra · any key to close", 16);
             let key = |c| app.workspace.config.bindings.key(c);
             let help = [
-                ("Ctrl-P", "Find actions · type to filter"),
+                ("Ctrl-P F8", "Find actions / Node monitor and logs"),
                 ("1–5 / Tab", "Focus a panel · Shift-Tab goes back"),
                 ("j/k  ↑/↓", "Select or scroll · PgUp/PgDn move 10"),
                 (
@@ -584,7 +589,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                 ),
                 (
                     &format!("{} / m", key('P')),
-                    "Replication lab / compare document heads",
+                    "Replication map, timeline / compare heads",
                 ),
                 (
                     &key('W').to_string(),

@@ -115,6 +115,14 @@ async fn hub_readiness(binary: &str, root: &Path) -> Result<()> {
 
 async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
     let source = &nodes[0];
+    let status = metrics::counters(client, source).await;
+    ensure!(
+        status.pending_dags.is_some()
+            && status.active_jobs.is_some()
+            && status.queued_items.is_some()
+            && status.failed_total.is_some(),
+        "Missing sync counters"
+    );
     let mut peers = Vec::new();
     for node in &nodes[1..] {
         let address = network::addresses(client, node)
@@ -161,11 +169,30 @@ async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
     // The release starts initial replay in the background. Seed before
     // enrollment so replay and the first live broadcast cannot race. Require
     // proof of delivery to each new peer before changing the topology.
-    for (i, address) in peers.iter().enumerate() {
-        network::apply(client, source, AddReplicator, address, "Note")
-            .await
-            .context("add replicator")?;
-        wait_heads(client, &nodes[..i + 2], id, "Converged:").await?;
+    let (tx, mut rx) = mpsc::channel::<String>(8);
+    let verify = async {
+        ensure!(
+            rx.recv().await.as_deref() == Some(""),
+            "Missing stream readiness"
+        );
+        for (i, address) in peers.iter().enumerate() {
+            network::apply(client, source, AddReplicator, address, "Note")
+                .await
+                .context("add replicator")?;
+            wait_heads(client, &nodes[..i + 2], id, "Converged:").await?;
+        }
+        let expected = format!("doc={id}");
+        while let Some(event) = rx.recv().await {
+            if event.starts_with("merge-complete collection=") && event.ends_with(&expected) {
+                eprintln!("Merge event on beta: {event}");
+                return Ok(());
+            }
+        }
+        bail!("No matching merge event")
+    };
+    tokio::select! {
+        ended = events::follow(&nodes[1], tx) => bail!("Merge stream ended early: {ended:?}"),
+        result = time::timeout(Duration::from_secs(30),verify) => result.context("Waiting for beta merge evidence")??,
     }
     let rows = topology::snapshot(client, nodes).await;
     for (i, node) in nodes.iter().enumerate().skip(1) {
@@ -173,7 +200,9 @@ async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
             rows[0]
                 .links
                 .iter()
-                .any(|link| link.owner == topology::Owner::Profile(i) && link.push),
+                .any(|link| link.owner == topology::Owner::Profile(i)
+                    && link.push
+                    && link.collections.as_ref().is_some_and(|ids| ids.len() == 1)),
             "missing push target {}: {:?}",
             node.name,
             rows[0]
@@ -200,6 +229,26 @@ async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
     wait_heads(client, nodes, id, "Converged:").await?;
     let text = edit::document(client, &nodes[2], "Note", id).await?;
     ensure!(text["text"] == "two", "gamma did not receive the update");
+    let sample = heads::compare(client, nodes, "Note", &format!("{id},{id}-missing")).await?;
+    ensure!(
+        sample.contains("1/2 matched · 0 diverged\n1 inconclusive"),
+        "Mixed coverage: {sample}"
+    );
+    network::apply(client, source, Subscribe, "", "Note").await?;
+    network::apply(client, source, SubscribeDoc, id, "").await?;
+    let rows = topology::snapshot(client, &nodes[..1]).await;
+    ensure!(
+        rows[0]
+            .collections
+            .as_ref()
+            .is_ok_and(|s| s.iter().any(|name| name == "Note"))
+            && rows[0]
+                .documents
+                .as_ref()
+                .is_ok_and(|s| s.iter().any(|doc| doc == id)),
+        "Missing subscription overlay: {:?}",
+        rows[0]
+    );
     ensure!(
         heads::compare(client, &[readonly, source.clone()], "Note", id)
             .await?

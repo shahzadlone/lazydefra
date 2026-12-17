@@ -42,6 +42,8 @@ The query workspace also checks schema completion, a variable-bound query, `@exp
 
 The same contract starts three additional loopback processes with P2P enabled. It checks peer resolution, the network map before and after adding replicators, disconnect/reconnect and actual document heads before and after a write. With a pinc CLI it also starts and stops a hub and checks the advertised loopback ticket. Keep libp2p addresses separate from pinc tickets. Preserve the algorithm tag on newer pinc IDs (`04.` followed by 64 hex digits); older builds use bare hex. Check `crates/database/pinc/src/addr.rs` and `commands/hub.rs` together. Use the [manual lab](usage.md#replication-lab) for topic behavior.
 
+For the [timeline](usage.md#trace-replication), check the receiver's `/api/v1/events` SSE framing and `merge-complete` payload against a known replicated document. Do not interpret connection readiness, event counts or replicator completion as proof of matching heads. Verify subscription lists independently of `CollectionIDs` on replicators: these are opaque IDs, not collection names. Include mixed readable and unavailable IDs in a comparison.
+
 ## Agent checklist for an upstream change
 
 1. **Classify the failure.** Save the LazyDefra SHA, server SHA, exact command and first failing operation. Check the release job independently. For a successful download followed by an early exit, inspect the startup log and run the matching executable's `--help`, `start --help` and `client --help`.
@@ -60,6 +62,10 @@ The same contract starts three additional loopback processes with P2P enabled. I
 | Single-document reads, patch semantics, CRDTs | `handlers/documents.rs`, `crates/engine/query/src/documents`, `crates/building-blocks/crdt` | `src/api/edit.rs`, `src/app/explorer.rs` |
 | Replication and document heads | `handlers/p2p/`, the query engine's `_commits`, `commands/hub.rs` | `src/api/network.rs`, `src/api/heads.rs`, `src/api/topology.rs`, `src/process/hub.rs`, `src/api/live/replication.rs` |
 | User interactions and node isolation | Compare live results and error cases | `src/app.rs`, `src/app/input.rs`, `src/ui.rs` |
+
+### Monitor checks
+
+Compare [capabilities](usage.md#node-monitor) with real `--help` output and introspection, not the advertised API number. The live contract checks both CLIs and verifies numeric fields under `p2p/sync/status` on a P2P-enabled node. A missing counter must not display as zero. Keep expensive storage scans and trial writes out of monitoring. Use fixed outcomes only in exported capability results, never server-provided labels, help text or error bodies.
 
 ### Identity and backup checks
 

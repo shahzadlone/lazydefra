@@ -77,6 +77,28 @@ async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
             "binary does not match requested upstream commit {commit}"
         );
     }
+    let checks = capabilities::inspect(client, node, binary).await;
+    let expected = if version["httpAPI"] == "v0" {
+        "Not listed"
+    } else {
+        "Listed"
+    };
+    for pair in [
+        ("HTTP version", "v1"),
+        ("HTTP collections", "v1"),
+        ("HTTP active peers", "Unavailable"),
+        ("GraphQL alias + @skip", "Available"),
+        ("GraphQL introspection", "Available"),
+        ("GraphQL _commits", "Listed"),
+        ("CLI client", "Listed"),
+        ("CLI storage stats", expected),
+        ("CLI hub", expected),
+    ] {
+        ensure!(
+            checks.contains(&pair),
+            "Capability mismatch: expected {pair:?}, observed {checks:?}"
+        );
+    }
     let command = |text| process::command_args(node, None, text);
     process::run(
         binary,

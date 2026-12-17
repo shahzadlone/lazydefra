@@ -16,7 +16,7 @@ impl Hub {
     }
     pub(super) fn receive(&mut self, event: process::Event, port: u16) {
         match event {
-            process::Event::Started => self.status = "Waiting for hub address…".into(),
+            process::Event::Started(_) => self.status = "Waiting for hub address…".into(),
             process::Event::Log(line) => {
                 if let Some(address) = process::hub::address(&line, port) {
                     self.address = Some(address);
@@ -71,6 +71,7 @@ impl Task {
             Self::Change(Subscribe | Unsubscribe) => None,
             Self::Change(Connect | Disconnect | AddReplicator) => Some("Peer address or @profile"),
             Self::Change(RemoveReplicator) => Some("Replicator ID or @profile"),
+            Self::Compare => Some("Document IDs · up to 10, comma-separated"),
             _ => Some("Document ID"),
         }
     }
@@ -244,7 +245,7 @@ impl App {
     pub(super) fn lab_key(&mut self, dialog: Dialog, key: KeyEvent) {
         let next = match dialog {
             Dialog::Menu => return self.lab_menu(key.code),
-            Dialog::Map(map) => return self.map_key(map, key.code),
+            Dialog::Map(map) => return self.map_key(map, key),
             Dialog::Hub(start) => match key.code {
                 Char('y') => {
                     self.hub_action(start);
@@ -355,7 +356,19 @@ impl App {
         }
         match form.task {
             Task::Compare => {
-                text.push_str("Read this ID from all workspace endpoints:\n");
+                let count = match api::heads::sample(collection, target) {
+                    Ok(ids) => ids.len(),
+                    Err(error) => {
+                        self.notice = error.to_string();
+                        self.mode = Mode::Lab(Dialog::Form(form));
+                        return;
+                    }
+                };
+                if count == 1 {
+                    text.push_str("Read this ID from all workspace endpoints:\n");
+                } else {
+                    text.push_str(&format!("Read {count} IDs from all workspace endpoints:\n"));
+                }
                 for node in &self.workspace.config.nodes {
                     text.push_str(&format!("{} · {}\n", node.name, node.url));
                 }

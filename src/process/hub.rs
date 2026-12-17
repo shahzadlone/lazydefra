@@ -81,7 +81,7 @@ mod tests {
     #[tokio::test]
     async fn readiness_survives_a_full_event_queue() {
         let (tx, mut rx) = mpsc::channel(1);
-        tx.try_send(Event::Started).unwrap();
+        tx.try_send(Event::Started(None)).unwrap();
         let ticket = format!("{ID}@127.0.0.1:9172");
         let stdout = format!("{ticket}\n");
         let drain = async {

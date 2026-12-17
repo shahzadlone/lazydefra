@@ -4,6 +4,7 @@ use explorer::Output;
 pub use explorer::{Explorer, ExplorerMode, View};
 mod input;
 pub mod lab;
+pub mod monitor;
 pub mod operations;
 pub mod palette;
 pub mod query;
@@ -53,6 +54,7 @@ pub enum Confirm {
 pub enum Mode {
     Browse,
     Palette(palette::Palette),
+    Monitor(Box<monitor::Monitor>),
     Batch(batch::Dialog),
     Explorer(ExplorerMode),
     Help,
@@ -77,6 +79,9 @@ pub enum Update {
     Batch(Result<String>),
     Resolved(u64, Result<String>),
     Topology(u64, Vec<api::topology::Profile>),
+    Replication(u64, topology::StreamEvent),
+    Monitor(u64, monitor::Report),
+    Diagnostics(Result<()>),
     Prepared(u64, Option<String>, Result<operations::Prepared>),
     Schema(Result<api::Completions>),
     Subscription(u64, query::StreamEvent),
@@ -123,6 +128,8 @@ struct Child {
 pub struct State {
     id: usize,
     pub health: Option<Result<String, String>>,
+    pub probes: VecDeque<monitor::Probe>,
+    resources: Option<process::resources::Source>,
     probing: bool,
     pub loading: bool,
     pub collections: Listing,
@@ -335,6 +342,13 @@ impl App {
             Update::Health(result, ms) => {
                 let recovered = !matches!(state.health, Some(Ok(_))) && result.is_ok();
                 state.probing = false;
+                if state.probes.len() == monitor::WINDOW {
+                    state.probes.pop_front();
+                }
+                state.probes.push_back(monitor::Probe {
+                    at: Instant::now(),
+                    latency_ms: result.is_ok().then_some(ms),
+                });
                 state.health = Some(
                     result
                         .map(|s| format!("{s}  ·  {ms} ms"))
@@ -398,17 +412,29 @@ impl App {
             }
             Update::Resolved(token, result) => self.resolved(token, result),
             Update::Topology(token, rows) => self.map_received(token, rows),
+            Update::Replication(token, event) => self.replication_event(token, event),
+            Update::Monitor(token, report) => self.monitor_received(token, report),
+            Update::Diagnostics(result) => {
+                let message = match result {
+                    Ok(()) => "Saved diagnostics next to workspace".into(),
+                    Err(e) => format!("Diagnostics not saved: {e}"),
+                };
+                state.log(message.clone());
+                self.notice = message;
+            }
             Update::Prepared(token, path, result) => self.prepared(token, path, result),
             Update::Schema(result) => state.query.schema_received(result),
             Update::Subscription(token, event) => state.subscription_event(token, event),
             Update::Process(event) => match event {
                 process::Event::Log(line) => state.log(line),
-                process::Event::Started => {
+                process::Event::Started(source) => {
+                    state.resources = source;
                     state.log("Child started; awaiting health check".into());
                     self.probe();
                 }
                 process::Event::Exited(reason) => {
                     state.child = None;
+                    state.resources = None;
                     state.log(reason);
                     self.probe();
                 }

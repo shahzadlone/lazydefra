@@ -181,7 +181,7 @@ Press <kbd>P</kbd> (uppercase) from any panel. The header identifies the node th
 | `+` / `-` | Subscribe / unsubscribe one document by ID. |
 | `y` | Request synchronization of a document by ID and collection name. |
 | `a` / `r` | Push one collection to a replicator / remove that collection from a replicator. Removal takes `@profile` or a peer **ID**, not a full address. |
-| `m` | Compare one document across workspace endpoints. From a document or row press `m` directly to fill in the ID and collection. |
+| `m` | Compare document heads across workspace endpoints. From a document or row press `m` directly to fill in the ID and collection. On `main`, enter up to ten distinct IDs separated by commas. |
 
 ### Explore the network map
 
@@ -195,6 +195,22 @@ Press `P`, then `t`. LazyDefra reads addresses, active peers and configured repl
 - **p** pauses or resumes snapshots; **r** refreshes once, even when paused. Automatic refresh follows `refresh_seconds`, skipping overlapping requests. **Esc** closes the map and cancels outstanding reads.
 
 **ACTIVE** means the focused node listed that peer. **PUSH** means an outbound replicator was configured, even if there is no active link. `?` means that list was unavailable, not empty. “Seen ×N” counts reporting profiles, not independent nodes. Peers with multiple advertised routes appear once. Neither an arrow nor a push target proves replication; compare document heads with `m`.
+
+### Trace replication
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/timeline.png">
+  <img src="assets/timeline.gif" width="100%" alt="Beta reports incoming merges. After gamma disconnects, only one of two sampled documents matches across three nodes. Both match after reconnection.">
+</picture>
+
+[Open the recording](assets/timeline.gif) · [Still image of divergent heads](assets/timeline.png). The initial replay can produce several events for one document. Count matching head sets, not events.
+
+On `main`, the map also reads collection and document subscriptions. **SUB** counts the focused profile's subscriptions, not documents in sync. Press `i` for names, document IDs and any collection IDs the selected push target reports. An empty push scope is not interpreted as “all”.
+
+1. Open `P` → `t` on the workspace. Use Tab to focus a receiver, then `t` for the timeline. It keeps the last 200 entries until the map closes. Times are local seconds since opening the map. `ACTIVE` and `PUSH` changes compare consecutive successful lists by peer ID. An unavailable list creates a gap, not a disconnect. Brief changes between polls can be missed.
+2. Press `e` to open the focused node's unsigned HTTP event stream. Wait for **SSE Live**, then make a change on another node from a second terminal. A `merge-complete` event reports a merge on the receiver, not the sender, final heads or a database-wide success rate. Repeats are possible. Restricted or unsupported streams may return no events or show **Unavailable**. There is no automatic reconnect or replay.
+3. Press `/`, type a case-sensitive substring such as `PUSH`, a profile name or a document ID, then Enter. `j`/`k` scroll, `h`/`l` pan and Home resets both. Use `/`, Ctrl-U, Enter to clear. `e` stops the stream. Esc returns to the map and closes the stream. To freeze the timeline, pause on the map with `p` before opening it.
+4. On the map press `m` to leave it and compare heads. Enter **one to ten distinct IDs** separated by commas, Tab to the collection, then Enter. Check every destination before `y`: all receive the same sample regardless of map focus. Esc or `n` returns to editing. The result separates matches, divergence and inconclusive reads per ID. The fraction covers **only those IDs** in that collection, not total replication progress. Repeat after reconnecting.
 
 ### Three-node walkthrough
 
@@ -279,13 +295,27 @@ workspace = "B"
 
 The six configurable browse shortcuts are `query` (`g`), `command` (`:`), `refresh` (`r`), `lab` (`P`), `operations` (`I`) and `workspace` (`W`). Choose one uppercase ASCII letter or swap remappable defaults. Conflicts and unknown actions fail `--check`. Press `?` to see the effective keys. Menus, editors and confirmation keys do not change.
 
+## Node monitor
+
+[Watch the three-node monitor](assets/monitor.gif) · [Still image](assets/monitor.png). With `beta` stopped, compare its unavailable counters with the zeroes reported by `alpha`.
+
+On `main`, press **F8** or use **Ctrl+P** → `monitor`. Move with ↑ / ↓ or Tab / Shift+Tab. The monitor header names the profile under inspection, **not a new command target**. Esc returns to the previous panel and node.
+
+- **Health:** the last 24 completed health probes per profile, oldest first. `+` means the health check succeeded; `x` means it failed. Latency includes the optional version lookup. Offline means the probe failed, not necessarily that the process stopped. Age greater than twice `refresh_seconds` is marked stale.
+- **Sync:** the focused node's `/api/v1/p2p/sync/status` supplies pending DAGs, active and queued push jobs and the cumulative push failure count. `?` means unavailable, never zero. The status and health reads are independent. No counter proves delivery. Use [head comparison](#replication-lab) for a specific document.
+- **Resources:** Linux shows resident memory in KiB and cumulative user + system CPU time for the process LazyDefra started, not a percentage. External processes, other platforms and unavailable procfs readings have no resource sample.
+- **Pause:** `p` suspends periodic health and monitor sampling while the monitor is open. In-flight health checks can finish; child events and logs continue. Use `r` for one sample or `p` to resume. Only the summary automatically reads sync counters.
+- **Activity:** `a` shows the focused profile's most recent 300 entries. `/` filters locally by case-sensitive substring. Ctrl+U clears the filter. Enter or Esc finishes typing. Use `j`/`k` to scroll, `h`/`l` to pan and Home to reset.
+- **Capabilities:** `c` makes bounded unsigned reads, runs small generated GraphQL queries and checks the configured executable's `--help` on writable profiles only. `v1` or `v0` is the working HTTP route, not necessarily the advertised version. `Listed` means found in schema or help, not permission to execute. `Unavailable` can indicate a timeout, denied access, disabled service or unexpected response. The pinned v0.20.0 CLI lacks `client storage stats` and `hub`.
+- **Diagnostics:** `d` freezes a JSON preview for this profile. Review it with the scroll keys. Esc cancels; `y` saves a new timestamped file beside the workspace, never overwriting a file. Only build/platform information, timing, health outcomes, numeric samples and any inspected capability labels/results are included. Changing focus clears the capability results. The screen header and destination path are not exported. Review even these operational details before sharing.
+
 ## Command palette
 
 [Watch a three-node session](assets/palette.gif) · [Still image of the filtered palette](assets/palette.png)
 
 On `main`, press **Ctrl+P** in any of the five panels. Type part of an action name, for example `repl map` or `grql`. Letters match in order, ignoring case and spaces. Panel actions appear first before filtering. Use ↑ / ↓ or Tab / Shift+Tab to select, Page Up / Down for longer lists, Enter to choose and Esc to cancel. An `×` marks an unavailable action; highlight it to see why. The displayed shortcuts reflect [your bindings](#customize-groups-and-keys).
 
-Try `replication` → **Replication: topology map**. Press Esc from the map to return to the same panel. The palette does not replace an open editor or confirmation. Close the GraphQL editor with Esc first; reopening it restores the node's draft. A command still goes through the usual target checks and review.
+Try `replication` → **Replication: topology map and event timeline**. Press Esc from the map to return to the same panel. The palette does not replace an open editor or confirmation. Close the GraphQL editor with Esc first; reopening it restores the node's draft. A command still goes through the usual target checks and review.
 
 ## Terminal preferences
 
@@ -303,6 +333,7 @@ mouse = true
 | Key | Action |
 | :--- | :--- |
 | <kbd>Ctrl</kbd> + <kbd>P</kbd> | [Find an action](#command-palette) in the focused panel. |
+| <kbd>F8</kbd> | [Node monitor](#node-monitor), activity filter, capabilities and sanitized diagnostics. |
 | <kbd>1</kbd> … <kbd>5</kbd> | Focus Nodes, Collections, Peers, Detail or Activity. |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Cycle panels or move between profile fields. |
 | <kbd>j</kbd> / <kbd>k</kbd> or ↓ / ↑ | Move down / up. Page Down and Page Up move ten rows. |

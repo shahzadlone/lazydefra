@@ -1,6 +1,7 @@
 pub mod backup;
 pub mod hub;
 pub mod operations;
+pub mod resources;
 
 use std::ffi::OsStr;
 use std::net::SocketAddr;
@@ -196,7 +197,7 @@ pub async fn run(binary: &str, args: &[String]) -> Result<String> {
 #[derive(Debug)]
 pub enum Event {
     Log(String),
-    Started,
+    Started(Option<resources::Source>),
     Exited(String),
 }
 
@@ -282,7 +283,11 @@ async fn supervise(
         slot = events.reserve() => slot.context("Process event receiver closed")?,
     };
     let (mut child, stdout, stderr) = launch()?;
-    slot.send(Event::Started);
+    slot.send(Event::Started(if hub_port.is_none() {
+        resources::Source::attach(&child)
+    } else {
+        None
+    }));
     let wait = async {
         tokio::select! {
             result = child.wait() => result.context("Waiting for DefraDB"),

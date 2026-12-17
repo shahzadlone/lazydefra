@@ -4,7 +4,7 @@ use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use std::borrow::Cow;
 use tokio::{sync::mpsc, time};
 
-const SSE: &str = "text/event-stream";
+pub(super) const SSE: &str = "text/event-stream";
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum Kind {
@@ -156,16 +156,19 @@ async fn open(client: &Client, node: &Node, query: &str, variables: &Value) -> R
         .header(ACCEPT, SSE)
         .send()
         .await?;
-    let sse = response
+    if !response.status().is_success() || !is_sse(&response) {
+        bail!("Expected a subscription stream: {}", json(response).await?);
+    }
+    Ok(response)
+}
+
+pub(super) fn is_sse(response: &Response) -> bool {
+    response
         .headers()
         .get(CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.split(';').next())
-        .is_some_and(|mime| mime.trim().eq_ignore_ascii_case(SSE));
-    if !response.status().is_success() || !sse {
-        bail!("Expected a subscription stream: {}", json(response).await?);
-    }
-    Ok(response)
+        .is_some_and(|mime| mime.trim().eq_ignore_ascii_case(SSE))
 }
 
 /// An empty first message signals readiness. Dropping this future closes the stream.
@@ -176,12 +179,32 @@ pub async fn subscribe(
     variables: &Value,
     events: mpsc::Sender<String>,
 ) -> Result<()> {
-    let mut response = time::timeout(
+    let response = time::timeout(
         Duration::from_secs(10),
         open(client, node, query, variables),
     )
     .await
     .context("Timed out opening subscription")??;
+    stream(response, events, graphql).await
+}
+
+fn graphql(_: &str, data: &str) -> Result<Option<String>> {
+    if data.is_empty() {
+        return Ok(None);
+    }
+    let value: Value = serde_json::from_str(data).context("Invalid subscription JSON")?;
+    Ok(Some(serde_json::to_string_pretty(&value)?))
+}
+
+// Both endpoints use the same framing. Render directly from each borrowed
+// payload before the decoder reuses its buffer, skipping irrelevant events.
+type Render = fn(&str, &str) -> Result<Option<String>>;
+
+pub(super) async fn stream(
+    mut response: Response,
+    events: mpsc::Sender<String>,
+    render: Render,
+) -> Result<()> {
     if events.send(String::new()).await.is_err() {
         return Ok(());
     }
@@ -192,9 +215,9 @@ pub async fn subscribe(
             chunk = response.chunk() => chunk?.context("Subscription disconnected before completion")?,
         };
         for &byte in &chunk {
-            match decoder.push(byte)? {
-                Some(Event::Next(json)) => {
-                    if events.send(json).await.is_err() {
+            match decoder.push(byte, render)? {
+                Some(Event::Next(text)) => {
+                    if events.send(text).await.is_err() {
                         return Ok(());
                     }
                 }
@@ -218,14 +241,14 @@ struct Decoder {
 
 impl Decoder {
     // Chunks may split UTF-8, CRLF or an event, or contain several events.
-    fn push(&mut self, byte: u8) -> Result<Option<Event>> {
+    fn push(&mut self, byte: u8, render: Render) -> Result<Option<Event>> {
         let after_cr = std::mem::replace(&mut self.cr, byte == b'\r');
         if after_cr && byte == b'\n' {
             return Ok(None);
         }
         let byte = if self.cr { b'\n' } else { byte };
         if byte == b'\n' && self.frame.ends_with(b"\n") {
-            let event = parse_event(std::str::from_utf8(&self.frame)?)?;
+            let event = parse_event(std::str::from_utf8(&self.frame)?, render)?;
             self.frame.clear();
             return Ok(event);
         }
@@ -238,14 +261,14 @@ impl Decoder {
     }
 }
 
-fn parse_event(frame: &str) -> Result<Option<Event>> {
-    let mut complete = false;
+fn parse_event(frame: &str, render: Render) -> Result<Option<Event>> {
+    let mut name = "";
     let mut data = Cow::Borrowed("");
     for line in frame.trim_start_matches('\u{feff}').lines() {
         let (field, value) = line.split_once(':').unwrap_or((line, ""));
         let value = value.strip_prefix(' ').unwrap_or(value);
         match field {
-            "event" => complete = value == "complete",
+            "event" => name = value,
             "data" if data.is_empty() => data = Cow::Borrowed(value),
             "data" => {
                 let text = data.to_mut();
@@ -255,14 +278,13 @@ fn parse_event(frame: &str) -> Result<Option<Event>> {
             _ => {}
         }
     }
-    if complete {
+    if name == "complete" {
         return Ok(Some(Event::Complete));
     }
-    if data.is_empty() {
+    if name.is_empty() && data.is_empty() {
         return Ok(None); // keep-alive or comment
     }
-    let value: Value = serde_json::from_str(&data).context("Invalid subscription JSON")?;
-    Ok(Some(Event::Next(serde_json::to_string_pretty(&value)?)))
+    Ok(render(name, &data)?.map(Event::Next))
 }
 
 #[cfg(test)]
@@ -313,7 +335,7 @@ mod tests {
         let mut decoder = Decoder::default();
         let mut events = stream
             .bytes()
-            .filter_map(|byte| decoder.push(byte).unwrap());
+            .filter_map(|byte| decoder.push(byte, graphql).unwrap());
         let Some(Event::Next(partial)) = events.next() else {
             panic!("missing partial response");
         };
@@ -331,7 +353,7 @@ mod tests {
             frame: vec![b'x'; MAX_BODY],
             cr: false,
         };
-        assert!(decoder.push(b'x').is_err());
-        assert!(parse_event("event: next\ndata: {broken\n").is_err());
+        assert!(decoder.push(b'x', graphql).is_err());
+        assert!(parse_event("event: next\ndata: {broken\n", graphql).is_err());
     }
 }

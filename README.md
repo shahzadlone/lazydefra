@@ -121,6 +121,15 @@ From any panel, press <kbd>:</kbd> for a [client command](docs/usage.md#run-a-cl
 
 Press <kbd>Ctrl</kbd> + <kbd>P</kbd>, type `repl map` and press <kbd>Enter</kbd>. Follow a peer without changing your command target. <kbd>Esc</kbd> returns to your panel. The [command palette](docs/usage.md#command-palette) shows remapped keys and explains disabled actions. [Light and monochrome themes and mouse navigation](docs/usage.md#terminal-preferences) are optional.
 
+### Check a node before you retry
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/monitor.png">
+  <img src="docs/assets/monitor.gif" width="100%" alt="Beta goes offline. Its missing counters show question marks while alpha still reports measured zeroes. Inspect alpha’s capabilities and filter child logs.">
+</picture>
+
+On `main`, open the [node monitor](docs/usage.md#node-monitor) with <kbd>F8</kbd>. See failed probes alongside the last successful ones, inspect push queues, filter managed logs and compare available HTTP, GraphQL and CLI features. Preview a diagnostics report without exporting names, addresses, query text or logs.
+
 ### One query, two nodes
 
 Write a multiline operation, complete fields with <kbd>Tab</kbd> and add JSON variables with <kbd>F2</kbd>. Save with <kbd>F4</kbd>, switch nodes and reopen with <kbd>F3</kbd>. [Inspect a plan or watch live changes →](docs/usage.md#query-workspace)
@@ -145,6 +154,8 @@ Press <kbd>I</kbd> to select a named CLI identity, compare access, inspect stora
 </picture>
 
 Press <kbd>P</kbd> then <kbd>t</kbd> to [explore the network map](docs/usage.md#explore-the-network-map). Follow a peer with <kbd>Enter</kbd> or pause the map with <kbd>p</kbd>. Disconnect a replica, edit a document and press <kbd>m</kbd> in the explorer to compare its heads. [Try the replication lab](docs/usage.md#replication-lab) with [current pinc](examples/replication.toml) or [v0.20.0 libp2p](examples/replication-release.toml).
+
+On `main`, press <kbd>t</kbd> again to open the [replication timeline](docs/usage.md#trace-replication). Follow merge events on a receiver, filter by document ID, then compare up to ten documents across your workspace. A missing response is never counted as a match.
 
 The topology view takes inspiration from [Edjroz's Meshscope](https://github.com/edjroz/meshscope). LazyDefra observes existing Rust nodes over HTTP rather than joining the mesh.
 

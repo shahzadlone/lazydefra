@@ -24,6 +24,8 @@ Not a shell command. Use an absolute path rather than a tilde.
 .TP
 .B refresh_seconds
 Integer from 1 to 3600. Health probe interval; default 5 seconds.
+Also controls focused sync and child sampling on the F8 summary.
+Samples older than twice this interval are marked stale.
 .TP
 .B theme
 String: "default" for terminal colors, "light" for a light background

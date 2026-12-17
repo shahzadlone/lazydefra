@@ -7,6 +7,19 @@ use tui_input::backend::crossterm::EventHandler;
 
 use super::*;
 
+pub(super) fn scroll_report(key: KeyCode, scroll: &mut (usize, u16)) {
+    match key {
+        Char('j') | Down => scroll.0 = scroll.0.saturating_add(1),
+        Char('k') | Up => scroll.0 = scroll.0.saturating_sub(1),
+        PageDown => scroll.0 = scroll.0.saturating_add(10),
+        PageUp => scroll.0 = scroll.0.saturating_sub(10),
+        Char('h') | Left => scroll.1 = scroll.1.saturating_sub(8),
+        Char('l') | Right => scroll.1 = scroll.1.saturating_add(8),
+        Home => *scroll = (0, 0),
+        _ => (),
+    }
+}
+
 impl App {
     pub fn paste(&mut self, text: &str) {
         let input = match &mut self.mode {
@@ -17,7 +30,9 @@ impl App {
                 return;
             }
             Mode::Lab(lab::Dialog::Form(form)) => form.active(),
+            Mode::Lab(lab::Dialog::Map(map)) if map.timeline.filtering => &mut map.timeline.filter,
             Mode::Palette(palette) => &mut palette.input,
+            Mode::Monitor(m) if matches!(m.page, monitor::Page::Filter) => &mut m.filter,
             Mode::Batch(batch::Dialog::Command(_, input)) => input,
             Mode::Operations(operations::Dialog::Input(_, input)) => input,
             Mode::Query(query::Dialog::Save(input)) | Mode::Command(input, _) => input,
@@ -56,6 +71,7 @@ impl App {
             }
             Mode::Browse => return self.browse(key.code),
             Mode::Palette(palette) => return self.palette_key(palette, key),
+            Mode::Monitor(m) => self.monitor_key(m, key),
             Mode::Batch(dialog) => self.batch_key(dialog, key),
             Mode::Query(dialog) => self.query_key(dialog, key),
             Mode::Lab(dialog) => self.lab_key(dialog, key),
@@ -257,6 +273,7 @@ impl App {
         match key {
             Char('q') => return self.quit(),
             Char('?') => self.mode = Mode::Help,
+            F(8) => self.open_monitor(),
             Char('W') => self.open_batch(),
             Char('P') => self.mode = Mode::Lab(lab::Dialog::Menu),
             Char('I') => self.mode = Mode::Operations(operations::Dialog::Menu),
