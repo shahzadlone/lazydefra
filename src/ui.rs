@@ -9,6 +9,7 @@ mod monitor;
 mod operations;
 mod pointer;
 mod preferences;
+mod studio;
 pub use pointer::mouse;
 mod topology;
 
@@ -241,7 +242,7 @@ fn draw_workspace(f: &mut Frame, app: &App) {
         " Type to filter  ↑/↓ Select  Enter Open  Esc Back".fg(ACCENT)
     } else if matches!(
         app.mode,
-        Mode::Lab(_) | Mode::Operations(_) | Mode::Batch(_)
+        Mode::Lab(_) | Mode::Operations(_) | Mode::Batch(_) | Mode::Studio(_)
     ) {
         " Esc Back  ·  Check the target before submitting".fg(ACCENT)
     } else if state.query.streaming() {
@@ -556,6 +557,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
         Mode::Browse | Mode::Monitor(_) => (),
         Mode::Palette(palette) => preferences::palette(f, app, area, palette),
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
+        Mode::Studio(dialog) => studio::draw(f, app, area, dialog),
         Mode::Batch(dialog) => batch::draw(f, app, area, dialog),
         Mode::Lab(dialog) => lab::draw(f, app, area, dialog),
         Mode::Operations(dialog) => operations::draw(f, app, area, dialog),
@@ -563,7 +565,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
             let inner = modal(f, area, "LazyDefra · any key to close", 16);
             let key = |c| app.workspace.config.bindings.key(c);
             let help = [
-                ("Ctrl-P F8", "Find actions / Node monitor and logs"),
+                ("Ctrl-P F8 F9", "Actions / Monitor / Schema Studio"),
                 ("1–5 / Tab", "Focus a panel · Shift-Tab goes back"),
                 ("j/k  ↑/↓", "Select or scroll · PgUp/PgDn move 10"),
                 (

@@ -233,7 +233,75 @@ async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
     );
     time::timeout(Duration::from_secs(10), subscription(client, node))
         .await
-        .context("timed out waiting for a subscription update")?
+        .context("timed out waiting for a subscription update")??;
+    schema_studio(client, node, &readonly).await
+}
+
+async fn schema_studio(client: &Client, node: &Node, readonly: &Node) -> Result<()> {
+    use studio::Kind::*;
+    let draft = |kind, input: &str| studio::prepare(client, node, kind, input.to_owned());
+    let sdl = "type Category { parent: Category children: [Category] name: String }";
+    ensure!(
+        studio::prepare(client, readonly, Add, sdl.into())
+            .await
+            .is_err(),
+        "Read-only SDL accepted"
+    );
+    let stale = draft(Add, sdl).await?.plan.context("No SDL review")?;
+    draft(Add, sdl)
+        .await?
+        .plan
+        .unwrap()
+        .apply(client, node)
+        .await?;
+    ensure!(
+        stale
+            .apply(client, node)
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("changed since review"),
+        "Stale review not refused"
+    );
+    ensure!(
+        studio::relationships(client, readonly)
+            .await?
+            .contains("Category.children -> Category (many)"),
+        "Missing self relation"
+    );
+    let remove = r#"[{"op":"remove","path":"/Category/Fields/0"}]"#;
+    ensure!(
+        draft(Patch, remove).await?.plan.is_none(),
+        "Destructive migration enabled"
+    );
+    let migration =
+        r#"[{"op":"add","path":"/Category/Fields/-","value":{"Name":"subtitle","Kind":11}}]"#;
+    for (kind, input) in [
+        (Patch, migration),
+        (Index, "Category bySubtitle subtitle"),
+        (Drop, "Category bySubtitle"),
+    ] {
+        draft(kind, input)
+            .await?
+            .plan
+            .context("No schema plan")?
+            .apply(client, node)
+            .await?;
+        ensure!(
+            inspect_collection(client, node, "Category")
+                .await?
+                .contains("subtitle"),
+            "Missing migrated field"
+        );
+        ensure!(
+            explore::indexes(client, node, "Category")
+                .await?
+                .contains("bySubtitle")
+                == (kind == Index),
+            "Unexpected index readback"
+        );
+    }
+    Ok(())
 }
 
 async fn subscription(client: &Client, node: &Node) -> Result<()> {

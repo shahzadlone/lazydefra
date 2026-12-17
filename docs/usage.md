@@ -138,6 +138,33 @@ Clear both panes and enter `subscription { Book { title } }` in the operation pa
 
 The stream occupies this node's foreground request. You can switch nodes and keep working. Return to the streaming node and press <kbd>x</kbd> to disconnect and reopen the original draft, even while waiting for the first event. A disconnected stream is not retried. Quitting closes all streams.
 
+## Schema Studio
+
+On `main`, use **F9** or search for **Schema Studio** with Ctrl+P. The header is your target. The studio uses unsigned HTTP, not the CLI identity. The map and comparison work on read-only profiles.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/studio.png">
+  <img src="assets/studio.gif" width="100%" alt="Creating two related collections on alpha, comparing beta, reviewing a field migration and checking the index.">
+</picture>
+
+[Watch the two-node session](assets/studio.gif) · [Still image](assets/studio.png)
+
+Start both nodes in the [two-node tour](#two-node-tour) with empty stores and select `alpha`. Press **F9** before each action below. In an editor, paste the example and press **F5** to preview. Enter inserts a newline. `Ctrl+U` clears the draft. Escape backs out one level; drafts stay in memory separately for each profile and action.
+
+| Key | Try it |
+| --- | --- |
+| `a` | Add collections: `type Author { name: String books: [Book] } type Book { title: String author: Author }`. Check the target and SDL, then press `y` once. Press `r` to refresh Collections. |
+| `g` | Follow `Author.books` to `Book` and `Book.author` back to `Author` in the relationship map. |
+| `c` | Use `j`/`k` to select `beta`, then Enter. `-` is the current profile and `+` is the comparison profile. Nothing is copied. |
+| `m` | Add a nullable string: `[{"op":"add","path":"/Book/Fields/-","value":{"Name":"subtitle","Kind":11}}]`. Review, cancel with Esc, then preview again before applying. |
+| `i` | Create an ordered index: `Book byTitle title`. To inspect it, press `2`, select `Book` and press `i` outside the studio. |
+| `d` | Drop that index: `Book byTitle`. Check its definition before confirming. |
+| `l` | Preview a Lens manifest locally: `{"SourceCollectionVersionID":"old","DestinationCollectionVersionID":"new","Lenses":[{"Path":"rename.wasm"}]}`. Use real adjacent version IDs for planning. No file is opened, uploaded or executed. |
+
+**Preview is not a server dry run.** SDL checks include syntax, duplicate names and referenced types. DefraDB validates directives, permissions and relationship rules on submission. Destructive or unsupported field transformations and Lens/WASM are preview-only. The Lens summary shows module order, direction and paths or encoded sizes, not a simulation of transformed documents.
+
+Check the profile, endpoint and full proposal (`j/k` scroll, `h/l` pan, Home resets). Only an actionable review offers **y Apply once**. `n` or Esc returns to editing. LazyDefra rechecks definitions before applying and reads back the result. This is not an atomic lock. If the outcome is unknown or verification fails, inspect the node before trying again. Studio reads at most 128 collections per profile, with a 2 MiB response budget for definitions and a 20-second catalog deadline.
+
 ## Data explorer
 
 Press <kbd>2</kbd>, highlight a collection, then press <kbd>v</kbd>. The explorer opens in Detail. The title shows the page number and whether more results are available. The bottom line identifies the selected document.
@@ -337,6 +364,7 @@ mouse = true
 | :--- | :--- |
 | <kbd>Ctrl</kbd> + <kbd>P</kbd> | [Find an action](#command-palette) in the focused panel. |
 | <kbd>F8</kbd> | [Node monitor](#node-monitor), activity filter, capabilities and sanitized diagnostics. |
+| <kbd>F9</kbd> | [Schema Studio](#schema-studio): relationships, comparison, SDL, migrations and indexes. |
 | <kbd>1</kbd> … <kbd>5</kbd> | Focus Nodes, Collections, Peers, Detail or Activity. |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Cycle panels or move between profile fields. |
 | <kbd>j</kbd> / <kbd>k</kbd> or ↓ / ↑ | Move down / up. Page Down and Page Up move ten rows. |
@@ -389,7 +417,7 @@ Only open trusted workspaces: they choose the executable and its arguments. CLI 
 
 ### Read-only profiles
 
-`readonly = true` marks a profile `RO` and disables local process management, document patches, CLI commands and all free-form GraphQL, including queries. Generated search, paging, document reads, indexes and history still work. This is a UI guard, not a server permission. Enforce access at the node.
+`readonly = true` marks a profile `RO` and disables local process management, schema and index changes, document patches, CLI commands and all free-form GraphQL, including queries. Generated search, paging, document reads, schema comparison, indexes and history still work. This is a UI guard, not a server permission. Enforce access at the node.
 
 ## Troubleshooting
 

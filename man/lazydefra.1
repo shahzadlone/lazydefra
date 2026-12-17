@@ -55,6 +55,18 @@ profiles). A question mark means unavailable, not zero.
 Use d to preview sanitized diagnostics for one profile, y to save a new JSON
 file beside the workspace, or Escape to cancel. Logs and paths are excluded.
 .TP
+.B F9
+Open Schema Studio. Use g for relationships or c to compare profiles.
+Use a for new collections (SDL), m for a JSON Patch migration,
+i to create an index (collection, index and field names separated by spaces)
+or d to drop one (collection and index names).
+Use l for a local Lens/WASM manifest preview; modules are not executed.
+Enter inserts a newline, F5 previews, Escape backs out.
+Check the target before y applies a supported change once via unsigned HTTP.
+Destructive field changes are preview only.
+A stale review is refused, but the check is not a lock.
+Inspect the result before retrying an uncertain write. Use r to refresh.
+.TP
 .B 1 2 3 4 5
 Focus nodes, collections, peers, detail or activity. Tab and Shift-Tab cycle.
 .TP

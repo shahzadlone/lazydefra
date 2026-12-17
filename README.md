@@ -81,6 +81,10 @@ The **highlighted node** is the default target. Its name and endpoint stay in th
 
 From any panel, press <kbd>:</kbd> for a [client command](docs/usage.md#run-a-client-command) or <kbd>g</kbd> for the [GraphQL workspace](docs/usage.md#query-workspace). Review with <kbd>Enter</kbd> for CLI or <kbd>F5</kbd> for GraphQL. Check the target, then press <kbd>y</kbd> to submit. Press <kbd>?</kbd> outside the editor for help.
 
+### Review a schema change
+
+On `main`, press <kbd>F9</kbd> for [Schema Studio](docs/usage.md#schema-studio). Map relationships, compare two nodes and review SDL, migrations or index changes before writing to one node. [Watch the two-node demo](docs/assets/studio.gif).
+
 ### Find an action without leaving your panel
 
 <picture>

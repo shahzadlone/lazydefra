@@ -8,6 +8,7 @@ pub mod monitor;
 pub mod operations;
 pub mod palette;
 pub mod query;
+pub mod studio;
 pub mod topology;
 
 use std::{collections::VecDeque, time::Instant};
@@ -55,6 +56,7 @@ pub enum Mode {
     Browse,
     Palette(palette::Palette),
     Monitor(Box<monitor::Monitor>),
+    Studio(studio::Dialog),
     Batch(batch::Dialog),
     Explorer(ExplorerMode),
     Help,
@@ -84,6 +86,7 @@ pub enum Update {
     Diagnostics(Result<()>),
     Prepared(u64, Option<String>, Result<operations::Prepared>),
     Schema(Result<api::Completions>),
+    Studio(u64, Result<Box<api::studio::Review>>),
     Subscription(u64, query::StreamEvent),
 }
 
@@ -145,6 +148,7 @@ pub struct State {
     history: VecDeque<String>,
     pub identity: Option<String>,
     pub query: query::Workspace,
+    pub drafts: studio::Drafts,
 }
 
 impl State {
@@ -424,6 +428,7 @@ impl App {
             }
             Update::Prepared(token, path, result) => self.prepared(token, path, result),
             Update::Schema(result) => state.query.schema_received(result),
+            Update::Studio(token, result) => self.studio_received(token, result),
             Update::Subscription(token, event) => state.subscription_event(token, event),
             Update::Process(event) => match event {
                 process::Event::Log(line) => state.log(line),

@@ -57,11 +57,16 @@ For the [timeline](usage.md#trace-replication), check the receiver's `/api/v1/ev
 | --- | --- | --- |
 | CLI flags, environment, exit statuses | `crates/entry-points/cli/src/cli.rs`, `commands/`, `config/` | `src/process.rs`, `src/config.rs`, `examples/local.toml` |
 | HTTP routes, status and envelopes | `crates/surfaces/http/src/router`, `handlers/`, `handlers/openapi.rs.json` | `src/api.rs` |
+| [Schema Studio](usage.md#schema-studio) | `handlers/schema.rs`, `handlers/index/go_api.rs`, `crates/foundation/lens/src/config.rs`, `crates/engine/query/src/sdl_parse` | `src/api/studio.rs`, `src/api/schema_view.rs`, `src/api/schema_change.rs` |
 | GraphQL variables, explain, introspection and SSE | `handlers/graphql/`, `handlers/delivery.rs`, `crates/engine/query` | `src/api/query.rs`, `src/api.rs`, `src/app/query.rs` |
 | Filters, paging, schema kinds, indexes and `_commits` | `crates/engine/query`, HTTP index handlers, upstream integration tests | `src/api/explore.rs` |
 | Single-document reads, patch semantics, CRDTs | `handlers/documents.rs`, `crates/engine/query/src/documents`, `crates/building-blocks/crdt` | `src/api/edit.rs`, `src/app/explorer.rs` |
 | Replication and document heads | `handlers/p2p/`, the query engine's `_commits`, `commands/hub.rs` | `src/api/network.rs`, `src/api/heads.rs`, `src/api/topology.rs`, `src/process/hub.rs`, `src/api/live/replication.rs` |
 | User interactions and node isolation | Compare live results and error cases | `src/app.rs`, `src/app/input.rs`, `src/ui.rs` |
+
+### Schema checks
+
+Exercise names plus individual descriptions on v0.20.0 and complete definitions on current `main`. The live contract adds a self-referencing type, checks stale review refusal, adds a field and creates and drops an index. Verify successful empty bodies by reading the result, not by replaying a mutation. Check the Lens manifest shape separately: the studio previews it locally and never registers a transform.
 
 ### Monitor checks
 

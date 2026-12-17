@@ -8,6 +8,9 @@ mod live;
 pub mod metrics;
 pub mod network;
 pub mod query;
+mod schema_change;
+mod schema_view;
+pub mod studio;
 pub mod topology;
 
 use std::time::Duration;
@@ -39,17 +42,23 @@ pub fn client() -> Result<Client> {
     Ok(client_builder().timeout(Duration::from_secs(10)).build()?)
 }
 
-async fn json(mut response: Response) -> Result<Value> {
+async fn json(response: Response) -> Result<Value> {
+    let mut remaining = MAX_BODY;
+    json_budget(response, &mut remaining).await
+}
+
+async fn json_budget(mut response: Response, remaining: &mut usize) -> Result<Value> {
     let size = response.content_length().unwrap_or(0);
-    ensure!(size <= MAX_BODY as u64, "Response exceeds 2 MiB");
+    ensure!(size <= *remaining as u64, "Response exceeds 2 MiB");
     let mut body = Vec::with_capacity(size as usize);
     while let Some(chunk) = response.chunk().await? {
         ensure!(
-            body.len() + chunk.len() <= MAX_BODY,
+            body.len() + chunk.len() <= *remaining,
             "Response exceeds 2 MiB"
         );
         body.extend_from_slice(&chunk);
     }
+    *remaining -= body.len();
     decode(response.status(), &body)
 }
 

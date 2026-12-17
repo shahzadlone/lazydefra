@@ -63,7 +63,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ### 11. Schema studio · P0
 
-- Edit and validate GraphQL SDL, visualize collection relationships, compare schemas between profiles and manage indexes. Preview migrations, including Lens/WASM changes, and flag destructive or incompatible changes before submission.
+- **Implemented on `main`:** [Schema Studio](usage.md#schema-studio) validates new collection SDL, maps relationships, compares profiles and reviews field migrations and index creation or removal. Supported additive changes include readback. Destructive field changes and Lens/WASM manifests are preview-only.
 - **Acceptance:** compare two different schemas, preview an index and a migration, cancel without changing either node, then apply a supported change to one node and read back the resulting schema. Keep unsupported transformations explicit.
 
 ### 12. Document studio · P0

@@ -36,6 +36,10 @@ flowchart LR
 
 The [monitor](usage.md#node-monitor) shares the existing health timer and retains 24 outcomes per profile. Its independent focus never changes the command target. Only the focused summary polls sync status and samples an owned Linux child via a procfs handle bound at launch. Closing, pausing or changing focus cancels the active sample. Capability inspection is explicit and bounded. Diagnostic JSON is assembled from numeric observations and fixed labels rather than redacting a dump of application state.
 
+## Schema reviews
+
+[Schema Studio](usage.md#schema-studio) keeps drafts per profile and operation. Each cancellable preview has a generation number. Only a supported review carries an executable plan. It binds the destination, route and observed definitions to the proposed write. A second read rejects stale plans; it cannot exclude a concurrent write after that check. Comparison reads both catalogs independently and never creates a plan. Lens previews operate on manifest text alone.
+
 ## Query isolation
 
 The editor and input history belong to a profile, but explicit saves belong to the workspace. Recalling a saved query never selects a node or runs a request. Explain changes only the reviewed operation. Schema completion uses a generated introspection query, not a scan of documents.
