@@ -10,7 +10,8 @@
 <p align="center">
   <a href="#install"><strong>Install</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md"><strong>Usage guide</strong></a> &nbsp;·&nbsp;
-  <a href="docs/usage.md#two-node-tour"><strong>Two-node tour</strong></a> &nbsp;·&nbsp;
+  <a href="#try-two-local-nodes"><strong>Try two nodes</strong></a> &nbsp;·&nbsp;
+  <a href="#try-the-preview"><strong>Preview</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#data-explorer"><strong>Data explorer</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#query-workspace"><strong>GraphQL</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#replication-lab"><strong>Replication</strong></a> &nbsp;·&nbsp;
@@ -37,7 +38,7 @@
 ```sh
 curl -fsSL https://raw.githubusercontent.com/sourcenetwork/lazydefra/237df92f3198be18daae01685695bfbabbea599f/scripts/install.sh | bash -s -- v0.1.0
 export PATH="$HOME/.local/bin:$PATH"
-lazydefra
+lazydefra --version
 ```
 
 The [pinned installer](https://github.com/sourcenetwork/lazydefra/blob/237df92f3198be18daae01685695bfbabbea599f/scripts/install.sh) checks the release archive against `SHA256SUMS` and installs the binary and both manuals under `~/.local`. If needed, add the `export` line to your shell profile.
@@ -57,15 +58,103 @@ Cargo installs the binary only, normally in `~/.cargo/bin`. There are no macOS o
 
 </details>
 
-### First launch
+**Already running DefraDB?** Open LazyDefra in your terminal:
 
-LazyDefra looks for an existing node at `http://127.0.0.1:9181`. It doesn't start a database. Press <kbd>?</kbd> for help or <kbd>q</kbd> to quit. Features marked **on `main`** below are not in v0.1.0.
+```sh
+lazydefra
+```
 
-| Where are your nodes? | Start here |
+The default profile checks `http://127.0.0.1:9181`. Press <kbd>2</kbd> to select a collection, then <kbd>v</kbd> to browse documents. For a remote node, press <kbd>a</kbd> to [add its URL](docs/usage.md#connect-to-a-running-node) and leave **Root directory** blank. No local DefraDB CLI is needed for browsing.
+
+## Try two local nodes
+
+**No database yet?** Start here after installing LazyDefra. You'll add a book to `alpha`, switch to `beta` and see why the book is only on `alpha`.
+
+<details open>
+<summary><strong>One-time setup · Linux x86-64</strong> — skip if you already have the sandbox</summary>
+
+This downloads [DefraDB.rs v0.20.0](https://github.com/sourcenetwork/defradb.rs/releases/tag/v0.20.0), verifies its checksum and configures the [v0.1.0 example](https://github.com/sourcenetwork/lazydefra/blob/v0.1.0/examples/local.toml) in a new directory. It won't replace an existing sandbox or change your default workspace.
+
+```sh
+(
+  set -eu
+  sandbox="$HOME/.local/share/lazydefra/sandbox"
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  cd "$work"
+  curl -fsSL https://github.com/sourcenetwork/defradb.rs/releases/download/v0.20.0/defra_v0.20.0_linux_amd64.tar.gz -o defra.tar.gz
+  echo '654ecc7e48c88744a2d0bb3bd4697de95eec6b806b258c4ee2a639a871236c29  defra.tar.gz' | sha256sum -c -
+  tar -xzf defra.tar.gz defra
+  curl -fsSL https://raw.githubusercontent.com/sourcenetwork/lazydefra/v0.1.0/examples/local.toml -o local.toml
+  sed -i -e 's|lazydefra/|lazydefra/sandbox/|g' -e "s|^binary = .*|binary = \"$sandbox/defra\"|" local.toml
+  lazydefra -c local.toml --check
+  mkdir -p "$HOME/.local/share/lazydefra"
+  mkdir "$sandbox"
+  mv defra local.toml "$sandbox/"
+)
+```
+
+</details>
+
+### Start the sandbox
+
+Make sure ports `19181` and `19182` are free. Run this whenever you want a fresh session:
+
+```sh
+lazydefra -c ~/.local/share/lazydefra/sandbox/local.toml
+```
+
+| In the Nodes panel | What happens |
 | :--- | :--- |
-| **Already running locally** | The default profile points to `http://127.0.0.1:9181`. Press <kbd>2</kbd> to browse collections, then <kbd>v</kbd> to preview documents. |
-| **On another host** | Press <kbd>a</kbd> to [add an endpoint](docs/usage.md#connect-to-a-running-node). Leave the root directory blank. No local DefraDB binary is required for HTTP exploration. |
-| **I want a sandbox** | Install the [DefraDB.rs CLI](https://github.com/sourcenetwork/defradb.rs/releases) and follow the [two-node tour](docs/usage.md#two-node-tour). The example keeps both databases in memory. |
+| <kbd>s</kbd> | Start `alpha`. Wait for a green dot and `PID`. Press <kbd>r</kbd> to refresh. |
+| <kbd>j</kbd> then <kbd>s</kbd> | Select and start `beta`. Wait for its green dot. |
+| <kbd>k</kbd> | Return to `alpha`. Check the header says `alpha` and `127.0.0.1:19181`. |
+
+### Add your first book
+
+**1. Create a collection.** Inside LazyDefra, press <kbd>:</kbd> and paste this one line **without** the colon:
+
+```text
+collection add 'type Book { title: String }'
+```
+
+Press <kbd>Enter</kbd> to review, then <kbd>y</kbd> to run. Wait for `exit status: 0` and press <kbd>r</kbd>. `Book` should appear under **Collections**.
+
+**2. Insert a document.** Press <kbd>g</kbd> and paste this GraphQL mutation:
+
+```graphql
+mutation { add_Book(input: {title: "Dune"}) { _docID title } }
+```
+
+Press <kbd>F5</kbd> to review, then <kbd>y</kbd> to submit. Look for `Dune` and its `_docID` in **Detail**.
+
+**3. See the difference.** Press <kbd>2</kbd> then <kbd>v</kbd> to browse `Book`. Press <kbd>1</kbd> then <kbd>j</kbd> to switch to `beta`. Its collection list is empty because this sandbox has replication disabled. Press <kbd>k</kbd> to return to `alpha`.
+
+**4. Stop or keep exploring.** Press <kbd>?</kbd> for help or [continue the two-node tour](docs/usage.md#write-and-query-documents). Press <kbd>q</kbd> then <kbd>y</kbd> to quit and stop both nodes. **Stopping a sandbox node clears its in-memory data.**
+
+## Try the preview
+
+Features marked **on `main`** aren't in v0.1.0. Quit the release before opening the same sandbox in the preview.
+
+<details>
+<summary><strong>Build <code>lazydefra-preview</code> alongside the release</strong> · Git and stable Rust required</summary>
+
+From a checkout of [LazyDefra `main`](https://github.com/sourcenetwork/lazydefra/tree/main), run:
+
+```sh
+cargo build --release --locked --target-dir target &&
+  install -Dm755 target/release/lazydefra "$HOME/.local/bin/lazydefra-preview"
+```
+
+This leaves `lazydefra` and its release manuals untouched.
+
+</details>
+
+```sh
+lazydefra-preview -c ~/.local/share/lazydefra/sandbox/local.toml
+```
+
+Start the nodes with the same keys as above. Press <kbd>F9</kbd> for [Schema Studio](docs/usage.md#schema-studio), <kbd>F8</kbd> for the [node monitor](docs/usage.md#node-monitor) or <kbd>Ctrl</kbd> + <kbd>P</kbd> to search for an action.
 
 ## Inside the workspace
 
@@ -92,7 +181,7 @@ On `main`, press <kbd>F9</kbd> for [Schema Studio](docs/usage.md#schema-studio).
   <img src="docs/assets/palette.gif" width="100%" alt="Searching for the topology map from Peers, following gamma and returning to alpha without changing the command target">
 </picture>
 
-Press <kbd>Ctrl</kbd> + <kbd>P</kbd>, type `repl map` and press <kbd>Enter</kbd>. Follow a peer without changing your command target. <kbd>Esc</kbd> returns to your panel. The [command palette](docs/usage.md#command-palette) shows remapped keys and explains disabled actions. [Light and monochrome themes and mouse navigation](docs/usage.md#terminal-preferences) are optional.
+On `main`, press <kbd>Ctrl</kbd> + <kbd>P</kbd>, type `repl map` and press <kbd>Enter</kbd>. Follow a peer without changing your command target. <kbd>Esc</kbd> returns to your panel. The [command palette](docs/usage.md#command-palette) shows remapped keys and explains disabled actions. [Light and monochrome themes and mouse navigation](docs/usage.md#terminal-preferences) are optional.
 
 ### Check a node before you retry
 
