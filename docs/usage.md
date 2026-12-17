@@ -2,7 +2,7 @@
 
 # Using LazyDefra
 
-[Install](../README.md#install) · [Connect](#connect-to-a-running-node) · [Two-node tour](#two-node-tour) · [Data explorer](#data-explorer) · [Keys](#keyboard-map) · [Workspaces](#workspaces) · [Troubleshooting](#troubleshooting) · [Manuals](#manuals)
+[Install](../README.md#install) · [Connect](#connect-to-a-running-node) · [Two-node tour](#two-node-tour) · [GraphQL](#query-workspace) · [Data explorer](#data-explorer) · [Keys](#keyboard-map) · [Workspaces](#workspaces) · [Troubleshooting](#troubleshooting) · [Manuals](#manuals)
 
 [![Running LazyDefra with two managed nodes, the Book collection selected, GraphQL results and a per-node activity log](assets/workspace.png)](assets/workspace.png)
 
@@ -60,7 +60,7 @@ Type arguments after `defradb client`: `collection list` and `client collection 
 
 ### Write and query documents
 
-Press <kbd>g</kbd> and enter this mutation on one line. Review with <kbd>Enter</kbd> and confirm with <kbd>y</kbd>.
+Press <kbd>g</kbd> and enter this mutation. <kbd>Enter</kbd> inserts a line break. Review with <kbd>F5</kbd> and confirm with <kbd>y</kbd>.
 
 ```graphql
 mutation { add_Book(input: {title: "Dune"}) { _docID title } }
@@ -68,7 +68,7 @@ mutation { add_Book(input: {title: "Dune"}) { _docID title } }
 
 The response should contain `data.add_Book` with a document ID and title. Check the result for `errors` even when the HTTP request succeeds. Repeat with a second title if you like. Press <kbd>2</kbd>, select `Book`, then press <kbd>v</kbd> to preview up to ten documents with `_docID` and up to eight scalar fields.
 
-For titles alone, press <kbd>g</kbd> and run:
+For titles alone, press <kbd>g</kbd>, clear the previous operation with <kbd>Ctrl</kbd>+<kbd>U</kbd> and run:
 
 ```graphql
 { Book { title } }
@@ -79,6 +79,48 @@ Press <kbd>1</kbd> then <kbd>j</kbd> to switch to `beta`. Its collection list wi
 ### Stop safely
 
 In **Nodes**, select a process marked `PID` and press <kbd>s</kbd> then <kbd>y</kbd> to stop it. To exit, press <kbd>q</kbd> and confirm if prompted. LazyDefra stops owned processes only. It never adopts a server that was already running. Forgetting a profile with <kbd>d</kbd> does not delete its files.
+
+## Query workspace
+
+Press <kbd>g</kbd> on a writable node. Each node keeps its own draft, variables and submission history in memory. <kbd>Esc</kbd> closes the editor without clearing the draft. Paste multiple lines using a terminal with bracketed paste enabled.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/query.png">
+  <img src="assets/query.gif" width="100%" alt="Editing a GraphQL operation and JSON variables, saving it on alpha and reopening it on beta.">
+</picture>
+
+[Still image of the editor](assets/query.png) · [Open the animation](assets/query.gif)
+
+### Find a book on both nodes
+
+Create `Book` on both nodes as in the [two-node tour](#two-node-tour). On `alpha`, clear the operation with <kbd>Ctrl</kbd>+<kbd>U</kbd> and enter:
+
+```graphql
+query FindBook($name: String!) {
+  Book(filter: {title: {_eq: $name}}) {
+    _docID
+    title
+  }
+}
+```
+
+1. Try typing `tit` inside the selection and pressing <kbd>Tab</kbd>. Repeat to cycle matches; <kbd>Shift</kbd>+<kbd>Tab</kbd> cycles back. Opening the editor fetches names from this node's GraphQL schema. If introspection is unavailable you can still type and run an operation.
+2. <kbd>F2</kbd> switches panes. In **Variables** enter `{"name":"Dune"}`. Use a JSON object, not a GraphQL argument list. Empty means `{}`. <kbd>Ctrl</kbd>+<kbd>U</kbd> clears only the focused pane.
+3. <kbd>F4</kbd> saves both panes. Enter `Find book` and press <kbd>Enter</kbd>. Replacing an existing name needs <kbd>y</kbd>.
+4. Press <kbd>F5</kbd> to review the target, operation and variables. Scroll with `j`/`k`, pan with `h`/`l`. Press `y` to send once or `n`/`Esc` to edit. Inspect **Detail** for both `data` and `errors`; **Activity** shows elapsed time.
+5. Press `1`, `j`, `g` to open `beta`'s editor. Press <kbd>F3</kbd>, select `Find book` with `j`/`k`, then <kbd>Enter</kbd> to replace the current draft. Check the header, then review and run. An empty `Book` array is expected if only `alpha` has Dune.
+6. Reopen with `g` and press <kbd>F6</kbd> to review the query with `@explain`. Confirm to inspect DefraDB's plan instead of fetching rows. This does not rewrite the draft. Explain is for queries, not mutations or subscriptions.
+
+<kbd>F7</kbd> lists recent GraphQL submissions for this node, newest first. Enter loads the operation and variables without executing them. Alternatives to F3/F4/F5/F6 are Ctrl+O/S/R/E respectively. Submit one operation per document. Each editor accepts 256 KiB; the encoded request must fit in 512 KiB.
+
+> [!WARNING]
+> Explicit saves include **plain-text variables and operation text**. Never save credentials or sensitive data. The library is shared by profiles in this workspace, not sent to a node on open. Its filename appends `.lazydefra-queries.json` to the configuration path, for example `config.toml.lazydefra-queries.json`. Keep it out of version control. The library limit is 4 MiB.
+
+### Watch changes
+
+Clear both panes and enter `subscription { Book { title } }` in the operation pane. Press <kbd>F5</kbd>, then `y`. Wait for **Subscription · live**, then add a book to that same database from another client. Detail shows the latest event and its sequence number, not a replay of existing rows.
+
+The stream occupies this node's foreground request. You can switch nodes and keep working. Return to the streaming node and press <kbd>x</kbd> to disconnect and reopen the original draft, even while waiting for the first event. A disconnected stream is not retried. Quitting closes all streams.
 
 ## Data explorer
 
@@ -125,7 +167,8 @@ Filtering and ordering run on the server. LazyDefra asks for ten rows plus one l
 | <kbd>d</kbd> / <kbd>s</kbd> | In Nodes, forget a profile / start or stop an owned local process. |
 | <kbd>v</kbd> / <kbd>i</kbd> | In Collections, open the [data explorer](#data-explorer) / inspect indexes. |
 | <kbd>h</kbd> / <kbd>l</kbd> or ← / → | Pan long output. Home resets scrolling. |
-| <kbd>:</kbd> / <kbd>g</kbd> | Open the client command / GraphQL editor. Use ↑ / ↓ to recall input of the same kind for this node. |
+| <kbd>:</kbd> / <kbd>g</kbd> | Open the client command (↑ / ↓ history) or [GraphQL workspace](#query-workspace) (F7 history). |
+| <kbd>x</kbd> | Stop the selected node's live subscription and return to its draft. |
 | <kbd>r</kbd> | Reload the current page in the explorer. Elsewhere refresh all health checks and the selected node's collections and peers. |
 | <kbd>?</kbd> / <kbd>q</kbd> | Show help / quit. |
 

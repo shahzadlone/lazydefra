@@ -17,6 +17,8 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | Layout, hints, dialogs and shortcuts | `src/ui.rs` and the corresponding input handlers |
 | Workspace validation and persistence | `src/config.rs`, `examples/local.toml` |
 | HTTP envelope, API selection, schema compatibility | `src/api.rs` |
+| GraphQL operations, explain, subscriptions | `src/api/query.rs`, `src/app/query.rs` |
+| Multiline editing, completion and saved queries | `src/editor.rs`, `src/library.rs` |
 | Document paging, search, indexes, history and patches | `src/api/explore.rs`, `src/api/edit.rs` |
 | CLI targeting, argument checks, child lifecycle | `src/process.rs` |
 | Real server regression contract | `src/api/live.rs`, `scripts/compat.sh`, `.github/workflows/ci.yml` |

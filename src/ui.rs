@@ -4,7 +4,7 @@ use ratatui::{
 };
 use tui_input::Input;
 
-use crate::app::{App, Confirm, Explorer, ExplorerMode, Listing, Mode, Panel, Prompt, View};
+use crate::app::{App, Confirm, Explorer, ExplorerMode, Listing, Mode, Panel, View, query::Dialog};
 
 const ACCENT: Color = Color::LightCyan;
 const MUTED: Color = Color::DarkGray;
@@ -195,6 +195,12 @@ pub fn draw(f: &mut Frame, app: &App) {
     };
     let hint = if !app.notice.is_empty() {
         app.notice.as_str().fg(WARN)
+    } else if state.query.streaming() {
+        " x Cancel and edit  1 Nodes  j/k Scroll  h/l Pan  q Quit".fg(WARN)
+    } else if matches!(app.mode, Mode::Query(Dialog::Edit)) {
+        " Enter New line  Tab Complete  Ctrl-U Clear  Esc Back".fg(ACCENT)
+    } else if matches!(app.mode, Mode::Query(_)) {
+        " Esc Back to editor".fg(ACCENT)
     } else if app.panel == Panel::Detail
         && let Some(ex) = &state.explorer
     {
@@ -382,9 +388,115 @@ fn editor(f: &mut Frame, area: Rect, input: &Input, active: bool) {
     }
 }
 
+fn query_workspace(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
+    let q = &app.state().query;
+    f.render_widget(Clear, area);
+    let [body, keys] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(area);
+    match dialog {
+        Dialog::Edit => {
+            let [operation, variables] = Layout::vertical([
+                Constraint::Fill(if q.editing_variables { 1 } else { 2 }),
+                Constraint::Fill(if q.editing_variables { 2 } else { 1 }),
+            ])
+            .areas(body);
+            for (rect, buffer, label, active) in [
+                (
+                    operation,
+                    &q.operation,
+                    format!("GraphQL · {}", q.schema_status),
+                    !q.editing_variables,
+                ),
+                (
+                    variables,
+                    &q.variables,
+                    "Variables · JSON object".into(),
+                    q.editing_variables,
+                ),
+            ] {
+                let block = panel(&label, active);
+                let inner = block.inner(rect);
+                f.render_widget(block, rect);
+                buffer.draw(f, inner, active);
+            }
+            f.render_widget(
+                " F2 Vars  F3 Open  F4 Save  F5 Run  F6 Explain  F7 History".fg(ACCENT),
+                keys,
+            );
+        }
+        Dialog::Review {
+            kind, text, scroll, ..
+        } => {
+            let title = match kind {
+                crate::api::query::Kind::Run => "Review GraphQL · may change data",
+                crate::api::query::Kind::Explain => "Review explain plan request",
+                crate::api::query::Kind::Subscribe => "Review live subscription",
+            };
+            let block = panel(title, true);
+            let inner = block.inner(body);
+            f.render_widget(block, body);
+            let lines = text
+                .lines()
+                .skip(scroll.0)
+                .take(inner.height.into())
+                .map(output_line)
+                .collect::<Vec<_>>();
+            f.render_widget(Paragraph::new(lines).scroll((0, scroll.1)), inner);
+            f.render_widget(
+                " y Submit once  n/Esc Edit  j/k Scroll  h/l Pan  Home Reset".fg(WARN),
+                keys,
+            );
+        }
+        Dialog::Save(name) => {
+            let inner = modal(f, area, "Save query · Enter save / Esc back", 6);
+            f.render_widget(
+                "Name · shared across this workspace".fg(ACCENT),
+                row(inner, 0),
+            );
+            editor(f, row(inner, 1), name, true);
+            f.render_widget(
+                "Saves query and variables as plain text. No secrets.".fg(WARN),
+                row(inner, 3),
+            );
+        }
+        Dialog::Replace(_, name) => {
+            let inner = modal(f, area, "Replace saved query? · y replace / n back", 6);
+            f.render_widget(
+                Paragraph::new(name.as_str()).wrap(Wrap { trim: false }),
+                inner,
+            );
+        }
+        Dialog::Open(library, index) => list(
+            f,
+            body,
+            panel("Saved queries · workspace", true),
+            library
+                .entries
+                .keys()
+                .map(|name| ListItem::new(name.as_str())),
+            *index,
+        ),
+        Dialog::History(index) => list(
+            f,
+            body,
+            panel("GraphQL history · newest first", true),
+            q.history
+                .iter()
+                .map(|draft| ListItem::new(draft.query.trim().lines().next().unwrap_or_default())),
+            *index,
+        ),
+    }
+    if matches!(dialog, Dialog::Open(..) | Dialog::History(_)) {
+        f.render_widget(
+            " j/k Select  Enter Replace current draft  Esc Back".fg(ACCENT),
+            keys,
+        );
+    }
+}
+
 fn overlay(f: &mut Frame, app: &App, area: Rect) {
     match &app.mode {
         Mode::Browse => (),
+        Mode::Query(dialog) => query_workspace(f, app, area, dialog),
         Mode::Help => {
             let inner = modal(f, area, "LazyDefra · any key to close", 16);
             let help = [
@@ -398,7 +510,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                 ("/  n/p", "Search / next or previous page"),
                 ("Enter c e", "Open row · commits · edit open document"),
                 (":", "Run a DefraDB client command"),
-                ("g", "Run GraphQL · ↑/↓ for input history"),
+                ("g / x", "GraphQL workspace / cancel subscription"),
                 ("r", "Refresh node health, collections and peers"),
                 ("q", "Quit · stops managed children"),
                 ("Tags", "RO read only · M managed · PID running"),
@@ -469,13 +581,8 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                 row(inner, 7),
             );
         }
-        Mode::Edit(kind, input, _) => {
-            let title = if *kind == Prompt::Graphql {
-                "GraphQL · one line"
-            } else {
-                "DefraDB client · e.g. collection list"
-            };
-            let inner = modal(f, area, title, 6);
+        Mode::Command(input, _) => {
+            let inner = modal(f, area, "DefraDB client · e.g. collection list", 6);
             f.render_widget(app.node().url.as_str().fg(ACCENT), row(inner, 0));
             editor(f, row(inner, 1), input, true);
             f.render_widget("↑/↓ History    Enter Review    Esc Cancel", row(inner, 3));
@@ -488,13 +595,8 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                 Confirm::Quit => {
                     "Quit and stop all owned nodes? Pending requests may still commit.".into()
                 }
-                Confirm::Execute(kind, text) => {
-                    let what = if *kind == Prompt::Graphql {
-                        "GraphQL"
-                    } else {
-                        "CLI"
-                    };
-                    format!("Run {what}? This may change data. Esc to edit.\n\n{text}")
+                Confirm::Execute(text) => {
+                    format!("Run CLI? This may change data. Esc to edit.\n\n{text}")
                 }
             };
             let node = app.node();

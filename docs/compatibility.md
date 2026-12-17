@@ -28,7 +28,7 @@ bash scripts/compat.sh sha 53ebe6958da0b630383e7eed04f9bcdccd706681
 
 [The runner](../scripts/compat.sh) checks the release archive against a pinned SHA-256. For `main`, it resolves a push run of the upstream [Artifacts workflow](https://github.com/sourcenetwork/defradb.rs/actions/workflows/artifacts.yml) through GitHub's API. It retrieves the public ZIP via `nightly.link` and verifies it against **GitHub's** artifact digest before extracting the CLI. A missing digest, mismatched hash or missing artifact fails the job. It never silently substitutes an older build. No PAT, repository secrets or write access are required.
 
-If artifacts have expired or the upstream build has not finished, check the upstream run first. A rate limit, missing artifact or hash mismatch is a **provisioning failure**, not evidence that a request changed. Never skip verification or mark the lane successful without a live run. To use a trusted local build instead, check out that exact SHA in a separate DefraDB.rs checkout, follow its build prerequisites and build `cargo build --locked -p cli`. From LazyDefra:
+If the exact Linux build is still running, GitHub Actions waits up to 30 minutes for its artifact, without waiting for macOS. Local runs fail fast. If a build failed or an artifact expired, inspect the linked upstream run. A rate limit, missing artifact or hash mismatch is a **provisioning failure**, not evidence that a request changed. Never substitute an older revision, skip verification or mark the lane successful without a live run. To use a trusted local build instead, check out that exact SHA in a separate DefraDB.rs checkout, follow its build prerequisites and build `cargo build --locked -p cli`. From LazyDefra:
 
 ```sh
 LAZYDEFRA_TEST_BINARY=/absolute/path/to/defradb.rs/target/debug/defradb \
@@ -37,6 +37,8 @@ cargo test --locked api::live::defradb_contract -- --ignored --exact --nocapture
 ```
 
 Expect **one executed test**, not zero filtered matches. [The contract](../src/api/live.rs) launches a temporary loopback server with in-memory storage, P2P disabled and a disposable root. It exercises startup, health, version, CLI schema creation/listing, HTTP collections, indexes, GraphQL writes, ordered page traversal, search, a generated document read, read-only refusal, patch preview, write/readback, stale-edit refusal and commit history. The executable is trusted code. Do not point the test at a production database or run it with production credentials.
+
+The query workspace also checks schema completion, a variable-bound query, `@explain` and a real subscription event. For stream failures, compare the `Accept: text/event-stream` negotiation, event names, JSON envelope and termination signal. Distinguish connection readiness from delivery of the first change; use a second request to create the change.
 
 ## Agent checklist for an upstream change
 
@@ -51,6 +53,7 @@ Expect **one executed test**, not zero filtered matches. [The contract](../src/a
 | --- | --- | --- |
 | CLI flags, environment, exit statuses | `crates/entry-points/cli/src/cli.rs`, `commands/`, `config/` | `src/process.rs`, `src/config.rs`, `examples/local.toml` |
 | HTTP routes, status and envelopes | `crates/surfaces/http/src/router`, `handlers/`, `handlers/openapi.rs.json` | `src/api.rs` |
+| GraphQL variables, explain, introspection and SSE | `handlers/graphql/`, `handlers/delivery.rs`, `crates/engine/query` | `src/api/query.rs`, `src/api.rs`, `src/app/query.rs` |
 | Filters, paging, schema kinds, indexes and `_commits` | `crates/engine/query`, HTTP index handlers, upstream integration tests | `src/api/explore.rs` |
 | Single-document reads, patch semantics, CRDTs | `handlers/documents.rs`, `crates/engine/query/src/documents`, `crates/building-blocks/crdt` | `src/api/edit.rs`, `src/app/explorer.rs` |
 | User interactions and node isolation | Compare live results and error cases | `src/app.rs`, `src/app/input.rs`, `src/ui.rs` |

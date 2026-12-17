@@ -12,6 +12,7 @@
   <a href="docs/usage.md"><strong>Usage guide</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#two-node-tour"><strong>Two-node tour</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#data-explorer"><strong>Data explorer</strong></a> &nbsp;·&nbsp;
+  <a href="docs/usage.md#query-workspace"><strong>GraphQL</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#keyboard-map"><strong>Keys</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#workspaces"><strong>Configuration</strong></a>
 </p>
@@ -59,7 +60,11 @@ The **highlighted node** is the target for every action. Its name and endpoint s
 | <kbd>4</kbd> | **Detail** | Scroll results with <kbd>j</kbd> / <kbd>k</kbd> and pan long lines with <kbd>h</kbd> / <kbd>l</kbd>. |
 | <kbd>5</kbd> | **Activity** | Inspect recent operations and managed process logs, newest first. |
 
-From any panel, press <kbd>:</kbd> for a [client command](docs/usage.md#run-a-client-command) or <kbd>g</kbd> for [GraphQL](docs/usage.md#write-and-query-documents). Review the target with <kbd>Enter</kbd>, then press <kbd>y</kbd> to run or <kbd>n</kbd> to cancel. Press <kbd>?</kbd> for help.
+From any panel, press <kbd>:</kbd> for a [client command](docs/usage.md#run-a-client-command) or <kbd>g</kbd> for the [GraphQL workspace](docs/usage.md#query-workspace). Review with <kbd>Enter</kbd> for CLI or <kbd>F5</kbd> for GraphQL. Check the target, then press <kbd>y</kbd> to submit. Press <kbd>?</kbd> outside the editor for help.
+
+### One query, two nodes
+
+Write a multiline operation, complete fields with <kbd>Tab</kbd> and add JSON variables with <kbd>F2</kbd>. Save with <kbd>F4</kbd>, switch nodes and reopen with <kbd>F3</kbd>. [Inspect a plan or watch live changes →](docs/usage.md#query-workspace)
 
 ### Search, inspect and edit
 

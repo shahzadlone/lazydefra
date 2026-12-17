@@ -7,6 +7,7 @@ repository = "https://github.com/shahzadlone/lazydefra"
 
 [dependencies]
 anyhow = "1"
+apollo-parser = "0.8"
 clap = { version = "4", features = ["derive"] }
 crossterm = { version = "0.28", features = ["event-stream"] }
 futures-util = "0.3"
@@ -20,6 +21,8 @@ tokio = { version = "1", features = ["full"] }
 toml = "0.8"
 toml_edit = "0.22"
 tui-input = "0.11"
+unicode-segmentation = "1"
+unicode-width = "0.2"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

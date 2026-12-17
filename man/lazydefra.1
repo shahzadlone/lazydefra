@@ -84,11 +84,28 @@ the previous values. Escape reloads the page after a write attempt.
 Enter DefraDB client arguments, optionally prefixed with \fBclient\fR.
 For example, \fBcollection list\fR. Shell-style quoting is supported;
 commands are not evaluated by a shell. Standard input is closed.
+Use Up and Down for command history, Enter to review, y to execute,
+n to cancel and Escape to edit.
 .TP
 .B g
-Enter a one-line GraphQL operation, for example \fB{ Book { title } }\fR.
-In either editor use Up and Down for history, Enter to review,
-y to execute, n to cancel, and Escape to go back.
+Open the GraphQL workspace. Enter inserts a newline. Tab and Shift-Tab
+cycle completions. F2 switches between operation and JSON variables.
+Ctrl-U clears the active pane. Escape keeps the draft in memory.
+.TP
+.B F3 / F4 / F7
+In GraphQL, open a named query, save both panes as plain text, or recall
+per-node history. Use j/k and Enter to load without executing.
+Ctrl-O and Ctrl-S also open and save.
+.TP
+.B F5 / F6
+Review one GraphQL operation or an explain plan request for a query.
+Ctrl-R and Ctrl-E are equivalent. Check the target and variables.
+Use j/k to scroll, h/l to pan, y to send once, n or Escape to edit.
+Each pane accepts 256 KiB. Encoded requests are limited to 512 KiB.
+.TP
+.B x
+Cancel the selected node's live subscription and return to the draft.
+Detail displays the most recent event. Streams are not retried.
 .TP
 .B r
 Reload the current document page in the explorer. Elsewhere refresh
@@ -100,8 +117,9 @@ Display key bindings.
 .B q
 Quit. Confirm if a managed child or operation is active.
 .SH NOTES
-Activity is newest first. The last 300 entries and 50 submissions per node
-are kept in memory. HTTP responses are limited to 2 MiB. Client commands
+Activity is newest first. Each node keeps up to 300 entries and 50 submissions
+per editor in memory. Responses and individual subscription events are
+limited to 2 MiB. Client commands
 have a 60-second timeout and show up to 256 KiB per output stream.
 A timeout or interruption does not prove a write failed. Check before retrying.
 On Unix a managed child receives SIGTERM and, if still running after five

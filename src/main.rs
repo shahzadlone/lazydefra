@@ -1,6 +1,8 @@
 mod api;
 mod app;
 mod config;
+mod editor;
+mod library;
 mod process;
 mod ui;
 

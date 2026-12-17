@@ -101,13 +101,20 @@ async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
             .contains("title"),
         "missing title index"
     );
+    ensure!(
+        super::completions(client, node)
+            .await?
+            .get("Book")
+            .is_some_and(|fields| fields.iter().any(|s| s == "title")),
+        "missing schema completion"
+    );
 
     let books = (0..21)
         .map(|i| format!(r#"{{title:"Volume {i:02}",pages:{i}}}"#))
         .collect::<Vec<_>>()
         .join(",");
     let mutation = format!("mutation {{ add_Book(input: [{books}]) {{ _docID }} }}");
-    let response = graphql(client, node, &mutation).await?;
+    let response = query::run(client, node, &mutation, &json!({})).await?;
     let added = query_data(serde_json::from_str(&response)?)?;
     ensure!(
         added["add_Book"]
@@ -115,6 +122,20 @@ async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
             .is_some_and(|values| values.len() == 21),
         "unexpected batch creation response"
     );
+    let lookup = "query One($pages: Int!) { Book(filter: {pages: {_eq: $pages}}) { title } }";
+    let variables = json!({"pages": 12});
+    let result = query::run(client, node, lookup, &variables).await?;
+    ensure!(
+        query_data(serde_json::from_str(&result)?)?["Book"] == json!([{"title": "Volume 12"}]),
+        "query variables did not select the requested document"
+    );
+    let (_, explain) = query::prepare(lookup, true)?;
+    let plan = query::run(client, node, &explain, &variables).await?;
+    ensure!(
+        query_data(serde_json::from_str(&plan)?)?["explain"]["operationNode"][0].is_object(),
+        "missing explain plan"
+    );
+
     let mut ids = HashSet::new();
     for (offset, count, more) in [(0, 10, true), (10, 10, true), (20, 1, false)] {
         let page = explore::page(client, node, "Book", offset, "").await?;
@@ -133,6 +154,12 @@ async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
         readonly: true,
         ..node.clone()
     };
+    ensure!(
+        query::run(client, &readonly, lookup, &variables)
+            .await
+            .is_err(),
+        "free-form query accepted on a read-only node"
+    );
     let filtered = explore::page(client, &readonly, "Book", 0, "lUmE 12").await?;
     ensure!(
         filtered.rows.len() == 1 && filtered.rows[0]["title"] == "Volume 12",
@@ -174,6 +201,42 @@ async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
     ensure!(
         commits.contains(id) && commits.contains("cid"),
         "commit history did not identify the changed document"
+    );
+    time::timeout(Duration::from_secs(10), subscription(client, node))
+        .await
+        .context("timed out waiting for a subscription update")?
+}
+
+async fn subscription(client: &Client, node: &Node) -> Result<()> {
+    let watch =
+        "subscription Watch($pages: Int!) { Book(filter: {pages: {_eq: $pages}}) { title } }";
+    let variables = json!({"pages": 42});
+    let (tx, mut rx) = mpsc::channel(1);
+    // The HTTP response headers mean the server is listening. Don't race the
+    // mutation against registration, or spawn a task that outlives cancellation.
+    let event = tokio::select! {
+        result = query::subscribe(client, node, watch, &variables, tx) => {
+            result?;
+            bail!("subscription ended before the update")
+        }
+        result = async {
+            ensure!(
+                rx.recv().await.context("stream did not open")?.is_empty(),
+                "missing readiness signal"
+            );
+            let mutation = r#"mutation { add_Book(input: {title: "Stream", pages: 42}) { title } }"#;
+            let result = query::run(client, node, mutation, &json!({})).await?;
+            query_data(serde_json::from_str(&result)?)?;
+            rx.recv().await.context("missing subscription event")
+        } => result?,
+    };
+    ensure!(
+        rx.is_closed(),
+        "subscription still running after cancellation"
+    );
+    ensure!(
+        query_data(serde_json::from_str(&event)?)?["Book"] == json!([{"title": "Stream"}]),
+        "unexpected subscription event"
     );
     Ok(())
 }

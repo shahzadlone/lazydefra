@@ -66,6 +66,12 @@ name = "staging"
 url = "https://db.example.org"
 readonly = true
 .fi
+.SH SAVED QUERIES
+F4 in the GraphQL editor saves named operations and variables as plain text.
+The library is shared across profiles and limited to 4 MiB. Its filename
+appends \fB.lazydefra\-queries.json\fR to the workspace file name.
+Unsaved drafts and history are not persisted. Never save secrets or commit
+the library to source control.
 .SH SECURITY
 HTTP exploration does not supply credentials. Processes inherit the calling
 environment and DefraDB may load its own configuration and keyring.

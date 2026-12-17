@@ -13,6 +13,33 @@ report() {
     if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then printf '%s\n\n' "$1" >> "$GITHUB_STEP_SUMMARY"; fi
 }
 
+# Pushes to LazyDefra can overlap a new upstream build. Wait only in CI,
+# only for this exact run, and only while its Linux job can still publish.
+linux_digest() {
+    local run=$1 artifact=$2 jobs digest deadline=$((SECONDS + 1800))
+    while :; do
+        digest=$(fetch "$api/actions/runs/$run/artifacts" |
+            jq -r --arg name "$artifact" '.artifacts[] | select(.name == $name and .expired == false) | .digest') || return 1
+        if [[ -n $digest ]]; then
+            printf '%s\n' "$digest"
+            return
+        fi
+        if [[ ${GITHUB_ACTIONS:-} != true || $SECONDS -ge $deadline ]]; then
+            break
+        fi
+        jobs=$(fetch "$api/actions/runs/$run/jobs") || return 1
+        if ! jq -e 'any(.jobs[]; (.name | contains("x86_64-unknown-linux-gnu")) and .status != "completed")' <<< "$jobs" >/dev/null; then
+            # The upload may have finished between the artifact and job reads.
+            deadline=0
+            continue
+        fi
+        echo "Waiting for Linux artifact from upstream run $run (up to 30 minutes)..." >&2
+        sleep 120
+    done
+    echo "No unexpired Linux artifact for $LAZYDEFRA_TEST_COMMIT. Check upstream build status before retrying." >&2
+    return 1
+}
+
 case ${1:-} in
     release)
         tag=v0.20.0
@@ -38,9 +65,7 @@ case ${1:-} in
         report "[Upstream Artifacts run $run](https://github.com/$repo/actions/runs/$run)"
         artifact=defra-x86_64-unknown-linux-gnu
         # Public mirror for the bytes only. Trust the digest from GitHub, not the mirror.
-        digest=$(fetch "$api/actions/runs/$run/artifacts" | jq -er --arg name "$artifact" '.artifacts[] | select(.name == $name and .expired == false) | .digest') || {
-            echo "No unexpired Linux artifact for $sha. Check upstream build status before retrying." >&2; exit 1;
-        }
+        digest=$(linux_digest "$run" "$artifact")
         [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'Missing GitHub SHA-256 digest' >&2; exit 1; }
         fetch "https://nightly.link/$repo/actions/runs/$run/$artifact.zip" -o "$work/main.zip"
         verify "${digest#sha256:}" "$work/main.zip"

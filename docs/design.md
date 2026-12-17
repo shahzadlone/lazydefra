@@ -32,6 +32,12 @@ flowchart LR
 - `api` uses structured HTTP for reads and GraphQL, including different collection response shapes. It probes for the GraphQL route before submitting a user operation. A failed POST is not replayed against another API version.
 - `process` invokes the configured executable directly with argument vectors. A managed process has a private stop channel and child handle. No PID lookup, port-based termination or remote process control. Exiting asks all owned children to stop before the runtime closes.
 
+## Query isolation
+
+The editor and input history belong to a profile, but explicit saves belong to the workspace. Recalling a saved query never selects a node or runs a request. Explain changes only the reviewed operation. Schema completion uses a generated introspection query, not a scan of documents.
+
+A subscription holds the node's foreground slot until cancellation, completion or failure. Only its most recent event is displayed. An acknowledgement limits each stream to one event waiting in the UI queue. Cancellation drops the transport and returns to the draft. A generation number prevents a queued event from an earlier stream replacing a newer result on the same node.
+
 ## Design choices
 
 Keep the database out of the TUI process. This allows a single build to inspect multiple servers without linking a particular engine version. The cost is a version boundary: the HTTP adapter needs wire-format tests, and commands and start flags depend on the installed CLI. Prefer structured HTTP for new read views and explicit reviews for mutating actions. Never use a shell to interpret user input.

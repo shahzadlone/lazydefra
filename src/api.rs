@@ -2,6 +2,7 @@ pub mod edit;
 pub mod explore;
 #[cfg(test)]
 mod live;
+pub mod query;
 
 use std::time::Duration;
 
@@ -21,13 +22,15 @@ pub struct Item {
     pub detail: String,
 }
 
-pub fn client() -> Result<Client> {
-    Ok(Client::builder()
+fn client_builder() -> reqwest::ClientBuilder {
+    Client::builder()
         .connect_timeout(Duration::from_secs(2))
-        .timeout(Duration::from_secs(10))
         .redirect(redirect::Policy::none())
         .retry(retry::never())
-        .build()?)
+}
+
+pub fn client() -> Result<Client> {
+    Ok(client_builder().timeout(Duration::from_secs(10)).build()?)
 }
 
 async fn json(mut response: Response) -> Result<Value> {
@@ -124,39 +127,46 @@ pub async fn peers(client: &Client, node: &Node) -> Result<Vec<Item>> {
 }
 
 async fn execute(client: &Client, node: &Node, api: &str, query: &str) -> Result<Value> {
-    #[derive(Serialize)]
-    struct Request<'a> {
-        query: &'a str,
-    }
-
-    ensure!(query.len() <= MAX_QUERY, "GraphQL query exceeds 256 KiB");
-    let response = client
-        .post(format!("{}/api/{api}/graphql", node.url))
-        .json(&Request { query })
-        .send()
-        .await?;
-    json(response).await
+    query::post(client, node, api, query, &Value::Null).await
 }
 
-pub async fn graphql(client: &Client, node: &Node, query: &str) -> Result<String> {
-    ensure!(
-        !node.readonly,
-        "Free-form GraphQL is disabled on read-only nodes"
-    );
-    // Probe the route without a query. Never replay a potentially mutating POST.
-    let probe = client
-        .head(format!("{}/api/v1/graphql", node.url))
-        .send()
-        .await?;
-    let api = if probe.status() == StatusCode::NOT_FOUND {
-        "v0"
-    } else {
-        "v1"
-    };
-    // Free-form operations can return partial data alongside GraphQL errors.
-    Ok(serde_json::to_string_pretty(
-        &execute(client, node, api, query).await?,
-    )?)
+pub type Completions = std::collections::BTreeMap<String, Vec<String>>;
+
+pub async fn completions(client: &Client, node: &Node) -> Result<Completions> {
+    const INTROSPECT: &str =
+        "{ __schema { queryType { fields { name } } types { name fields { name } } } }";
+    let api = query::route(client, node).await?;
+    let data = query_data(execute(client, node, api, INTROSPECT).await?)?;
+    let schema = &data["__schema"];
+    let roots = schema["queryType"]["fields"]
+        .as_array()
+        .context("Missing query roots")?
+        .iter()
+        .filter_map(|field| field["name"].as_str())
+        .collect::<std::collections::HashSet<_>>();
+    let mut entries = Completions::new();
+    for ty in schema["types"]
+        .as_array()
+        .context("Missing GraphQL types")?
+    {
+        let Some(name) = ty["name"].as_str() else {
+            continue;
+        };
+        if !roots.contains(name) || !identifier(name) {
+            continue;
+        }
+        let Some(fields) = ty["fields"].as_array() else {
+            continue;
+        };
+        let names = fields
+            .iter()
+            .filter_map(|field| field["name"].as_str())
+            .filter(|name| identifier(name))
+            .map(str::to_owned)
+            .collect();
+        entries.insert(name.to_owned(), names);
+    }
+    Ok(entries)
 }
 
 fn document_id(id: &str) -> bool {

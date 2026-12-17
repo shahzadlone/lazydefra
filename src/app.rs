@@ -2,6 +2,7 @@ mod explorer;
 use explorer::Output;
 pub use explorer::{Explorer, ExplorerMode, View};
 mod input;
+pub mod query;
 
 use std::{collections::VecDeque, time::Instant};
 
@@ -34,14 +35,8 @@ pub const PANELS: [Panel; 5] = [
     Panel::Activity,
 ];
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Prompt {
-    Command,
-    Graphql,
-}
-
 pub enum Confirm {
-    Execute(Prompt, String),
+    Execute(String),
     Remove,
     Stop,
     Quit,
@@ -50,7 +45,8 @@ pub enum Mode {
     Browse,
     Explorer(ExplorerMode),
     Help,
-    Edit(Prompt, Input, usize),
+    Command(Input, usize),
+    Query(query::Dialog),
     Add {
         fields: [Input; 3],
         index: usize,
@@ -64,6 +60,8 @@ pub enum Update {
     Lists(Result<Vec<Item>>, Option<Result<Vec<Item>>>),
     Output(Result<Output>, u128),
     Process(process::Event),
+    Schema(Result<api::Completions>),
+    Subscription(u64, query::StreamEvent),
 }
 
 // IDs survive profile removal and are never reused, even for the same name.
@@ -119,7 +117,8 @@ pub struct State {
     pub busy: bool,
     pub scroll: (u16, u16),
     child: Option<Child>,
-    history: VecDeque<(Prompt, String)>,
+    history: VecDeque<String>,
+    pub query: query::Workspace,
 }
 
 impl State {
@@ -270,6 +269,9 @@ impl App {
     }
 
     pub async fn shutdown(&mut self) {
+        for state in &mut self.states {
+            state.query.stop();
+        }
         let children: Vec<_> = self
             .states
             .iter_mut()
@@ -338,6 +340,8 @@ impl App {
                 state.complete(result);
                 state.scroll = (0, 0);
             }
+            Update::Schema(result) => state.query.schema_received(result),
+            Update::Subscription(token, event) => state.subscription_event(token, event),
             Update::Process(event) => match event {
                 process::Event::Log(line) => state.log(line),
                 process::Event::Started => {

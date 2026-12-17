@@ -10,7 +10,13 @@ use super::*;
 impl App {
     pub fn paste(&mut self, text: &str) {
         let input = match &mut self.mode {
-            Mode::Edit(_, input, _) => input,
+            Mode::Query(query::Dialog::Edit) => {
+                if let Err(e) = self.current().query.active_editor().paste(text) {
+                    self.notice = e.to_string();
+                }
+                return;
+            }
+            Mode::Query(query::Dialog::Save(input)) | Mode::Command(input, _) => input,
             Mode::Explorer(ExplorerMode::Search(input) | ExplorerMode::Patch(input)) => input,
             Mode::Add { fields, index, .. } => &mut fields[*index],
             _ => return,
@@ -37,44 +43,34 @@ impl App {
         let mode = std::mem::replace(&mut self.mode, Mode::Browse);
         match mode {
             Mode::Browse => return self.browse(key.code),
+            Mode::Query(dialog) => self.query_key(dialog, key),
             Mode::Explorer(dialog) => self.explorer_input(dialog, key),
             Mode::Help => (),
             Mode::Confirm(action) => match key.code {
                 Char('y') => return self.confirm(action),
                 Esc if matches!(action, Confirm::Execute(..)) => {
-                    if let Confirm::Execute(prompt, text) = action {
-                        self.mode = Mode::Edit(prompt, text.into(), 0);
+                    if let Confirm::Execute(text) = action {
+                        self.mode = Mode::Command(text.into(), 0);
                     }
                 }
                 Esc | Char('n') => (),
                 _ => self.mode = Mode::Confirm(action),
             },
-            Mode::Edit(kind, mut input, mut cursor) => {
+            Mode::Command(mut input, mut cursor) => {
                 match key.code {
                     Esc => return false,
                     Enter => {
                         let text = input.value().trim();
-                        let valid = match kind {
-                            Prompt::Command => process::command_args(self.node(), text).map(|_| ()),
-                            Prompt::Graphql => (!text.is_empty())
-                                .then_some(())
-                                .context("Enter a GraphQL operation"),
-                        };
-                        match valid {
-                            Ok(()) => {
-                                self.mode = Mode::Confirm(Confirm::Execute(kind, text.into()));
+                        match process::command_args(self.node(), text) {
+                            Ok(_) => {
+                                self.mode = Mode::Confirm(Confirm::Execute(text.into()));
                                 return false;
                             }
                             Err(e) => self.notice = e.to_string(),
                         }
                     }
                     Up | Down => {
-                        let mut history = self
-                            .state()
-                            .history
-                            .iter()
-                            .rev()
-                            .filter(|(k, _)| *k == kind);
+                        let mut history = self.state().history.iter().rev();
                         let next = if key.code == Up {
                             cursor + 1
                         } else {
@@ -83,7 +79,7 @@ impl App {
                         if next == 0 {
                             input.reset();
                             cursor = 0;
-                        } else if let Some((_, value)) = history.nth(next - 1) {
+                        } else if let Some(value) = history.nth(next - 1) {
                             input = value.as_str().into();
                             cursor = next;
                         }
@@ -92,7 +88,7 @@ impl App {
                         input.handle_event(&Event::Key(key));
                     }
                 }
-                self.mode = Mode::Edit(kind, input, cursor);
+                self.mode = Mode::Command(input, cursor);
             }
             Mode::Add {
                 mut fields,
@@ -203,15 +199,13 @@ impl App {
                         "Read-only profile · free-form commands and GraphQL disabled".into();
                 } else if self.state().busy {
                     self.notice = "Wait for the active request".into();
+                } else if key == Char(':') {
+                    self.mode = Mode::Command(Input::default(), 0);
                 } else {
-                    let prompt = if key == Char(':') {
-                        Prompt::Command
-                    } else {
-                        Prompt::Graphql
-                    };
-                    self.mode = Mode::Edit(prompt, Input::default(), 0);
+                    self.open_query();
                 }
             }
+            Char('x') if self.state().query.streaming() => self.cancel_subscription(),
             Enter | Char('v') => self.inspect(key == Char('v')),
             _ => (),
         }
@@ -314,28 +308,18 @@ impl App {
                     self.current().log("Stopping…".into());
                 }
             }
-            Confirm::Execute(kind, text) => {
+            Confirm::Execute(text) => {
                 let node = self.node().clone();
                 let history = &mut self.current().history;
                 if history.len() == 50 {
                     history.pop_front();
                 }
-                history.push_back((kind, text.clone()));
-                match kind {
-                    Prompt::Command => {
-                        let binary = self.workspace.config.binary.clone();
-                        self.execute("CLI".into(), async move {
-                            let args = process::command_args(&node, &text)?;
-                            process::run(&binary, &args).await
-                        });
-                    }
-                    Prompt::Graphql => {
-                        let client = self.client.clone();
-                        self.execute("GraphQL".into(), async move {
-                            api::graphql(&client, &node, &text).await
-                        });
-                    }
-                }
+                history.push_back(text.clone());
+                let binary = self.workspace.config.binary.clone();
+                self.execute("CLI".into(), async move {
+                    let args = process::command_args(&node, &text)?;
+                    process::run(&binary, &args).await
+                });
             }
         }
         false
