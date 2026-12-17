@@ -1,28 +1,81 @@
 #!/usr/bin/env bash
-# Build a Linux x86-64 release on a clean runner and test the extracted files.
+# Build and exercise the native archive and offline installer in a disposable home.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$(cargo metadata --locked --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "lazydefra") | .version')
-tag=${1:?Usage: bash scripts/package.sh vVERSION}
+version=$(cargo metadata --locked --no-deps --format-version 1 | jq -erj '.packages[] | select(.name == "lazydefra") | .version')
+tag=${1-v$version}
 [[ $tag == "v$version" ]] || { echo "Expected tag v$version" >&2; exit 1; }
-[[ $(rustc -vV | sed -n 's/^host: //p') == x86_64-unknown-linux-gnu ]] || { echo 'Requires Linux x86-64 GNU' >&2; exit 1; }
+target=$(rustc -vV | tr -d '\r' | sed -n 's/^host: //p')
+binary=lazydefra
+sha=(sha256sum)
+case "$target" in
+    x86_64-unknown-linux-gnu) ;;
+    aarch64-apple-darwin) sha=(shasum -a 256) ;;
+    x86_64-pc-windows-msvc) binary=lazydefra.exe ;;
+    *) echo "Unsupported host: $target" >&2; exit 1 ;;
+esac
 
-cargo build --release --locked --bin lazydefra
+cargo build --release --locked --bin lazydefra --target "$target" --target-dir target
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-archive="lazydefra-$tag-x86_64-unknown-linux-gnu.tar.gz"
-mkdir -p target/dist
-# Keep the paths used by the examples and the manual installation instructions.
-tar -czf "target/dist/$archive" man/lazydefra.{1,5} examples/*.toml -C target/release lazydefra
+archive="lazydefra-$tag-$target.tar.gz"
+COPYFILE_DISABLE=1 tar -czf "$work/$archive" man/lazydefra.{1,5} examples/*.toml \
+    -C "target/$target/release" "$binary"
+
+# Native Windows programs need drive-qualified absolute paths, not Git Bash's /c/...
+home="$work/test home"
+if [[ $target == x86_64-pc-windows-msvc ]]; then
+    home=$(cygpath -m "$home")
+    export LOCALAPPDATA="$home/AppData/Local"
+    prefix="$LOCALAPPDATA/Programs/LazyDefra"
+    installer=(pwsh -NoProfile -File scripts/install.ps1)
+    install_args=(-Tag "$tag" -ArchiveDir "$(cygpath -m "$work")")
+    uninstall_args=(-Uninstall)
+else
+    prefix="$home/.local"
+    installer=(bash scripts/install.sh)
+    install_args=("$tag" --archive-dir "$work")
+    uninstall_args=(--uninstall)
+fi
+export HOME="$home" XDG_CONFIG_HOME="$home/.config"
 (
-    cd target/dist
-    sha256sum "$archive" > SHA256SUMS
-    sha256sum -c SHA256SUMS
-    tar -xzf "$archive" -C "$work"
+    cd "$work"
+    tar -xzf "$archive"
+    [[ $(./"$binary" --version | tr -d '\r') == "lazydefra $version" ]]
+    ./"$binary" --init
+    ./"$binary" --check
+    for workspace in examples/*.toml; do ./"$binary" -c "$workspace" --check; done
 )
-cd "$work"
-export HOME="$work/home" XDG_CONFIG_HOME="$work/home/.config"
-[[ $(./lazydefra --version) == "lazydefra $version" ]]
-./lazydefra --init
-./lazydefra --check
-for workspace in examples/*.toml; do ./lazydefra -c "$workspace" --check; done
+config="$XDG_CONFIG_HOME/lazydefra/config.toml"
+echo '# Keep user settings' >> "$config"
+cp "$config" "$work/original.toml"
+
+# A valid archive with a mismatched digest must not be installed.
+printf '%064d  %s\n' 0 "$archive" > "$work/SHA256SUMS"
+if "${installer[@]}" "${install_args[@]}"; then
+    echo 'Installer accepted a bad checksum' >&2
+    exit 1
+fi
+[[ ! -e "$prefix/bin/$binary" ]]
+(
+    cd "$work"
+    "${sha[@]}" "$archive" > SHA256SUMS
+    "${sha[@]}" -c SHA256SUMS
+)
+
+"${installer[@]}" "${install_args[@]}"
+"$prefix/bin/$binary" --check
+# Exercise the managed upgrade path with this same build and a missing manual.
+rm "$prefix/share/man/man5/lazydefra.5"
+"${installer[@]}" "${install_args[@]}"
+"$prefix/bin/$binary" --check
+for section in 1 5; do
+    cmp "man/lazydefra.$section" "$prefix/share/man/man$section/lazydefra.$section"
+done
+cmp "$config" "$work/original.toml"
+"${installer[@]}" "${uninstall_args[@]}"
+[[ ! -e "$prefix/bin/$binary" && ! -e "$prefix/share/man/man1/lazydefra.1" && ! -e "$prefix/share/man/man5/lazydefra.5" ]]
+cmp "$config" "$work/original.toml"
+
+mkdir -p target/dist
+mv "$work/$archive" "$work/SHA256SUMS" target/dist/

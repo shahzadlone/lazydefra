@@ -15,7 +15,8 @@ use std::{
 use anyhow::{Result, ensure};
 use clap::Parser;
 use crossterm::event::{
-    DisableBracketedPaste, EnableBracketedPaste, Event, EventStream, KeyEventKind,
+    DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, Event,
+    EventStream, KeyEventKind,
 };
 use futures_util::StreamExt;
 use tokio::{sync::mpsc, time};
@@ -70,6 +71,9 @@ async fn main() -> Result<()> {
     );
     let mut terminal = ratatui::try_init()?;
     let result = run(&mut terminal, &mut app, rx).await;
+    if app.workspace.config.mouse {
+        let _ = crossterm::execute!(io::stdout(), DisableMouseCapture);
+    }
     let _ = crossterm::execute!(io::stdout(), DisableBracketedPaste);
     ratatui::restore();
     app.shutdown().await;
@@ -82,6 +86,11 @@ async fn run(
     mut rx: mpsc::Receiver<app::Message>,
 ) -> Result<()> {
     crossterm::execute!(io::stdout(), EnableBracketedPaste)?;
+    let mouse = app.workspace.config.mouse;
+    if mouse {
+        crossterm::execute!(io::stdout(), EnableMouseCapture)?;
+    }
+    let mut area = ratatui::layout::Rect::default();
     let mut events = EventStream::new();
     let mut refresh = time::interval(Duration::from_secs(app.workspace.config.refresh_seconds));
     refresh.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
@@ -92,7 +101,7 @@ async fn run(
     loop {
         tokio::select! {
             _ = frame.tick(), if dirty => {
-                terminal.draw(|f| ui::draw(f, app))?;
+                area = terminal.draw(|f| ui::draw(f, app))?.area;
                 dirty = false;
                 continue;
             }
@@ -104,7 +113,10 @@ async fn run(
             event = events.next() => match event.transpose()? {
                 Some(Event::Key(k)) if k.kind == KeyEventKind::Press => if app.key(k) { break; },
                 Some(Event::Paste(text)) => app.paste(&text),
-                Some(Event::Resize(..)) => (),
+                Some(Event::Mouse(event)) if mouse && matches!(event.kind,
+                    crossterm::event::MouseEventKind::Down(_) | crossterm::event::MouseEventKind::ScrollUp | crossterm::event::MouseEventKind::ScrollDown
+                ) => ui::mouse(app, area, event),
+                Some(Event::Resize(..)) => area = ratatui::layout::Rect::default(),
                 None => break,
                 _ => continue,
             },

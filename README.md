@@ -34,6 +34,19 @@
 
 Use a UTF-8 terminal at least 64 columns wide and 18 rows tall. Choose **one** installation method. [Release notes](https://github.com/sourcenetwork/lazydefra/releases) list the exact DefraDB.rs revisions tested with each release.
 
+**Current release:** [v0.1.0](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) ships a Linux x86-64 archive. The command palette, themes, mouse support and installer scripts described below are on `main`. Build the checkout for the new TUI; running an installer with `v0.1.0` installs the older release.
+
+### Install from a checkout
+
+From a trusted checkout, [the installer](scripts/install.sh) downloads the requested archive and verifies it against that release's `SHA256SUMS`. On Linux x86-64:
+
+```sh
+bash scripts/install.sh v0.1.0
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Repeat with a newer tag to upgrade. Use `bash scripts/install.sh --uninstall` to remove unchanged script-managed files. Existing unmanaged files are never adopted. See [offline and native installation](docs/usage.md#native-installers) for platform requirements and Windows commands.
+
 ### Linux x86-64 binary
 
 For glibc systems compatible with Ubuntu 24.04, download and verify the archive in a new directory. No Rust toolchain is needed.
@@ -98,6 +111,15 @@ The **highlighted node** is the default target. Its name and endpoint stay in th
 | <kbd>5</kbd> | **Activity** | Inspect recent operations and managed process logs, newest first. |
 
 From any panel, press <kbd>:</kbd> for a [client command](docs/usage.md#run-a-client-command) or <kbd>g</kbd> for the [GraphQL workspace](docs/usage.md#query-workspace). Review with <kbd>Enter</kbd> for CLI or <kbd>F5</kbd> for GraphQL. Check the target, then press <kbd>y</kbd> to submit. Press <kbd>?</kbd> outside the editor for help.
+
+### Find an action without leaving your panel
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/palette.png">
+  <img src="docs/assets/palette.gif" width="100%" alt="Searching for the topology map from Peers, following gamma and returning to alpha without changing the command target">
+</picture>
+
+Press <kbd>Ctrl</kbd> + <kbd>P</kbd>, type `repl map` and press <kbd>Enter</kbd>. Follow a peer without changing your command target. <kbd>Esc</kbd> returns to your panel. The [command palette](docs/usage.md#command-palette) shows remapped keys and explains disabled actions. [Light and monochrome themes and mouse navigation](docs/usage.md#terminal-preferences) are optional.
 
 ### One query, two nodes
 

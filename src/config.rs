@@ -41,6 +41,15 @@ pub struct Hub {
 
 pub const LOCAL_HUB: &str = "--pinc-hubs={hub}";
 
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    #[default]
+    Default,
+    Light,
+    Mono,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
@@ -48,6 +57,10 @@ pub struct Config {
     pub binary: String,
     #[serde(default = "default_refresh")]
     pub refresh_seconds: u64,
+    #[serde(default)]
+    pub theme: Theme,
+    #[serde(default)]
+    pub mouse: bool,
     pub nodes: Vec<Node>,
     pub hub: Option<Hub>,
     #[serde(default)]
@@ -64,9 +77,10 @@ fn default_refresh() -> u64 {
 }
 
 fn home() -> Result<PathBuf> {
-    env::var_os("HOME")
-        .filter(|h| !h.is_empty())
-        .map(PathBuf::from)
+    let home = env::var_os("HOME").filter(|h| !h.is_empty());
+    #[cfg(windows)]
+    let home = home.or_else(|| env::var_os("USERPROFILE").filter(|h| !h.is_empty()));
+    home.map(PathBuf::from)
         .context("set HOME or use an absolute path")
 }
 
@@ -279,13 +293,13 @@ mod tests {
         let node = r#"[[nodes]]
 name="a"
 url="http://127.0.0.1:9281"
-rootdir="/tmp/a"
+rootdir="~/a"
 start_args=["--pinc-hubs={hub}"]"#;
-        let hub = "[hub]\nrootdir='/tmp/hub'\nport=19270\n";
+        let hub = "[hub]\nrootdir='~/hub'\nport=19270\n";
         assert!(parse(node).is_err());
         let valid = format!("{hub}{node}");
         assert_eq!(parse(&valid).unwrap().hub.unwrap().port, 19270);
-        assert!(parse(&valid.replace("/tmp/hub", "/tmp/a")).is_err());
+        assert!(parse(&valid.replace("~/hub", "~/a")).is_err());
         assert!(parse(&valid.replace("19270", "0")).is_err());
         assert!(parse(&valid.replace("[\"--pinc", "[\"--no-p2p\", \"--pinc")).is_err());
     }

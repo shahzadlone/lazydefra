@@ -8,6 +8,19 @@
 
 **Read the header first.** In this screenshot, `alpha` is the target. `beta` is also online, but a command issued now goes to `alpha`. Pressing <kbd>1</kbd> then <kbd>j</kbd> changes the target to `beta`. Each node keeps its own last result, activity and input history for this session.
 
+## Native installers
+
+Use [the install guide](../README.md#install) for the current release. The installers on `main` require an archive for the requested platform **in that release**. `v0.1.0` has only Linux x86-64 (Ubuntu 24.04-compatible glibc). Check the [assets](https://github.com/sourcenetwork/lazydefra/releases) before choosing a tag. Do not run the scripts as root.
+
+| Platform | Install or upgrade from a trusted checkout | Remove |
+| :--- | :--- | :--- |
+| Linux x86-64 or Apple silicon macOS | `bash scripts/install.sh vX.Y.Z` | `bash scripts/install.sh --uninstall` |
+| Windows x86-64 with PowerShell and Windows tar | `.\scripts\install.ps1 -Tag vX.Y.Z` | `.\scripts\install.ps1 -Uninstall` |
+
+Replace `vX.Y.Z` with an actual tag. For offline installation, copy the matching `.tar.gz` and `SHA256SUMS` from the same release into one trusted directory. Append `--archive-dir DIR` on Unix or `-ArchiveDir DIR` on Windows. The checksum detects corruption; it is not an independent signature.
+
+Add `$HOME/.local/bin` or `$env:LOCALAPPDATA\Programs\LazyDefra\bin` to `PATH`. Both manuals are installed under `share/man` beside `bin`. The scripts do not edit your shell profile or workspace. They record file hashes, refuse to replace modified or unmanaged files and leave modified files on removal. Use the same method for upgrades. Run `lazydefra --check` on your existing configuration; do not repeat `--init`.
+
 ## Connect to a running node
 
 After [installing LazyDefra](../README.md#install), run `lazydefra`. The starter profile checks `http://127.0.0.1:9181`. LazyDefra does not start a server automatically.
@@ -266,10 +279,30 @@ workspace = "B"
 
 The six configurable browse shortcuts are `query` (`g`), `command` (`:`), `refresh` (`r`), `lab` (`P`), `operations` (`I`) and `workspace` (`W`). Choose one uppercase ASCII letter or swap remappable defaults. Conflicts and unknown actions fail `--check`. Press `?` to see the effective keys. Menus, editors and confirmation keys do not change.
 
+## Command palette
+
+[Watch a three-node session](assets/palette.gif) · [Still image of the filtered palette](assets/palette.png)
+
+On `main`, press **Ctrl+P** in any of the five panels. Type part of an action name, for example `repl map` or `grql`. Letters match in order, ignoring case and spaces. Panel actions appear first before filtering. Use ↑ / ↓ or Tab / Shift+Tab to select, Page Up / Down for longer lists, Enter to choose and Esc to cancel. An `×` marks an unavailable action; highlight it to see why. The displayed shortcuts reflect [your bindings](#customize-groups-and-keys).
+
+Try `replication` → **Replication: topology map**. Press Esc from the map to return to the same panel. The palette does not replace an open editor or confirmation. Close the GraphQL editor with Esc first; reopening it restores the node's draft. A command still goes through the usual target checks and review.
+
+## Terminal preferences
+
+On `main`, set these optional **top-level** keys before `[groups]`, `[bindings]` or `[[nodes]]`:
+
+```toml
+theme = "light"
+mouse = true
+```
+
+`default` uses terminal colors, `light` uses a light background, and `mono` uses emphasis and reverse video without color. Mouse capture is off by default. When enabled, click a panel or row to focus or select it, or use the wheel to move through the panel under the pointer. Selecting a node changes the command target. Click the footer to open the palette. Click a palette row or use the wheel to select, then press Enter. The wheel also navigates the network map. Clicks never confirm an action. Disable capture to restore normal terminal text selection.
+
 ## Keyboard map
 
 | Key | Action |
 | :--- | :--- |
+| <kbd>Ctrl</kbd> + <kbd>P</kbd> | [Find an action](#command-palette) in the focused panel. |
 | <kbd>1</kbd> … <kbd>5</kbd> | Focus Nodes, Collections, Peers, Detail or Activity. |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Cycle panels or move between profile fields. |
 | <kbd>j</kbd> / <kbd>k</kbd> or ↓ / ↑ | Move down / up. Page Down and Page Up move ten rows. |
@@ -289,6 +322,7 @@ The six configurable browse shortcuts are `query` (`g`), `command` (`:`), `refre
 ## Workspaces
 
 `lazydefra --init` creates `~/.config/lazydefra/config.toml`, or `$XDG_CONFIG_HOME/lazydefra/config.toml` when that directory is absolute. It never overwrites an existing file. Without a default file, interactive mode uses an in-memory `local` profile. In-app profile changes persist immediately. Close LazyDefra before editing the file externally.
+On Windows, `USERPROFILE` supplies the home directory if `HOME` is unset or empty. Use a drive-qualified path or `~/` for local roots. Windows stops an owned process by force; use disposable nodes for development.
 
 ```toml
 binary = "defradb"

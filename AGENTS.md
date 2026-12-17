@@ -15,6 +15,8 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | CLI options, event loop, terminal restoration | `src/main.rs` |
 | Per-node state and asynchronous dispatch | `src/app.rs`, `src/app/input.rs`, `src/app/explorer.rs` |
 | Layout, hints, dialogs and shortcuts | `src/ui.rs` and the corresponding input handlers |
+| Command palette, themes and mouse | `src/app/palette.rs`, `src/ui/preferences.rs`, `src/ui/pointer.rs`, `src/app/input.rs` |
+| Native packages and user installers | `scripts/package.sh`, `scripts/install.sh`, `scripts/install.ps1`, [release checks](docs/compatibility.md#release-checkpoint) |
 | Workspace validation and persistence | `src/config.rs`, `examples/local.toml` |
 | Groups, bindings, target review and results | `src/config/automation.rs`, `src/app/batch.rs`, `src/ui/batch.rs`, `examples/automation.toml` |
 | HTTP envelope, API selection, schema compatibility | `src/api.rs` |

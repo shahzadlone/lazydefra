@@ -6,6 +6,9 @@ use tui_input::Input;
 mod batch;
 mod lab;
 mod operations;
+mod pointer;
+mod preferences;
+pub use pointer::mouse;
 mod topology;
 
 use crate::app::{App, Confirm, Explorer, ExplorerMode, Listing, Mode, Panel, View, query::Dialog};
@@ -17,6 +20,36 @@ const WARN: Color = Color::Yellow;
 const BAD: Color = Color::LightRed;
 
 pub fn draw(f: &mut Frame, app: &App) {
+    draw_workspace(f, app);
+    preferences::apply(f, app.workspace.config.theme);
+}
+
+fn sections(area: Rect) -> [Rect; 3] {
+    Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Fill(1),
+        Constraint::Length(1),
+    ])
+    .areas(area)
+}
+
+fn panels(body: Rect) -> [Rect; 5] {
+    let [left, right] = Layout::horizontal([
+        Constraint::Length((body.width / 3).clamp(23, 40)),
+        Constraint::Fill(1),
+    ])
+    .areas(body);
+    let [nodes, collections, peers] = Layout::vertical([
+        Constraint::Fill(3),
+        Constraint::Fill(4),
+        Constraint::Fill(3),
+    ])
+    .areas(left);
+    let [detail, log] = Layout::vertical([Constraint::Fill(2), Constraint::Fill(1)]).areas(right);
+    [nodes, collections, peers, detail, log]
+}
+
+fn draw_workspace(f: &mut Frame, app: &App) {
     let area = f.area();
     if area.width < 64 || area.height < 18 {
         f.render_widget(
@@ -29,12 +62,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         topology::draw(f, app, map, area);
         return;
     }
-    let [header, body, footer] = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Fill(1),
-        Constraint::Length(1),
-    ])
-    .areas(area);
+    let [header, body, footer] = sections(area);
     let node = app.node();
     let state = app.state();
     let access = if node.readonly { " READ ONLY " } else { "" };
@@ -51,18 +79,7 @@ pub fn draw(f: &mut Frame, app: &App) {
             .fg(GOOD),
     ]);
     f.render_widget(top, header);
-    let [left, right] = Layout::horizontal([
-        Constraint::Length((body.width / 3).clamp(23, 40)),
-        Constraint::Fill(1),
-    ])
-    .areas(body);
-    let [nodes, collections, peers] = Layout::vertical([
-        Constraint::Fill(3),
-        Constraint::Fill(4),
-        Constraint::Fill(3),
-    ])
-    .areas(left);
-    let [detail, log] = Layout::vertical([Constraint::Fill(2), Constraint::Fill(1)]).areas(right);
+    let [nodes, collections, peers, detail, log] = panels(body);
     let rows = app
         .workspace
         .config
@@ -200,17 +217,23 @@ pub fn draw(f: &mut Frame, app: &App) {
     } else {
         list(f, log, log_block, entries, state.log_offset);
     }
+    let bindings = &app.workspace.config.bindings;
+    let peer_hint;
     let hints = match app.panel {
         Panel::Nodes => "a Add  d Remove  s Start/stop",
         Panel::Collections => "Enter Schema  v Documents  i Indexes",
-        Panel::Peers => "P Replication lab  Enter Peer",
+        Panel::Peers => {
+            peer_hint = format!("{} Replication lab  Enter Peer", bindings.key('P'));
+            &peer_hint
+        }
         Panel::Detail => "j/k Scroll  h/l Pan  Home Reset",
         Panel::Activity => "j/k Select  Enter Inspect",
     };
-    let bindings = &app.workspace.config.bindings;
     let refresh = bindings.key('r');
     let hint = if !app.notice.is_empty() {
         app.notice.as_str().fg(WARN)
+    } else if matches!(app.mode, Mode::Palette(_)) {
+        " Type to filter  ↑/↓ Select  Enter Open  Esc Back".fg(ACCENT)
     } else if matches!(
         app.mode,
         Mode::Lab(_) | Mode::Operations(_) | Mode::Batch(_)
@@ -238,7 +261,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         .fg(ACCENT)
     } else {
         format!(
-            " ? Help  {} CLI  {} GraphQL  {hints}  {refresh} Refresh  q Quit",
+            " Ctrl-P Actions  ? Help  {} CLI  {} GraphQL  {hints}  {refresh} Refresh  q Quit",
             bindings.key(':'),
             bindings.key('g')
         )
@@ -375,15 +398,19 @@ fn listing(f: &mut Frame, area: Rect, title: &str, data: &Listing, active: bool,
     }
 }
 
-fn modal(f: &mut Frame, area: Rect, title: &str, height: u16) -> Rect {
+fn modal_rect(area: Rect, height: u16) -> Rect {
     let w = area.width.min(80) - 2;
     let h = height.min(area.height);
-    let rect = Rect::new(
+    Rect::new(
         area.x + (area.width - w) / 2,
         area.y + (area.height - h) / 2,
         w,
         h,
-    );
+    )
+}
+
+fn modal(f: &mut Frame, area: Rect, title: &str, height: u16) -> Rect {
+    let rect = modal_rect(area, height);
     let block = panel(title, true);
     let inner = block.inner(rect);
     f.render_widget(Clear, rect);
@@ -522,6 +549,7 @@ fn query_workspace(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
 fn overlay(f: &mut Frame, app: &App, area: Rect) {
     match &app.mode {
         Mode::Browse => (),
+        Mode::Palette(palette) => preferences::palette(f, app, area, palette),
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
         Mode::Batch(dialog) => batch::draw(f, app, area, dialog),
         Mode::Lab(dialog) => lab::draw(f, app, area, dialog),
@@ -530,6 +558,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
             let inner = modal(f, area, "LazyDefra · any key to close", 16);
             let key = |c| app.workspace.config.bindings.key(c);
             let help = [
+                ("Ctrl-P", "Find actions · type to filter"),
                 ("1–5 / Tab", "Focus a panel · Shift-Tab goes back"),
                 ("j/k  ↑/↓", "Select or scroll · PgUp/PgDn move 10"),
                 (
@@ -537,8 +566,10 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                     "CLI identity, ACP, storage and backups",
                 ),
                 ("Enter", "Inspect selected item · Esc to nodes"),
-                ("a", "Add a profile · F2 toggles read-only"),
-                ("d / s", "Remove profile / start or stop local node"),
+                (
+                    "a / d / s",
+                    "Add (F2 read-only), remove or start/stop a node",
+                ),
                 ("v / i", "Browse documents / collection indexes"),
                 ("/  n/p", "Search / next or previous page"),
                 ("Enter c e", "Open row · commits · edit open document"),

@@ -17,6 +17,7 @@ impl App {
                 return;
             }
             Mode::Lab(lab::Dialog::Form(form)) => form.active(),
+            Mode::Palette(palette) => &mut palette.input,
             Mode::Batch(batch::Dialog::Command(_, input)) => input,
             Mode::Operations(operations::Dialog::Input(_, input)) => input,
             Mode::Query(query::Dialog::Save(input)) | Mode::Command(input, _) => input,
@@ -36,6 +37,9 @@ impl App {
             .map_or(value.len(), |(i, _)| i);
         value.insert_str(offset, text);
         *input = Input::new(value).with_cursor(cursor);
+        if let Mode::Palette(palette) = &mut self.mode {
+            palette.filter(self.panel, &self.states[self.selected]);
+        }
     }
 
     pub fn key(&mut self, key: KeyEvent) -> bool {
@@ -45,7 +49,13 @@ impl App {
         }
         let mode = std::mem::replace(&mut self.mode, Mode::Browse);
         match mode {
+            Mode::Browse if key.code == Char('p') && key.modifiers == KeyModifiers::CONTROL => {
+                let mut palette = palette::Palette::default();
+                palette.filter(self.panel, self.state());
+                self.mode = Mode::Palette(palette);
+            }
             Mode::Browse => return self.browse(key.code),
+            Mode::Palette(palette) => return self.palette_key(palette, key),
             Mode::Batch(dialog) => self.batch_key(dialog, key),
             Mode::Query(dialog) => self.query_key(dialog, key),
             Mode::Lab(dialog) => self.lab_key(dialog, key),
@@ -177,6 +187,69 @@ impl App {
             },
             key => key,
         };
+        self.dispatch(key)
+    }
+
+    pub(super) fn browse_blocked(&self, key: KeyCode) -> Option<&'static str> {
+        let state = self.state();
+        let node = self.node();
+        match key {
+            Char('I') if node.readonly => Some("Read-only profile · CLI operations disabled"),
+            Char(':' | 'g') if node.readonly => {
+                Some("Read-only profile · free-form commands and GraphQL disabled")
+            }
+            Char('s') if self.panel == Panel::Nodes && node.rootdir.is_none() => {
+                Some("External node · set rootdir to manage a local process")
+            }
+            Char('s')
+                if self.panel == Panel::Nodes
+                    && !state.running()
+                    && matches!(state.health, Some(Ok(_))) =>
+            {
+                Some("Already online · not started by LazyDefra")
+            }
+            Char('d') if self.panel == Panel::Nodes && (state.running() || state.busy) => {
+                Some("Stop the node and wait for requests before removing")
+            }
+            Char('d') if self.panel == Panel::Nodes && self.states.len() == 1 => {
+                Some("Keep at least one node")
+            }
+            Char('d')
+                if self.panel == Panel::Nodes
+                    && self
+                        .workspace
+                        .config
+                        .groups
+                        .values()
+                        .any(|members| members.contains(&node.name)) =>
+            {
+                Some("Remove this profile from its groups in config first")
+            }
+            Char('s')
+                if self.panel == Panel::Nodes
+                    && !state.running()
+                    && self.hub.address.is_none()
+                    && node
+                        .start_args
+                        .iter()
+                        .any(|arg| arg == crate::config::LOCAL_HUB) =>
+            {
+                Some("Start the workspace hub first · see Replication lab")
+            }
+            Enter | Char(':' | 'g' | 'I' | 'v' | 'i' | 'e' | 'n' | 'p' | 'c' | '/')
+                if state.busy =>
+            {
+                Some("Wait for the active request")
+            }
+            _ => None,
+        }
+    }
+
+    pub(super) fn dispatch(&mut self, key: KeyCode) -> bool {
+        if let Some(reason) = self.browse_blocked(key) {
+            self.notice = reason.into();
+            return false;
+        }
         if self.explorer_key(key) {
             return false;
         }
@@ -186,15 +259,7 @@ impl App {
             Char('?') => self.mode = Mode::Help,
             Char('W') => self.open_batch(),
             Char('P') => self.mode = Mode::Lab(lab::Dialog::Menu),
-            Char('I') => {
-                if self.node().readonly {
-                    self.notice = "Read-only profile · CLI operations disabled".into();
-                } else if self.state().busy {
-                    self.notice = "Wait for the active request".into();
-                } else {
-                    self.mode = Mode::Operations(operations::Dialog::Menu);
-                }
-            }
+            Char('I') => self.mode = Mode::Operations(operations::Dialog::Menu),
             Char(c @ '1'..='5') => self.panel = PANELS[c as usize - '1' as usize],
             Tab => self.panel = PANELS[(focus + 1) % PANELS.len()],
             BackTab => self.panel = PANELS[(focus + PANELS.len() - 1) % PANELS.len()],
@@ -217,38 +282,16 @@ impl App {
                     readonly: false,
                 }
             }
-            Char('d') if self.panel == Panel::Nodes => {
-                if self.state().running() || self.state().busy {
-                    self.notice = "Stop the node and wait for requests before removing".into();
-                } else if self.states.len() == 1 {
-                    self.notice = "Keep at least one node".into();
-                } else {
-                    self.mode = Mode::Confirm(Confirm::Remove);
-                }
-            }
+            Char('d') if self.panel == Panel::Nodes => self.mode = Mode::Confirm(Confirm::Remove),
             Char('s') if self.panel == Panel::Nodes => {
-                if self.node().rootdir.is_none() {
-                    self.notice = "External node · set rootdir to manage a local process".into();
-                } else if self.state().running() {
+                if self.state().running() {
                     self.mode = Mode::Confirm(Confirm::Stop);
-                } else if matches!(self.state().health, Some(Ok(_))) {
-                    self.notice = "Already online · not started by LazyDefra".into();
                 } else {
                     self.start();
                 }
             }
-            Char(':') | Char('g') => {
-                if self.node().readonly {
-                    self.notice =
-                        "Read-only profile · free-form commands and GraphQL disabled".into();
-                } else if self.state().busy {
-                    self.notice = "Wait for the active request".into();
-                } else if key == Char(':') {
-                    self.mode = Mode::Command(Input::default(), 0);
-                } else {
-                    self.open_query();
-                }
-            }
+            Char(':') => self.mode = Mode::Command(Input::default(), 0),
+            Char('g') => self.open_query(),
             Char('x') if self.state().query.streaming() => self.cancel_subscription(),
             Enter | Char('v') => self.inspect(key == Char('v')),
             _ => (),
@@ -257,8 +300,22 @@ impl App {
     }
 
     fn navigate(&mut self, step: isize) {
-        let move_to =
-            |i: usize, len: usize| i.saturating_add_signed(step).min(len.saturating_sub(1));
+        self.move_selection(|i, len| i.saturating_add_signed(step).min(len.saturating_sub(1)));
+    }
+
+    pub fn select_row(&mut self, index: usize) {
+        if self.panel == Panel::Detail {
+            if let Some(ex) = &mut self.current().explorer
+                && index < ex.page.rows.len()
+            {
+                ex.selected = index;
+            }
+        } else {
+            self.move_selection(|_, len| index.min(len.saturating_sub(1)));
+        }
+    }
+
+    fn move_selection(&mut self, move_to: impl Fn(usize, usize) -> usize) {
         match self.panel {
             Panel::Nodes => {
                 let next = move_to(self.selected, self.states.len());
@@ -288,10 +345,6 @@ impl App {
     }
 
     fn inspect(&mut self, preview: bool) {
-        if self.state().busy {
-            self.notice = "Wait for the active request".into();
-            return;
-        }
         let state = self.state();
         match self.panel {
             Panel::Nodes => self.current().show(String::new(), String::new()),

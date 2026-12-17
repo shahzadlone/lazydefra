@@ -157,10 +157,6 @@ impl App {
     }
 
     pub(super) fn open_lab_form(&mut self, task: Task) {
-        if matches!(task, Task::Change(_)) && self.node().readonly {
-            self.notice = "Read-only profile · replication changes disabled".into();
-            return;
-        }
         let state = self.state();
         let explorer = state
             .explorer
@@ -189,29 +185,36 @@ impl App {
         }));
     }
 
+    pub(super) fn lab_blocked(&self, key: char) -> Option<&'static str> {
+        match key {
+            _ if self.state().busy => Some("Wait for the active request"),
+            'h' if self.workspace.config.hub.is_none() => {
+                Some("No [hub] configured · see examples/replication.toml")
+            }
+            'h' if self.node().readonly => Some("Read-only profile · hub controls disabled"),
+            't' | 'i' | 'm' => None,
+            _ if self.node().readonly => Some("Read-only profile · replication changes disabled"),
+            _ => None,
+        }
+    }
+
     fn lab_menu(&mut self, key: crossterm::event::KeyCode) {
         self.mode = Mode::Lab(Dialog::Menu);
         if key == Esc {
             self.mode = Mode::Browse;
             return;
         }
-        if self.state().busy {
-            self.notice = "Wait for the active request".into();
+        if let Char(c) = key
+            && let Some(reason) = self.lab_blocked(c)
+        {
+            self.notice = reason.into();
             return;
         }
-        let client = self.client.clone();
         match key {
-            Char('h') => {
-                if self.workspace.config.hub.is_none() {
-                    self.notice = "No [hub] configured · see examples/replication.toml".into();
-                } else if self.node().readonly {
-                    self.notice = "Read-only profile · hub controls disabled".into();
-                } else {
-                    self.mode = Mode::Lab(Dialog::Hub(!self.hub.running()));
-                }
-            }
+            Char('h') => self.mode = Mode::Lab(Dialog::Hub(!self.hub.running())),
             Char('t') => self.open_map(),
             Char('i') => {
+                let client = self.client.clone();
                 let node = self.node().clone();
                 self.mode = Mode::Browse;
                 self.execute("Replication status".into(), async move {

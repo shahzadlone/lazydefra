@@ -12,6 +12,7 @@ Use \fBlazydefra \-c FILE\fR to select a workspace. The default is
 .I $XDG_CONFIG_HOME/lazydefra/config.toml
 when XDG_CONFIG_HOME is absolute, otherwise
 .IR $HOME/.config/lazydefra/config.toml .
+On Windows, USERPROFILE supplies the home directory if HOME is unset or empty.
 If the implicit file is absent, interactive use starts with a single external
 profile named local at http://127.0.0.1:9181.
 .SH GLOBAL SETTINGS
@@ -23,6 +24,15 @@ Not a shell command. Use an absolute path rather than a tilde.
 .TP
 .B refresh_seconds
 Integer from 1 to 3600. Health probe interval; default 5 seconds.
+.TP
+.B theme
+String: "default" for terminal colors, "light" for a light background
+or "mono" for reverse video and emphasis without colors.
+.TP
+.B mouse
+Boolean, default false. Enable mouse capture for panel and row selection,
+wheel navigation and opening the command palette from the footer.
+Mouse clicks do not submit actions or answer confirmations.
 .SH NODE SETTINGS
 .TP
 .B name

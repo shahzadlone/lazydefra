@@ -5,6 +5,7 @@ pub use explorer::{Explorer, ExplorerMode, View};
 mod input;
 pub mod lab;
 pub mod operations;
+pub mod palette;
 pub mod query;
 pub mod topology;
 
@@ -51,6 +52,7 @@ pub enum Confirm {
 }
 pub enum Mode {
     Browse,
+    Palette(palette::Palette),
     Batch(batch::Dialog),
     Explorer(ExplorerMode),
     Help,
@@ -273,13 +275,7 @@ impl App {
         let (tx, mut node, id) = (self.tx.clone(), self.node().clone(), self.state().id);
         for arg in &mut node.start_args {
             if arg == crate::config::LOCAL_HUB {
-                let Some(ticket) = self.hub.address.as_deref() else {
-                    self.notice = format!(
-                        "Start the workspace hub first · {} then h",
-                        self.workspace.config.bindings.key('P')
-                    );
-                    return;
-                };
+                let ticket = self.hub.address.as_deref().expect("checked before startup");
                 *arg = format!("--pinc-hubs={ticket}");
             }
         }
@@ -380,6 +376,12 @@ impl App {
                 state.log(format!("{} · {status} · {ms} ms", state.title));
                 state.complete(result);
                 state.scroll = (0, 0);
+                if index == self.selected
+                    && self.panel == Panel::Detail
+                    && let Mode::Palette(palette) = &mut self.mode
+                {
+                    palette.filter(self.panel, state);
+                }
             }
             Update::Hub(_) => unreachable!(),
             Update::Batch(result) => {

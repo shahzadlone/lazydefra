@@ -67,10 +67,10 @@ On Unix the live contract uses an isolated file keyring and local document ACP. 
 
 ## Release checkpoint
 
-1. Update the package version, manual headers and [install commands](../README.md#install) together. Build the Linux archive with `bash scripts/package.sh v0.1.0`, substituting the package tag. The script verifies the extracted binary, starter workspace and examples. Test the installed TUI and render both manuals.
+1. Update the package version, manual headers and [install commands](../README.md#install) together. Run `bash scripts/package.sh` on each native host (Linux x86-64, Apple silicon macOS, Windows x86-64 with Git Bash and PowerShell). Push CI checks the extracted binary, starter workspace, examples, checksum rejection, install, repair and uninstall. Separately test upgrading from a previous release when available, exercise the installed TUI and render both manuals. Client checks on macOS and Windows do not imply live DefraDB support there.
 2. Run `cargo audit --deny warnings` against the current RustSec database and the locked dependency graph. CI also runs this check daily. Resolve findings before tagging. Never skip the live contract because an upstream artifact was cancelled: test a newly resolved head and record the SHA that actually ran.
 3. Require successful push CI on the same LazyDefra commit on both repositories. Create an annotated version tag on that commit with the exact pinned and upstream DefraDB.rs commit IDs, test scope, installation link and known limits. Push the same tag to both destinations without moving an existing tag.
-4. The [release workflow](../.github/workflows/release.yml) checks the tagged commit's `main` CI result, builds on Ubuntu 24.04 and publishes the tag notes, Linux x86-64 archive and `SHA256SUMS`. Check each repository's release independently and verify the downloaded archive before announcing it.
+4. The [release workflow](../.github/workflows/release.yml) requires successful `main` push CI for the tagged commit and all three native packages before it publishes the annotated tag notes, archives and `SHA256SUMS`. Check each repository's release independently and verify each downloaded archive before announcing it. The existing v0.1.0 release remains Linux-only.
 
 ## Maintaining the baseline
 

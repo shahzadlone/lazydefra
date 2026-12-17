@@ -12,6 +12,8 @@ The original seven milestones describe implemented workflows, not a production c
 - **Data safety:** verify reviewed targets, read-only exclusions, stale-edit refusal, ambiguous write outcomes, identity isolation and fresh-node restore. Identify unsupported transports and operational limits explicitly. Never treat development-mode backups as a production disaster-recovery plan.
 - **Sign-off:** link the two CI runs, list tested platforms and remaining risks, and obtain confirmation before starting the next feature phase. Shipping source to `main` and approving a production release are separate decisions.
 
+**v0.1.0 — Linux x86-64:** [Source Network CI](https://github.com/sourcenetwork/lazydefra/actions/runs/50154036119) and [mirror CI](https://github.com/shahzadlone/lazydefra/actions/runs/50154029312) passed for `631ba232a9`. [Release notes](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) record the exact DefraDB.rs builds and limits. This checkpoint does not cover other platforms or later commits on `main`.
+
 ## Initial release scope
 
 - Manage local and remote profiles, validate workspaces, switch targets without crossing output streams, and refuse free-form operations on read-only profiles.
@@ -42,11 +44,11 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ## Phase 2 plan
 
-**Planned, not shipped.** P0 is the first release priority, P1 follows its prerequisites, and P2 extends the stable interfaces. The numbers identify milestones, not a strict build order. Keep each workflow usable without unsupported server features. If DefraDB.rs lacks a signal, document the upstream requirement and show “unavailable” rather than estimating it from unrelated data.
+**Planned unless marked as implemented on `main`.** P0 is the first release priority, P1 follows its prerequisites, and P2 extends the stable interfaces. The numbers identify milestones, not a strict build order. Keep each workflow usable without unsupported server features. If DefraDB.rs lacks a signal, document the upstream requirement and show “unavailable” rather than estimating it from unrelated data.
 
 ### 8. Developer experience · P0
 
-- Add a `Ctrl+P` command palette with fuzzy search, contextual actions and the user's effective shortcuts. Include themes, optional mouse navigation and keyboard equivalents.
+- **Implemented on `main`:** the [Ctrl+P palette](usage.md#command-palette) provides fuzzy search, contextual actions and effective shortcuts. [Terminal preferences](usage.md#terminal-preferences) add light and monochrome themes and optional mouse navigation alongside the keyboard.
 - **Acceptance:** find “replication” from any panel, open topology and return without losing focus or drafts. Show why an action is disabled. Palette, mouse and shortcuts must use the same target, read-only checks and confirmation path.
 
 ### 9. Node observability · P0
@@ -111,7 +113,8 @@ The [interactive map](usage.md#explore-the-network-map) already distinguishes ob
 
 ### 20. Distribution · P0
 
-- Publish native Linux, macOS and Windows binaries through GitHub Releases with checksums, installation scripts, Cargo installation, Homebrew and AUR packages. Include the manuals and provide optional update notifications without automatic installation.
+- **In progress:** v0.1.0 offers a Linux binary and [Cargo installation from the tag](../README.md#build-from-source). `main` adds [native installers](usage.md#native-installers) and CI packaging for Linux x86-64, Apple silicon macOS and Windows x86-64. The first multi-platform release still needs verification on each system.
+- Add Homebrew and AUR packages and optional update notifications without automatic installation.
 - **Acceptance:** install, verify, upgrade and uninstall on clean systems. Reject a mismatched checksum, preserve existing configuration and allow offline startup without an update check.
 
 ## Delivery order
