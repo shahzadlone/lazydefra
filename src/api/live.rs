@@ -1,4 +1,6 @@
 //! Opt-in contract suite. This starts its own disposable child, never a configured endpoint.
+#[cfg(unix)]
+mod operations;
 mod replication;
 use super::*;
 use crate::process;
@@ -60,7 +62,10 @@ async fn defradb_contract() -> Result<()> {
     child.await?;
     logs.await?;
     result?;
-    replication::exercise(&binary, &client, dir.path()).await
+    replication::exercise(&binary, &client, dir.path()).await?;
+    #[cfg(unix)]
+    operations::exercise(&client, dir.path()).await?;
+    Ok(())
 }
 
 async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
@@ -72,7 +77,7 @@ async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
             "binary does not match requested upstream commit {commit}"
         );
     }
-    let command = |text| process::command_args(node, text);
+    let command = |text| process::command_args(node, None, text);
     process::run(
         binary,
         &command("collection add 'type Book { title: String @index pages: Int }'")?,

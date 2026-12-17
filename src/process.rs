@@ -1,4 +1,6 @@
+pub mod backup;
 pub mod hub;
+pub mod operations;
 
 use std::ffi::OsStr;
 use std::net::SocketAddr;
@@ -55,13 +57,42 @@ fn target(node: &Node, command: &str, args: &[String]) -> Result<Vec<String>> {
     Ok(prefix)
 }
 
-pub fn command_args(node: &Node, input: &str) -> Result<Vec<String>> {
+fn scoped_args(node: &Node, identity: Option<&str>, args: &[String]) -> Result<Vec<String>> {
+    let mut command = target(node, "client", args)?;
+    if let Some(name) = identity {
+        operations::validate_identity(name)?;
+        command.extend(["--identity-name".into(), name.to_owned()]);
+    }
+    command.extend_from_slice(args);
+    Ok(command)
+}
+
+pub fn command_args(node: &Node, identity: Option<&str>, input: &str) -> Result<Vec<String>> {
     let words = shell_words::split(input).context("Unclosed quote in client command")?;
     let skip = usize::from(words.first().is_some_and(|word| word == "client"));
     let args = &words[skip..];
-    let mut command = target(node, "client", args)?;
-    for arg in args {
+    let mut explicit = false;
+    for (index, arg) in args.iter().enumerate() {
+        if arg == "--identity-name" || arg.starts_with("--identity-name=") {
+            ensure!(
+                !explicit && identity.is_none(),
+                "Identity already selected · clear it before specifying --identity-name"
+            );
+            let name = arg
+                .strip_prefix("--identity-name=")
+                .or_else(|| args.get(index + 1).map(String::as_str))
+                .context("Missing identity name")?;
+            operations::validate_identity(name)?;
+            explicit = true;
+        }
         let flag = arg.split_once('=').map_or(arg.as_str(), |(name, _)| name);
+        ensure!(
+            !matches!(
+                flag,
+                "--keyring-path" | "--keyring-backend" | "--no-keyring"
+            ),
+            "Configure the keyring outside the command prompt"
+        );
         // Short boolean switches can be clustered before -i, e.g. -viKEY.
         let inline = flag
             .strip_prefix('-')
@@ -86,8 +117,7 @@ pub fn command_args(node: &Node, input: &str) -> Result<Vec<String>> {
             _ => bail!("Expected a DefraDB client subcommand; try 'client help'"),
         }
     }
-    command.extend(words.into_iter().skip(skip));
-    Ok(command)
+    scoped_args(node, identity, args)
 }
 
 fn spawn(
@@ -123,13 +153,32 @@ async fn capture(mut pipe: impl AsyncRead + Unpin) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub async fn run(binary: &str, args: &[String]) -> Result<String> {
+async fn output(binary: &str, args: &[String]) -> Result<(ExitStatus, Vec<u8>, Vec<u8>)> {
     let (mut child, stdout, stderr) = spawn(binary, args)?;
-    let (status, out, err) = timeout(CLIENT_TIMEOUT, async {
+    Ok(timeout(CLIENT_TIMEOUT, async {
         tokio::try_join!(child.wait(), capture(stdout), capture(stderr))
     })
     .await
-    .context("CLI timed out after 60s; check the node before repeating a write")??;
+    .context("CLI timed out after 60s; check the node before repeating a write")??)
+}
+
+// Typed operations must not interpret cropped JSON or a partial key listing.
+pub(super) async fn checked(binary: &str, args: &[String]) -> Result<String> {
+    let (status, out, err) = output(binary, args).await?;
+    ensure!(
+        out.len() <= OUTPUT_LIMIT && err.len() <= OUTPUT_LIMIT,
+        "CLI output exceeds 256 KiB"
+    );
+    if !status.success() {
+        let mut message = String::from_utf8_lossy(&err).into_owned();
+        message.retain(|c| !c.is_control() || matches!(c, '\n' | '\t'));
+        bail!("{status}: {}", message.trim());
+    }
+    Ok(String::from_utf8(out)?)
+}
+
+pub async fn run(binary: &str, args: &[String]) -> Result<String> {
+    let (status, out, err) = output(binary, args).await?;
     let mut message = status.to_string();
     for (label, bytes) in [("stdout", out), ("stderr", err)] {
         if !bytes.is_empty() {
@@ -303,10 +352,10 @@ mod tests {
     #[test]
     fn targets_configured_node_and_preserves_quoted_data() {
         let input = r#"--identity-name 'dev user' query '{ Book(filter: {title: {_eq: "$HOME; --url"}}) { title } }'"#;
-        let args = command_args(&local(), input).unwrap();
+        let args = command_args(&local(), None, input).unwrap();
         assert_eq!(
             args,
-            command_args(&local(), &format!("client {input}")).unwrap()
+            command_args(&local(), None, &format!("client {input}")).unwrap()
         );
         assert_eq!(
             args,
@@ -325,6 +374,20 @@ mod tests {
     }
 
     #[test]
+    fn selected_identity_cannot_be_overridden_or_replaced_by_inline_key() {
+        let args = command_args(&local(), Some("alice"), "query '{ Book { title } }'").unwrap();
+        assert_eq!(&args[5..8], ["--identity-name", "alice", "query"]);
+        for text in [
+            "--identity-name bob collection list",
+            "collection list --identity-name=bob",
+            "query -ikey",
+        ] {
+            assert!(command_args(&local(), Some("alice"), text).is_err());
+        }
+        assert!(command_args(&local(), None, "--identity-name ../file collection list").is_err());
+    }
+
+    #[test]
     fn rejects_retargeting_for_clients_and_startup() {
         for flag in [
             "--u",
@@ -334,7 +397,7 @@ mod tests {
             "--root",
             "--rootdir=/other",
         ] {
-            assert!(command_args(&local(), &format!("collection list '{flag}'")).is_err());
+            assert!(command_args(&local(), None, &format!("collection list '{flag}'")).is_err());
             assert!(target(&local(), "start", &[flag.into()]).is_err());
         }
     }
@@ -354,7 +417,7 @@ mod tests {
             "query --identity=key",
             "query --secret-file=path",
         ] {
-            assert!(command_args(&local(), input).is_err(), "{input}");
+            assert!(command_args(&local(), None, input).is_err(), "{input}");
         }
     }
 
@@ -362,19 +425,19 @@ mod tests {
     fn enforces_node_scope_and_does_not_downgrade_https() {
         let mut node = local();
         node.readonly = true;
-        assert!(command_args(&node, "purge --force").is_err());
+        assert!(command_args(&node, None, "purge --force").is_err());
         assert!(target(&node, "start", &[]).is_err());
         node.readonly = false;
         node.rootdir = None;
         node.url = "http://[::1]".into();
         assert!(target(&node, "start", &[]).is_err());
         assert_eq!(
-            command_args(&node, "node-identity").unwrap(),
+            command_args(&node, None, "node-identity").unwrap(),
             ["--url", "[::1]:80", "client", "node-identity"]
         );
         for url in ["https://127.0.0.1:9181", "http://node.example:9181"] {
             node.url = url.into();
-            assert!(command_args(&node, "node-identity").is_err());
+            assert!(command_args(&node, None, "node-identity").is_err());
         }
     }
 }

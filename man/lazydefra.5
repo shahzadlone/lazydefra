@@ -82,6 +82,12 @@ appends \fB.lazydefra\-queries.json\fR to the workspace file name.
 Unsaved drafts and history are not persisted. Never save secrets or commit
 the library to source control.
 .SH SECURITY
+The CLI identity selected with I is per profile, held only in memory
+and resolved by DefraDB on use. External profiles use the CLI's configured
+keyring. Set up the backend and unlock it outside LazyDefra.
+Backup export and named import invoke the CLI in development mode, without
+changing server settings. Older CLIs may retry writes internally. Import
+without a selected identity uses one unsigned HTTP request.
 HTTP exploration does not supply credentials. Processes inherit the calling
 environment and DefraDB may load its own configuration and keyring.
 Use a named identity rather than pasting keys into the command editor.

@@ -3,6 +3,7 @@ use explorer::Output;
 pub use explorer::{Explorer, ExplorerMode, View};
 mod input;
 pub mod lab;
+pub mod operations;
 pub mod query;
 
 use std::{collections::VecDeque, time::Instant};
@@ -37,7 +38,11 @@ pub const PANELS: [Panel; 5] = [
 ];
 
 pub enum Confirm {
-    Execute(String),
+    Execute {
+        input: String,
+        args: Vec<String>,
+        scroll: u16,
+    },
     Remove,
     Stop,
     Quit,
@@ -49,6 +54,7 @@ pub enum Mode {
     Command(Input, usize),
     Query(query::Dialog),
     Lab(lab::Dialog),
+    Operations(operations::Dialog),
     Add {
         fields: [Input; 3],
         index: usize,
@@ -64,6 +70,7 @@ pub enum Update {
     Process(process::Event),
     Hub(process::Event),
     Resolved(u64, Result<String>),
+    Prepared(u64, Option<String>, Result<operations::Prepared>),
     Schema(Result<api::Completions>),
     Subscription(u64, query::StreamEvent),
 }
@@ -122,6 +129,7 @@ pub struct State {
     pub scroll: (u16, u16),
     child: Option<Child>,
     history: VecDeque<String>,
+    pub identity: Option<String>,
     pub query: query::Workspace,
 }
 
@@ -365,6 +373,7 @@ impl App {
             }
             Update::Hub(_) => unreachable!(),
             Update::Resolved(token, result) => self.resolved(token, result),
+            Update::Prepared(token, path, result) => self.prepared(token, path, result),
             Update::Schema(result) => state.query.schema_received(result),
             Update::Subscription(token, event) => state.subscription_event(token, event),
             Update::Process(event) => match event {

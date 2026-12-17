@@ -185,6 +185,28 @@ Use **one** of these isolated workspaces with its matching executable. The two t
 
 `Converged` applies only to the sampled document heads, not the contents of an entire database. Missing, unreadable or incomplete evidence is not agreement. Topology arrows reflect independent active-peer reads, not guaranteed bidirectional reachability. Use `P` → `t` for a new snapshot. Quitting closes only owned processes.
 
+## Identity and operations
+
+Press **`I`** on a writable profile. The selection is local to that profile and session. Commands run against its endpoint and use its root directory if configured; external profiles share the CLI's default keyring unless configured otherwise. Use a trusted CLI, workspace and environment. Never put a private key in a prompt, query or TOML.
+
+| Key after `I` | Operation |
+| :--- | :--- |
+| `l` / `i` | Select a keyring name with `j`/`k` and Enter, or enter an alias manually. Clear the alias and press Enter to return to the CLI default. Listing may not be available with system keyrings. |
+| `n` | Inspect node access control and the node's public identity. This DID is **not** the caller. |
+| `p` | List visible active collection policy bindings, optionally narrowed by exact collection name or policy ID. This is not the policy definition. |
+| `s` | Read storage statistics from the running node, not an offline data directory. |
+| `e` / `r` | Export visible documents / review and restore a JSON snapshot. |
+
+**Aliases apply to CLI operations only.** Check the endpoint and identity at confirmation. The CLI resolves the name when it signs; a listed key is only a candidate. To compare access, select `alice`, run `query '{ Users { name } }'` via `:`, select `bob` and recall the command with ↑. Compare the rows under a policy that grants only Alice access. Do not combine a selection with `--identity-name`. HTTP views, patches, `g` and the replication lab stay unsigned. The pinned v0.20.0 CLI lacks the full policy bindings and storage commands; use current DefraDB.rs for those views.
+
+### Restore into a fresh node
+
+1. On a disposable development node with data, use `I e` and an **absolute, new file path** in a private directory. Review and press `y`. Backups are plaintext document JSON, not schemas, keys, policies or a whole-node image. Protect the file accordingly. Paths through symlinks and files over 100 MiB are refused.
+2. On a fresh development node create matching schemas first. Choose its CLI identity independently. Use `I r`, enter the absolute path, then check the target, permissions, transport, collection and document counts. `j`/`k` scroll; `n` edits; Esc from the input cancels. Confirm with `y` only on the intended target. The reviewed snapshot is used even if the source file changes.
+3. Compare counts, values and relations on the destination. IDs can change. An error or timeout can leave some documents imported; inspect before retrying.
+
+Export and named import use the CLI with `--development` on the **client**; that does not change the server. LazyDefra launches it once, but v0.20.0 may retry internally. With no selected identity, restore sends one unsigned HTTP request without retries. Use only development nodes you control and grant the minimum required read or update access.
+
 ## Keyboard map
 
 | Key | Action |
@@ -201,6 +223,7 @@ Use **one** of these isolated workspaces with its matching executable. The two t
 | <kbd>x</kbd> | Stop the selected node's live subscription and return to its draft. |
 | <kbd>r</kbd> | Reload the current page in the explorer. Elsewhere refresh all health checks and the selected node's collections and peers. |
 | <kbd>P</kbd> / <kbd>m</kbd> | [Replication lab](#replication-lab) / compare heads for an explorer document. |
+| <kbd>I</kbd> | [Identity and operations](#identity-and-operations): switch CLI identity, inspect ACP and storage, export or restore. |
 | <kbd>?</kbd> / <kbd>q</kbd> | Show help / quit. |
 
 ## Workspaces

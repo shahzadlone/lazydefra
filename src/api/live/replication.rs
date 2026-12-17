@@ -62,7 +62,8 @@ pub(super) async fn exercise(binary: &str, client: &Client, root: &Path) -> Resu
             })
             .await
             .with_context(|| format!("{name} did not announce a P2P address"))?;
-            let args = process::command_args(&node, "collection add 'type Note { text: String }'")?;
+            let args =
+                process::command_args(&node, None, "collection add 'type Note { text: String }'")?;
             process::run(binary, &args).await?;
             nodes.push(node);
         }

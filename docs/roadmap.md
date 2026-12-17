@@ -20,11 +20,14 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 [Run a three-node lab](usage.md#replication-lab), manage a local pinc hub, connect and disconnect peers, subscribe to collections or documents and manage outbound replicators. Inspect live links separately from document heads. Disconnect one replica, change a document, reconnect and check the heads again; missing evidence must not produce a convergence claim.
 
+## Identity and operations
+
+[Select a CLI identity](usage.md#identity-and-operations), inspect ACP and storage, and review backup exports and restores. Verify the target and alias before submitting. The live contract compares two identities on a protected collection and restores an immutable snapshot into a fresh node with matching schemas.
+
 ## Next milestones (not shipped)
 
 | Milestone | User workflow | Acceptance criterion |
 | --- | --- | --- |
-| Identity and operations | Choose keyring identities, inspect ACP, manage backups and storage | Show the acting identity and target at confirmation, test access with two identities, and restore a backup into a fresh node. |
 | Workspace automation | Group nodes, customize bindings, compare results and run reviewed actions across a selection | Preview every target, exclude read-only nodes from writes, and display per-node results without silently retrying failures. |
 
 For each milestone, test against a pinned release and current upstream, add regression cases for divergent wire formats, exercise the keyboard path in a PTY, and update both manuals when options or controls change.

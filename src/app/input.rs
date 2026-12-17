@@ -17,6 +17,7 @@ impl App {
                 return;
             }
             Mode::Lab(lab::Dialog::Form(form)) => form.active(),
+            Mode::Operations(operations::Dialog::Input(_, input)) => input,
             Mode::Query(query::Dialog::Save(input)) | Mode::Command(input, _) => input,
             Mode::Explorer(ExplorerMode::Search(input) | ExplorerMode::Patch(input)) => input,
             Mode::Add { fields, index, .. } => &mut fields[*index],
@@ -46,26 +47,47 @@ impl App {
             Mode::Browse => return self.browse(key.code),
             Mode::Query(dialog) => self.query_key(dialog, key),
             Mode::Lab(dialog) => self.lab_key(dialog, key),
+            Mode::Operations(dialog) => self.operations_key(dialog, key),
             Mode::Explorer(dialog) => self.explorer_input(dialog, key),
             Mode::Help => (),
             Mode::Confirm(action) => match key.code {
                 Char('y') => return self.confirm(action),
-                Esc if matches!(action, Confirm::Execute(..)) => {
-                    if let Confirm::Execute(text) = action {
-                        self.mode = Mode::Command(text.into(), 0);
+                Esc | Char('n') => {
+                    if key.code == Esc
+                        && let Confirm::Execute { input, .. } = action
+                    {
+                        self.mode = Mode::Command(input.into(), 0);
                     }
                 }
-                Esc | Char('n') => (),
-                _ => self.mode = Mode::Confirm(action),
+                _ => {
+                    let mut action = action;
+                    if let Confirm::Execute { scroll, .. } = &mut action {
+                        match key.code {
+                            Down | Char('j') => *scroll = scroll.saturating_add(1),
+                            Up | Char('k') => *scroll = scroll.saturating_sub(1),
+                            Home => *scroll = 0,
+                            _ => (),
+                        }
+                    }
+                    self.mode = Mode::Confirm(action);
+                }
             },
             Mode::Command(mut input, mut cursor) => {
                 match key.code {
                     Esc => return false,
                     Enter => {
                         let text = input.value().trim();
-                        match process::command_args(self.node(), text) {
-                            Ok(_) => {
-                                self.mode = Mode::Confirm(Confirm::Execute(text.into()));
+                        match process::command_args(
+                            self.node(),
+                            self.state().identity.as_deref(),
+                            text,
+                        ) {
+                            Ok(args) => {
+                                self.mode = Mode::Confirm(Confirm::Execute {
+                                    input: text.into(),
+                                    args,
+                                    scroll: 0,
+                                });
                                 return false;
                             }
                             Err(e) => self.notice = e.to_string(),
@@ -154,6 +176,15 @@ impl App {
             Char('q') => return self.quit(),
             Char('?') => self.mode = Mode::Help,
             Char('P') => self.mode = Mode::Lab(lab::Dialog::Menu),
+            Char('I') => {
+                if self.node().readonly {
+                    self.notice = "Read-only profile · CLI operations disabled".into();
+                } else if self.state().busy {
+                    self.notice = "Wait for the active request".into();
+                } else {
+                    self.mode = Mode::Operations(operations::Dialog::Menu);
+                }
+            }
             Char(c @ '1'..='5') => self.panel = PANELS[c as usize - '1' as usize],
             Tab => self.panel = PANELS[(focus + 1) % PANELS.len()],
             BackTab => self.panel = PANELS[(focus + PANELS.len() - 1) % PANELS.len()],
@@ -311,18 +342,17 @@ impl App {
                     self.current().log("Stopping…".into());
                 }
             }
-            Confirm::Execute(text) => {
-                let node = self.node().clone();
+            Confirm::Execute { input, args, .. } => {
                 let history = &mut self.current().history;
                 if history.len() == 50 {
                     history.pop_front();
                 }
-                history.push_back(text.clone());
+                history.push_back(input);
                 let binary = self.workspace.config.binary.clone();
-                self.execute("CLI".into(), async move {
-                    let args = process::command_args(&node, &text)?;
-                    process::run(&binary, &args).await
-                });
+                self.execute(
+                    "CLI".into(),
+                    async move { process::run(&binary, &args).await },
+                );
             }
         }
         false

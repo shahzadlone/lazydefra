@@ -70,6 +70,10 @@ Write a multiline operation, complete fields with <kbd>Tab</kbd> and add JSON va
 
 In the explorer, press <kbd>/</kbd> to search across the collection, <kbd>n</kbd> or <kbd>p</kbd> to page, and <kbd>c</kbd> to inspect the selected document's commits. Open a row with <kbd>Enter</kbd> and press <kbd>e</kbd> to [review a JSON patch](docs/usage.md#edit-a-document). LazyDefra shows the proposed changes, then reads the document back after a confirmed write.
 
+### Check access and restore documents
+
+Press <kbd>I</kbd> to select a named CLI identity, compare access, inspect storage or [restore a document backup into a fresh node](docs/usage.md#identity-and-operations). The GraphQL editor and other HTTP views stay unsigned.
+
 ### Follow a document across three nodes
 
 Press <kbd>P</kbd> to see peer links and manage subscriptions and replicators. Disconnect a replica, edit a document and press <kbd>m</kbd> in the explorer to compare its heads. [Try the replication lab](docs/usage.md#replication-lab) with [current pinc](examples/replication.toml) or [v0.20.0 libp2p](examples/replication-release.toml).

@@ -61,6 +61,10 @@ The same contract starts three additional loopback processes with P2P enabled. I
 | Replication and document heads | `handlers/p2p/`, the query engine's `_commits`, `commands/hub.rs` | `src/api/network.rs`, `src/api/heads.rs`, `src/api/topology.rs`, `src/process/hub.rs`, `src/api/live/replication.rs` |
 | User interactions and node isolation | Compare live results and error cases | `src/app.rs`, `src/app/input.rs`, `src/ui.rs` |
 
+### Identity and backup checks
+
+On Unix the live contract uses an isolated file keyring and local document ACP. A protected row must be visible to its creator and absent for a second alias. Check `commands/client/acp/`, `collection describe` and `storage stats` when changing `src/process/operations.rs`. Current v1 builds also exercise policy bindings and storage. For `src/process/backup.rs`, compare `commands/client/backup.rs` and `handlers/backup.rs`: export documents, prevent overwrites and restore the reviewed snapshot into matching schemas on a second server. Verify field values, not stable IDs. Do not log payloads or use a personal keyring to reproduce failures.
+
 ## Maintaining the baseline
 
 When deliberately raising the minimum release, get the Linux amd64 archive URL and digest from the official GitHub release. Verify the archive, inspect its executable name, and record the build's `/api/v1/version` commit (or `/api/v0/version` on older builds). Update the tag, digest, expected SHA and extraction path together in the runner. Keep fixtures for any wire shapes that remain supported. Update this page and rerun both lanes.

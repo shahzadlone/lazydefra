@@ -4,6 +4,7 @@ use ratatui::{
 };
 use tui_input::Input;
 mod lab;
+mod operations;
 
 use crate::app::{App, Confirm, Explorer, ExplorerMode, Listing, Mode, Panel, View, query::Dialog};
 
@@ -36,6 +37,12 @@ pub fn draw(f: &mut Frame, app: &App) {
         access.black().bg(WARN).bold(),
         format!("  {}  ", node.name).bold(),
         node.url.as_str().fg(ACCENT),
+        state
+            .identity
+            .as_ref()
+            .map(|s| format!("  CLI: {s}"))
+            .unwrap_or_default()
+            .fg(GOOD),
     ]);
     f.render_widget(top, header);
     let [left, right] = Layout::horizontal([
@@ -196,7 +203,7 @@ pub fn draw(f: &mut Frame, app: &App) {
     };
     let hint = if !app.notice.is_empty() {
         app.notice.as_str().fg(WARN)
-    } else if matches!(app.mode, Mode::Lab(_)) {
+    } else if matches!(app.mode, Mode::Lab(_) | Mode::Operations(_)) {
         " Esc Back  ·  Check the target before submitting".fg(ACCENT)
     } else if state.query.streaming() {
         " x Cancel and edit  1 Nodes  j/k Scroll  h/l Pan  q Quit".fg(WARN)
@@ -501,12 +508,13 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
         Mode::Browse => (),
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
         Mode::Lab(dialog) => lab::draw(f, app, area, dialog),
+        Mode::Operations(dialog) => operations::draw(f, app, area, dialog),
         Mode::Help => {
             let inner = modal(f, area, "LazyDefra · any key to close", 16);
             let help = [
                 ("1–5 / Tab", "Focus a panel · Shift-Tab goes back"),
                 ("j/k  ↑/↓", "Select or scroll · PgUp/PgDn move 10"),
-                ("h/l  ←/→", "Pan output · Home resets"),
+                ("I", "CLI identity, ACP, storage and backups"),
                 ("Enter", "Inspect selected item · Esc to nodes"),
                 ("a", "Add a profile · F2 toggles read-only"),
                 ("d / s", "Remove profile / start or stop local node"),
@@ -594,13 +602,35 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
         Mode::Confirm(action) => {
             let inner = modal(f, area, "Confirm · y yes / n cancel", 10);
             let message = match action {
-                Confirm::Remove => "Forget this profile? No data files will be removed.".into(),
-                Confirm::Stop => "Stop the process LazyDefra started?".into(),
+                Confirm::Remove => "Forget this profile? No data files will be removed.",
+                Confirm::Stop => "Stop the process LazyDefra started?",
                 Confirm::Quit => {
-                    "Quit and stop all owned nodes? Pending requests may still commit.".into()
+                    "Quit and stop all owned nodes? Pending requests may still commit."
                 }
-                Confirm::Execute(text) => {
-                    format!("Run CLI? This may change data. Esc to edit.\n\n{text}")
+                Confirm::Execute { args, scroll, .. } => {
+                    let identity = args
+                        .iter()
+                        .enumerate()
+                        .find_map(|(i, a)| {
+                            a.strip_prefix("--identity-name=")
+                                .or_else(|| (a == "--identity-name").then(|| args[i + 1].as_str()))
+                        })
+                        .unwrap_or("CLI default");
+                    let command = shell_words::join(
+                        std::iter::once(&app.workspace.config.binary).chain(args),
+                    );
+                    let text = format!(
+                        "{} · {}\nIdentity: {identity}\nRun CLI? This may change data. Esc edit · j/k scroll\n\n{command}",
+                        app.node().name,
+                        app.node().url
+                    );
+                    f.render_widget(
+                        Paragraph::new(text)
+                            .wrap(Wrap { trim: false })
+                            .scroll((*scroll, 0)),
+                        inner,
+                    );
+                    return;
                 }
             };
             let node = app.node();
