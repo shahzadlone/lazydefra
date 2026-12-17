@@ -1,0 +1,62 @@
+[LazyDefra](../README.md) / [Agent handbook](../AGENTS.md) / **DefraDB.rs compatibility**
+
+# Updating LazyDefra when DefraDB changes
+
+The [CI workflow](../.github/workflows/ci.yml) checks real **Rust** servers on pull requests, pushes to `main`, manual runs and daily at **06:17 UTC**. The two compatibility jobs run independently. The Rust formatting, lint, offline tests and example validation job runs on non-scheduled events. A daily job detects upstream drift even if LazyDefra has not changed. It is not a webhook for every upstream commit.
+
+| Job | Server selection | What a failure suggests |
+| --- | --- | --- |
+| `DefraDB.rs / release` | Pinned [v0.20.0](https://github.com/sourcenetwork/defradb.rs/releases/tag/v0.20.0), build `27342659b06960e3a3f86c2c8117aa86755e0198` | Regression against the supported release, or a broken fixture/download. |
+| `DefraDB.rs / main` | Resolve `sourcenetwork/defradb.rs` `main` to a full SHA at job start. Require the Linux artifact for that exact SHA. | If only this lane fails, check upstream changes and artifact availability first. |
+
+Each job prints the requested revision in the run summary and the running server's version response in its logs. Each lane verifies the binary's reported commit. Do not select a server by the `version` field alone: two different builds can report the same version.
+
+## Run locally
+
+Use Linux x86-64, stable Rust, Bash, curl, jq, sha256sum, tar and unzip. From the checkout:
+
+```sh
+bash scripts/compat.sh release
+bash scripts/compat.sh main
+```
+
+To replay a particular `main` failure, copy the full 40-character commit from the job summary. For example:
+
+```sh
+bash scripts/compat.sh sha 53ebe6958da0b630383e7eed04f9bcdccd706681
+```
+
+[The runner](../scripts/compat.sh) checks the release archive against a pinned SHA-256. For `main`, it resolves a push run of the upstream [Artifacts workflow](https://github.com/sourcenetwork/defradb.rs/actions/workflows/artifacts.yml) through GitHub's API. It retrieves the public ZIP via `nightly.link` and verifies it against **GitHub's** artifact digest before extracting the CLI. A missing digest, mismatched hash or missing artifact fails the job. It never silently substitutes an older build. No PAT, repository secrets or write access are required.
+
+If artifacts have expired or the upstream build has not finished, check the upstream run first. A rate limit, missing artifact or hash mismatch is a **provisioning failure**, not evidence that a request changed. Never skip verification or mark the lane successful without a live run. To use a trusted local build instead, check out that exact SHA in a separate DefraDB.rs checkout, follow its build prerequisites and build `cargo build --locked -p cli`. From LazyDefra:
+
+```sh
+LAZYDEFRA_TEST_BINARY=/absolute/path/to/defradb.rs/target/debug/defradb \
+LAZYDEFRA_TEST_COMMIT=53ebe6958da0b630383e7eed04f9bcdccd706681 \
+cargo test --locked api::live::defradb_contract -- --ignored --exact --nocapture
+```
+
+Expect **one executed test**, not zero filtered matches. [The contract](../src/api/live.rs) launches a temporary loopback server with in-memory storage, P2P disabled and a disposable root. It exercises startup, health, version, CLI schema creation/listing, HTTP collections, indexes, GraphQL writes, ordered page traversal, search, a generated document read, read-only refusal, patch preview, write/readback, stale-edit refusal and commit history. The executable is trusted code. Do not point the test at a production database or run it with production credentials.
+
+## Agent checklist for an upstream change
+
+1. **Classify the failure.** Save the LazyDefra SHA, server SHA, exact command and first failing operation. Check the release job independently. For a successful download followed by an early exit, inspect the startup log and run the matching executable's `--help`, `start --help` and `client --help`.
+2. **Compare the contract.** Find the last green SHA from Actions. In a separate `sourcenetwork/defradb.rs` checkout, compare `git diff GOOD_SHA BAD_SHA -- crates/surfaces/http crates/entry-points/cli crates/engine/query tools/integration-test`. Replace both SHA names. Check renamed directories in older revisions. Use the specific upstream SHA, not a moving branch URL, in reports.
+3. **Confirm on the wire.** Reproduce with disposable nodes. Record the method, route, query shape, status, content type and smallest sanitized response. Inspect the route and its handler as well as the spec. Check `/api/v1` versus `/api/v0`, casing, missing/null fields, response wrappers, empty success bodies, and GraphQL `errors` alongside `data`. For GraphQL, inspect the generated schema on a node with the test collection installed. Never replay a write to diagnose an ambiguous outcome.
+4. **Patch the narrowest boundary.** Use the mapping below. Normalize release and upstream differences in the adapter, not in rendering code. Prefer a response-shape or safe read probe over a guessed version check. Keep every mutation single-shot. When a behavior truly cannot be supported, surface an actionable error rather than returning empty data.
+5. **Lock the behavior down.** Add an offline regression test using a small, sanitized wire fixture for both shapes. Extend the live contract for new operations. Run both lanes and the failing SHA when available. Exercise the affected keys on both servers and confirm read-only, cancellation, stale-result and multi-node behavior. Run the [repository checks](../AGENTS.md#checks-and-delivery).
+6. **Document and publish.** Note which server revisions were verified, changes in user-visible behavior, and any untested paths. Update the usage guide, relevant manuals, examples and keyboard help. Do not bump the pinned baseline merely to make CI green.
+
+| Contract surface | Check upstream | Change here |
+| --- | --- | --- |
+| CLI flags, environment, exit statuses | `crates/entry-points/cli/src/cli.rs`, `commands/`, `config/` | `src/process.rs`, `src/config.rs`, `examples/local.toml` |
+| HTTP routes, status and envelopes | `crates/surfaces/http/src/router`, `handlers/`, `handlers/openapi.rs.json` | `src/api.rs` |
+| Filters, paging, schema kinds, indexes and `_commits` | `crates/engine/query`, HTTP index handlers, upstream integration tests | `src/api/explore.rs` |
+| Single-document reads, patch semantics, CRDTs | `handlers/documents.rs`, `crates/engine/query/src/documents`, `crates/building-blocks/crdt` | `src/api/edit.rs`, `src/app/explorer.rs` |
+| User interactions and node isolation | Compare live results and error cases | `src/app.rs`, `src/app/input.rs`, `src/ui.rs` |
+
+## Maintaining the baseline
+
+When deliberately raising the minimum release, get the Linux amd64 archive URL and digest from the official GitHub release. Verify the archive, inspect its executable name, and record the build's `/api/v1/version` commit (or `/api/v0/version` on older builds). Update the tag, digest, expected SHA and extraction path together in the runner. Keep fixtures for any wire shapes that remain supported. Update this page and rerun both lanes.
+
+To rerun in GitHub, open **Actions → LazyDefra CI → Run workflow** on [Source Network](https://github.com/sourcenetwork/lazydefra/actions/workflows/ci.yml) or [the mirror](https://github.com/shahzadlone/lazydefra/actions/workflows/ci.yml). Each repository has its own Actions permissions and scheduled runs. These are integration checks, not a full spec diff: unexercised features such as authenticated access and live peer traffic need their own tests when touched.

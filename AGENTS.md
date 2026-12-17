@@ -1,0 +1,45 @@
+# Working on LazyDefra
+
+These instructions apply to the entire repository. LazyDefra is a Rust terminal client for **sourcenetwork/defradb.rs**, not the Go server. Keep it usable without an installed DefraDB executable for HTTP-only work.
+
+## Start here
+
+1. Read [the user guide](docs/usage.md), [design](docs/design.md) and the relevant [roadmap](docs/roadmap.md) acceptance criterion. Check the current tree for user edits. Do not reset or commit unrelated changes.
+2. Reproduce the affected workflow with disposable data. For API or CLI drift, follow [the compatibility runbook](docs/compatibility.md) before editing. Record the exact failing server SHA; the reported version number alone is not a reliable identifier.
+3. Keep the change focused. Do not replace the client with an embedded database, add another async runtime, or change wire formats based on a README alone.
+
+## Ownership and invariants
+
+| Area | Source of truth |
+| --- | --- |
+| CLI options, event loop, terminal restoration | `src/main.rs` |
+| Per-node state and asynchronous dispatch | `src/app.rs`, `src/app/input.rs`, `src/app/explorer.rs` |
+| Layout, hints, dialogs and shortcuts | `src/ui.rs` and the corresponding input handlers |
+| Workspace validation and persistence | `src/config.rs`, `examples/local.toml` |
+| HTTP envelope, API selection, schema compatibility | `src/api.rs` |
+| Document paging, search, indexes, history and patches | `src/api/explore.rs`, `src/api/edit.rs` |
+| CLI targeting, argument checks, child lifecycle | `src/process.rs` |
+| Real server regression contract | `src/api/live.rs`, `scripts/compat.sh`, `.github/workflows/ci.yml` |
+
+- Render state only. Do network and process I/O outside the terminal loop. Snapshot the target before dispatch and route replies by stable profile ID, never by list position or the currently focused node.
+- Keep one foreground operation per node, bounded bodies, logs and pages. Do not fetch an entire collection to filter or paginate. Escape data values and validate generated GraphQL names and URL segments.
+- A read-only profile permits generated reads only. Enforce write restrictions in both the UI and adapter. Never infer authorization from a healthy endpoint. Never put private keys, tokens, production data or real user paths in tests, logs, recordings or examples.
+- Show the exact target and proposed changes before a write. Never retry an ambiguous mutation or fall back to another route after submitting it. Distinguish a rejected write from failed readback. Do not claim an optimistic comparison is an atomic lock.
+- Invoke the CLI with argument vectors, not a shell. Preserve endpoint and root-directory ownership, input restrictions, output limits, timeouts and cleanup. Stop only processes LazyDefra started. Use temporary loopback nodes, not a user's workspace, for testing.
+
+## Checks and delivery
+
+Use stable Rust with `Cargo.lock`. Run the relevant checks after the final edit:
+
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo run --locked -- -c examples/local.toml --check
+```
+
+For server-facing changes, run both `bash scripts/compat.sh release` and `bash scripts/compat.sh main` on Linux x86-64. For TUI changes, exercise the real keyboard workflow in a PTY, including cancellation, errors, read-only mode, node switching and shutdown. Use a disposable copy of the example with a temporary home. Check the minimum 64 × 18 layout as well as a wider terminal. Keep ordinary tests deterministic and offline; live contracts are explicitly opt-in.
+
+Update `docs/usage.md`, affected man pages, in-app help and README links when behavior changes. Update the roadmap only for delivered workflows. Re-record changed demos from real sessions, not invented output. Render manuals with `man -l man/lazydefra.1` and `man -l man/lazydefra.5`. Report commands run, server revisions, results and any untested surfaces.
+
+When publishing, the project has two destinations: `shahzadlone/lazydefra` and `sourcenetwork/lazydefra`. Check `git remote get-url --push --all origin`: this checkout normally pushes to both through `origin`; a fresh clone may not. Push the same commit and branch to both unless explicitly asked to keep it local. Never force-push. Report each failed destination separately.

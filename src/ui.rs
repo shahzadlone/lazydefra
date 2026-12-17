@@ -4,7 +4,7 @@ use ratatui::{
 };
 use tui_input::Input;
 
-use crate::app::{App, Confirm, Listing, Mode, Panel, Prompt};
+use crate::app::{App, Confirm, Explorer, ExplorerMode, Listing, Mode, Panel, Prompt, View};
 
 const ACCENT: Color = Color::LightCyan;
 const MUTED: Color = Color::DarkGray;
@@ -107,7 +107,12 @@ pub fn draw(f: &mut Frame, app: &App) {
         &state.title
     };
     let block = panel(&format!("4 {title}"), app.panel == Panel::Detail);
-    if overview {
+    if !state.busy
+        && let Some(ex) = &state.explorer
+        && matches!(ex.view, View::Rows)
+    {
+        documents(f, detail, block, ex);
+    } else if overview {
         let status = match &state.health {
             Some(Ok(s)) => format!("● Online  ·  {s}").fg(GOOD),
             Some(Err(e)) => format!("× Unavailable  ·  {e}").fg(BAD),
@@ -183,18 +188,77 @@ pub fn draw(f: &mut Frame, app: &App) {
     }
     let hints = match app.panel {
         Panel::Nodes => "a Add  d Remove  s Start/stop",
-        Panel::Collections => "Enter Schema  v Documents",
+        Panel::Collections => "Enter Schema  v Documents  i Indexes",
         Panel::Peers => "Enter Inspect peer",
         Panel::Detail => "j/k Scroll  h/l Pan  Home Reset",
         Panel::Activity => "j/k Select  Enter Inspect",
     };
-    let hint = if app.notice.is_empty() {
-        format!(" ? Help  : CLI  g GraphQL  {hints}  r Refresh  q Quit").fg(ACCENT)
-    } else {
+    let hint = if !app.notice.is_empty() {
         app.notice.as_str().fg(WARN)
+    } else if app.panel == Panel::Detail
+        && let Some(ex) = &state.explorer
+    {
+        match ex.view {
+            View::Rows => {
+                " / Search  n/p Page  Enter Open  c Commits  i Indexes  r Reload  Esc Back"
+            }
+            View::Document(_) if node.readonly => {
+                " Read only  c Commits  j/k Scroll  h/l Pan  Esc Back"
+            }
+            View::Document(_) => " e Edit  c Commits  j/k Scroll  h/l Pan  Esc Back",
+            View::Report => " Esc Documents  j/k Scroll  h/l Pan  r Reload",
+        }
+        .fg(ACCENT)
+    } else {
+        format!(" ? Help  : CLI  g GraphQL  {hints}  r Refresh  q Quit").fg(ACCENT)
     };
     f.render_widget(Line::from(hint), footer);
     overlay(f, app, body);
+}
+
+fn documents(f: &mut Frame, area: Rect, block: Block<'static>, ex: &Explorer) {
+    let inner = block.inner(area);
+    f.render_widget(block, area);
+    let [filter, rows, selected] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Fill(1),
+        Constraint::Length(1),
+    ])
+    .areas(inner);
+    let pattern = if ex.search.is_empty() {
+        "all documents"
+    } else {
+        &ex.search
+    };
+    f.render_widget(field("Search", pattern), filter);
+    if ex.page.rows.is_empty() {
+        f.render_widget("No results · / search again".fg(WARN), rows);
+        return;
+    }
+    let items = ex.page.rows.iter().enumerate().map(|(index, doc)| {
+        let mut parts = vec![format!("{:>3} ", ex.offset + index + 1).fg(MUTED)];
+        for (name, value) in doc
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(k, _)| *k != "_docID")
+        {
+            parts.push(format!("{name}:").fg(ACCENT));
+            parts.push(format!("{value}  ").into());
+        }
+        if parts.len() == 1 {
+            parts.push(doc["_docID"].as_str().unwrap().into());
+        }
+        ListItem::new(Line::from(parts))
+    });
+    list(f, rows, Block::default(), items, ex.selected);
+    f.render_widget(
+        Line::from(vec![
+            " ID ".fg(ACCENT),
+            ex.page.rows[ex.selected]["_docID"].as_str().unwrap().into(),
+        ]),
+        selected,
+    );
 }
 
 fn field<'a>(label: &str, text: impl Into<Span<'a>>) -> Line<'a> {
@@ -203,6 +267,12 @@ fn field<'a>(label: &str, text: impl Into<Span<'a>>) -> Line<'a> {
 
 // Highlight visible pretty-printed JSON fields without parsing or copying a response.
 fn output_line(line: &str) -> Line<'_> {
+    if line.starts_with("+ ") {
+        return Line::from(line.fg(GOOD));
+    }
+    if line.starts_with("- ") {
+        return Line::from(line.fg(BAD));
+    }
     if line.trim_start().starts_with('"')
         && let Some((key, value)) = line.split_once("\": ")
     {
@@ -324,7 +394,9 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                 ("Enter", "Inspect selected item · Esc to nodes"),
                 ("a", "Add a profile · F2 toggles read-only"),
                 ("d / s", "Remove profile / start or stop local node"),
-                ("v", "Preview documents in selected collection"),
+                ("v / i", "Browse documents / collection indexes"),
+                ("/  n/p", "Search / next or previous page"),
+                ("Enter c e", "Open row · commits · edit open document"),
                 (":", "Run a DefraDB client command"),
                 ("g", "Run GraphQL · ↑/↓ for input history"),
                 ("r", "Refresh node health, collections and peers"),
@@ -339,6 +411,37 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                 ),
                 inner,
             );
+        }
+        Mode::Explorer(ExplorerMode::Search(input) | ExplorerMode::Patch(input)) => {
+            let (title, example) = if matches!(app.mode, Mode::Explorer(ExplorerMode::Search(_))) {
+                (
+                    "Search · Enter to apply",
+                    "Text or document ID · % wildcard · empty clears",
+                )
+            } else {
+                (
+                    "Patch · Enter to review",
+                    r#"JSON object, e.g. {"title":"Dune"} · Esc cancels"#,
+                )
+            };
+            let inner = modal(f, area, title, 5);
+            f.render_widget(example.fg(ACCENT), row(inner, 0));
+            editor(f, row(inner, 2), input, true);
+        }
+        Mode::Explorer(ExplorerMode::Review {
+            preview, scroll, ..
+        }) => {
+            let inner = modal(f, area, "Review patch · y apply / n cancel / Esc edit", 18);
+            let [text, keys] =
+                Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(inner);
+            let lines = preview
+                .lines()
+                .skip(scroll.0.into())
+                .take(text.height.into())
+                .map(output_line)
+                .collect::<Vec<_>>();
+            f.render_widget(Paragraph::new(lines).scroll((0, scroll.1)), text);
+            f.render_widget("j/k Scroll · h/l Pan · Home Reset".fg(ACCENT), keys);
         }
         Mode::Add {
             fields,

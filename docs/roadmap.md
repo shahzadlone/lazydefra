@@ -8,11 +8,14 @@
 
 Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), switch nodes during a request, disconnect a node and refresh, then quit. A failed endpoint must not freeze input or replace another node's output. Verify terminal restoration and process cleanup.
 
+## Data explorer
+
+[Browse, search and edit documents](usage.md#data-explorer), inspect collection indexes and view document commits. Exercise a collection larger than two pages, compare the reviewed patch to readback, and check that stale and read-only edits cannot submit writes. The [live contract](compatibility.md) covers these flows against the pinned release and the exact head of upstream `main`.
+
 ## Next milestones (not shipped)
 
 | Milestone | User workflow | Acceptance criterion |
 | --- | --- | --- |
-| Data explorer | Search, page and edit documents, inspect indexes and commit history | Traverse a large collection without loading it all; preview a patch and compare the committed result with its previous version. |
 | Query workspace | Edit multiline operations with variables, completion, saved queries and explain plans | Save a named query, reopen it on another compatible node, and cancel a subscription without losing the editor buffer. |
 | Replication lab | Manage hubs, peers, subscriptions and replicators; visualize topology | Run three isolated nodes, disconnect one, change data and compare document heads after reconnection. Distinguish unavailable evidence from confirmed convergence. |
 | Identity and operations | Choose keyring identities, inspect ACP, manage backups and storage | Show the acting identity and target at confirmation, test access with two identities, and restore a backup into a fresh node. |

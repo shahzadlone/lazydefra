@@ -2,12 +2,18 @@
 
 ## Workflow
 
-A workspace is a set of named endpoints, not a cluster. Choosing a row in Nodes changes the target immediately. The header identifies that target regardless of keyboard focus. Focus traversal follows the numbered panes; actions operate on the highlighted row in their own pane. The detail pane is a viewer, not a second selection mechanism.
+A workspace is a set of named endpoints, not a cluster. Choosing a row in Nodes changes the target immediately. The header identifies that target regardless of keyboard focus. Focus traversal follows the numbered panes. The document explorer in Detail owns its collection, page, search and selected document independently of subsequent navigation in Collections.
 
 ```mermaid
 flowchart LR
     N[Select node] --> B[Browse collections or peers]
     B --> D[Inspect schema, documents or peer]
+    B --> P[Search or page documents]
+    P --> V[Open one document]
+    V --> E2[Review a field patch]
+    E2 -->|y| S[Check for changes and write once]
+    S --> D2[Compare readback with original]
+    D2 --> P
     N --> E[Edit CLI or GraphQL input]
     E --> C[Review target and operation]
     C -->|Esc| E

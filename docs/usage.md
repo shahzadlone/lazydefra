@@ -2,9 +2,9 @@
 
 # Using LazyDefra
 
-[Install](../README.md#install) · [Connect](#connect-to-a-running-node) · [Two-node tour](#two-node-tour) · [Keys](#keyboard-map) · [Workspaces](#workspaces) · [Troubleshooting](#troubleshooting) · [Manuals](#manuals)
+[Install](../README.md#install) · [Connect](#connect-to-a-running-node) · [Two-node tour](#two-node-tour) · [Data explorer](#data-explorer) · [Keys](#keyboard-map) · [Workspaces](#workspaces) · [Troubleshooting](#troubleshooting) · [Manuals](#manuals)
 
-[![Running LazyDefra with two managed nodes, the Book collection selected, a document preview and a per-node activity log](assets/workspace.png)](assets/workspace.png)
+[![Running LazyDefra with two managed nodes, the Book collection selected, GraphQL results and a per-node activity log](assets/workspace.png)](assets/workspace.png)
 
 **Read the header first.** In this screenshot, `alpha` is the target. `beta` is also online, but a command issued now goes to `alpha`. Pressing <kbd>1</kbd> then <kbd>j</kbd> changes the target to `beta`. Each node keeps its own last result, activity and input history for this session.
 
@@ -80,6 +80,39 @@ Press <kbd>1</kbd> then <kbd>j</kbd> to switch to `beta`. Its collection list wi
 
 In **Nodes**, select a process marked `PID` and press <kbd>s</kbd> then <kbd>y</kbd> to stop it. To exit, press <kbd>q</kbd> and confirm if prompted. LazyDefra stops owned processes only. It never adopts a server that was already running. Forgetting a profile with <kbd>d</kbd> does not delete its files.
 
+## Data explorer
+
+Press <kbd>2</kbd>, highlight a collection, then press <kbd>v</kbd>. The explorer opens in Detail. The title shows the page number and whether more results are available. The bottom line identifies the selected document.
+
+| Key | Inside the explorer |
+| --- | --- |
+| <kbd>j</kbd> / <kbd>k</kbd> | Select a row. Press Enter to fetch that document's stored fields, including lists. Related documents are not expanded. |
+| <kbd>n</kbd> / <kbd>p</kbd> | Next / previous page. Page Down and Page Up work too. |
+| <kbd>/</kbd> | Search all string fields case-insensitively or enter an exact document ID. `%` matches any sequence. Enter applies the filter from page one; submit an empty search to clear it. |
+| <kbd>i</kbd> | Inspect the collection's indexes and execution details. Also works in Collections. |
+| <kbd>c</kbd> | Show up to 50 commit records for the selected or open document, ordered by descending height. |
+| <kbd>r</kbd> | Reload the current page, preserving the filter. |
+| <kbd>Esc</kbd> | Return from a document or report to the page, or from the page to Collections. |
+
+Filtering and ordering run on the server. LazyDefra asks for ten rows plus one lookahead, ordered by `_docID`, and displays up to eight scalar fields per row. Pages are not a snapshot: concurrent inserts or removals can shift offsets. Refresh before relying on a previous position.
+
+### Edit a document
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/explorer.png">
+  <img src="assets/explorer.gif" width="100%" alt="Searching for Dune, reviewing a title change, confirming the committed result and inspecting document history on alpha.">
+</picture>
+
+[Still image of the proposed patch](assets/explorer.png) · [Open the animation](assets/explorer.gif)
+
+1. Open a document with <kbd>Enter</kbd>. Verify its `_docID` and the node in the header.
+2. Press <kbd>e</kbd> and enter a **one-line JSON object** such as `{"title":"Dune Messiah"}`. Use existing top-level, last-write-wins fields. Omit unchanged fields. Lists and JSON values are replacements, not recursive merges. Counters, reserved fields and relationship objects are not editable here.
+3. Press <kbd>Enter</kbd> to review `-` previous and `+` proposed values. Use `j` / `k` to scroll and `h` / `l` to pan. Press Esc to revise, `n` to cancel or `y` to submit once.
+4. LazyDefra re-reads the document and refuses a stale edit. A successful patch is followed by another read, so the result shows **actual** changes from the original. Esc reloads the page. If a filter no longer matches the edited document, clear the filter to find it again.
+
+> [!IMPORTANT]
+> The pre-write comparison is not an atomic lock. Another writer can still change the document between requests. If the write outcome is unknown, readback fails or the result differs, reload and inspect the document and its commits before deciding whether to retry.
+
 ## Keyboard map
 
 | Key | Action |
@@ -90,10 +123,10 @@ In **Nodes**, select a process marked `PID` and press <kbd>s</kbd> then <kbd>y</
 | <kbd>Enter</kbd> / <kbd>Esc</kbd> | Inspect the selected item / return to Nodes or back out of a dialog. |
 | <kbd>a</kbd> | Add a profile. F2 toggles read-only in the form. |
 | <kbd>d</kbd> / <kbd>s</kbd> | In Nodes, forget a profile / start or stop an owned local process. |
-| <kbd>v</kbd> | In Collections, preview documents. |
+| <kbd>v</kbd> / <kbd>i</kbd> | In Collections, open the [data explorer](#data-explorer) / inspect indexes. |
 | <kbd>h</kbd> / <kbd>l</kbd> or ← / → | Pan long output. Home resets scrolling. |
 | <kbd>:</kbd> / <kbd>g</kbd> | Open the client command / GraphQL editor. Use ↑ / ↓ to recall input of the same kind for this node. |
-| <kbd>r</kbd> | Refresh health for all nodes and reload collections and peers for the selected node. |
+| <kbd>r</kbd> | Reload the current page in the explorer. Elsewhere refresh all health checks and the selected node's collections and peers. |
 | <kbd>?</kbd> / <kbd>q</kbd> | Show help / quit. |
 
 ## Workspaces
@@ -131,7 +164,7 @@ Only open trusted workspaces: they choose the executable and its arguments. CLI 
 
 ### Read-only profiles
 
-`readonly = true` marks a profile `RO` and disables local process management, arbitrary CLI commands and all free-form GraphQL, including queries. Browsing and generated document previews still work. This is a UI guard, not a server permission. Enforce access at the node.
+`readonly = true` marks a profile `RO` and disables local process management, document patches, CLI commands and all free-form GraphQL, including queries. Generated search, paging, document reads, indexes and history still work. This is a UI guard, not a server permission. Enforce access at the node.
 
 ## Troubleshooting
 

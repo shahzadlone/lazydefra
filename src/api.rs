@@ -1,3 +1,8 @@
+pub mod edit;
+pub mod explore;
+#[cfg(test)]
+mod live;
+
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -118,7 +123,7 @@ pub async fn peers(client: &Client, node: &Node) -> Result<Vec<Item>> {
     items(&list)
 }
 
-async fn execute(client: &Client, node: &Node, api: &str, query: &str) -> Result<String> {
+async fn execute(client: &Client, node: &Node, api: &str, query: &str) -> Result<Value> {
     #[derive(Serialize)]
     struct Request<'a> {
         query: &'a str,
@@ -130,8 +135,7 @@ async fn execute(client: &Client, node: &Node, api: &str, query: &str) -> Result
         .json(&Request { query })
         .send()
         .await?;
-    // A successful HTTP response can contain both partial data and errors.
-    Ok(serde_json::to_string_pretty(&json(response).await?)?)
+    json(response).await
 }
 
 pub async fn graphql(client: &Client, node: &Node, query: &str) -> Result<String> {
@@ -149,7 +153,28 @@ pub async fn graphql(client: &Client, node: &Node, query: &str) -> Result<String
     } else {
         "v1"
     };
-    execute(client, node, api, query).await
+    // Free-form operations can return partial data alongside GraphQL errors.
+    Ok(serde_json::to_string_pretty(
+        &execute(client, node, api, query).await?,
+    )?)
+}
+
+fn document_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+}
+
+fn query_data(mut response: Value) -> Result<Value> {
+    if let Some(errors) = response.get("errors")
+        && !errors.is_null()
+        && !errors.as_array().is_some_and(Vec::is_empty)
+    {
+        bail!("GraphQL errors: {errors}");
+    }
+    ensure!(response["data"].is_object(), "Missing GraphQL data");
+    Ok(response["data"].take())
 }
 
 fn identifier(name: &str) -> bool {
@@ -158,49 +183,32 @@ fn identifier(name: &str) -> bool {
         && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
-fn preview_query(collection: &str, schema: &Value) -> Result<String> {
-    let fields = schema["Fields"]
-        .as_array()
-        .context("Missing collection fields")?;
-    let mut query = format!("query {{ {collection}(limit: 10) {{ _docID");
-    // DefraDB encodes scalar and scalar-list kinds as integers, relations as objects.
-    for name in fields
-        .iter()
-        .filter(|field| field["Kind"].is_u64())
-        .filter_map(|field| field["Name"].as_str())
-        .filter(|name| *name != "_docID" && identifier(name))
-        .take(8)
-    {
-        query.push(' ');
-        query.push_str(name);
-    }
-    query.push_str(" } }");
-    Ok(query)
-}
-
-pub async fn inspect_collection(
-    client: &Client,
-    node: &Node,
-    collection: &str,
-    preview: bool,
-) -> Result<String> {
+async fn schema(client: &Client, node: &Node, collection: &str) -> Result<(&'static str, Value)> {
     ensure!(identifier(collection), "Invalid GraphQL collection name");
     let (api, list) = get(client, node, &format!("collections?name={collection}")).await?;
-    let legacy;
-    let schema = if list.get("collections").is_some() {
+    let definition = if list.get("collections").is_some() {
         let url = format!("{}/api/{api}/collections/{collection}/describe", node.url);
-        legacy = json(client.get(url).send().await?).await?;
-        &legacy
+        json(client.get(url).send().await?).await?
     } else {
-        list.as_array()
-            .and_then(|items| items.iter().find(|item| item["Name"] == collection))
-            .context("Collection no longer available")?
+        select_definition(list, collection)?
     };
-    if !preview {
-        return Ok(serde_json::to_string_pretty(schema)?);
-    }
-    let query = preview_query(collection, schema)?;
-    execute(client, node, api, &query).await
+    Ok((api, definition))
+}
+
+fn select_definition(list: Value, collection: &str) -> Result<Value> {
+    let Value::Array(definitions) = list else {
+        bail!("Expected collection definitions");
+    };
+    definitions
+        .into_iter()
+        .find(|item| item["Name"] == collection)
+        .context("Collection no longer available")
+}
+
+pub async fn inspect_collection(client: &Client, node: &Node, collection: &str) -> Result<String> {
+    Ok(serde_json::to_string_pretty(
+        &schema(client, node, collection).await?.1,
+    )?)
 }
 
 #[cfg(test)]
@@ -222,17 +230,10 @@ mod tests {
     }
 
     #[test]
-    fn preview_excludes_relations_duplicate_doc_id_and_injected_fields() {
-        let schema = json!({"Fields": [
-            {"Name": "_docID", "Kind": 1},
-            {"Name": "author", "Kind": {"CollectionID": "abc", "Array": false}},
-            {"Name": "x } } mutation { delete_Book { _docID", "Kind": 11},
-            {"Name": "chapter_2", "Kind": 11}
-        ]});
-        assert_eq!(
-            preview_query("Book", &schema).unwrap(),
-            "query { Book(limit: 10) { _docID chapter_2 } }"
-        );
+    fn collection_lookup_ignores_unrelated_definitions() {
+        let list = json!([{"Name":"Author"},{"Name":"Book","Fields":[]}]);
+        assert_eq!(select_definition(list, "Book").unwrap()["Name"], "Book");
+        assert!(select_definition(json!([{"Name":"Author"}]), "Book").is_err());
         assert!(!identifier("1Book"));
         assert!(!identifier("Book { title } } mutation { delete_Book"));
     }
@@ -241,6 +242,12 @@ mod tests {
     fn graphql_errors_survive_both_http_success_and_failure() {
         let body = br#"{"data":{"Book":[]},"errors":[{"message":"denied"}]}"#;
         let result = decode(StatusCode::OK, body).unwrap();
+        assert!(
+            query_data(result.clone())
+                .unwrap_err()
+                .to_string()
+                .contains("denied")
+        );
         assert_eq!(result["errors"][0]["message"], "denied");
         assert_eq!(result["data"]["Book"], json!([]));
         let error = decode(StatusCode::FORBIDDEN, body).unwrap_err().to_string();

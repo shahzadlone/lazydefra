@@ -11,6 +11,7 @@ impl App {
     pub fn paste(&mut self, text: &str) {
         let input = match &mut self.mode {
             Mode::Edit(_, input, _) => input,
+            Mode::Explorer(ExplorerMode::Search(input) | ExplorerMode::Patch(input)) => input,
             Mode::Add { fields, index, .. } => &mut fields[*index],
             _ => return,
         };
@@ -36,6 +37,7 @@ impl App {
         let mode = std::mem::replace(&mut self.mode, Mode::Browse);
         match mode {
             Mode::Browse => return self.browse(key.code),
+            Mode::Explorer(dialog) => self.explorer_input(dialog, key),
             Mode::Help => (),
             Mode::Confirm(action) => match key.code {
                 Char('y') => return self.confirm(action),
@@ -146,6 +148,9 @@ impl App {
     }
 
     fn browse(&mut self, key: KeyCode) -> bool {
+        if self.explorer_key(key) {
+            return false;
+        }
         let focus = PANELS.iter().position(|&p| p == self.panel).unwrap();
         match key {
             Char('q') => return self.quit(),
@@ -260,12 +265,16 @@ impl App {
                 };
                 if let Some(item) = list.items.get(list.index) {
                     if self.panel == Panel::Collections {
-                        let (client, node, name) =
-                            (self.client.clone(), self.node().clone(), item.name.clone());
-                        let what = if preview { "Documents" } else { "Schema" };
-                        self.execute(format!("{what} · {name}"), async move {
-                            api::inspect_collection(&client, &node, &name, preview).await
-                        });
+                        let name = item.name.clone();
+                        if preview {
+                            self.current().explorer = None;
+                            self.open_page(name, 0, String::new());
+                        } else {
+                            let (client, node) = (self.client.clone(), self.node().clone());
+                            self.execute(format!("Schema · {name}"), async move {
+                                api::inspect_collection(&client, &node, &name).await
+                            });
+                        }
                         return;
                     }
                     let (title, text) = (item.name.clone(), item.detail.clone());

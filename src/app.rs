@@ -1,3 +1,6 @@
+mod explorer;
+use explorer::Output;
+pub use explorer::{Explorer, ExplorerMode, View};
 mod input;
 
 use std::{collections::VecDeque, time::Instant};
@@ -45,6 +48,7 @@ pub enum Confirm {
 }
 pub enum Mode {
     Browse,
+    Explorer(ExplorerMode),
     Help,
     Edit(Prompt, Input, usize),
     Add {
@@ -58,7 +62,7 @@ pub enum Mode {
 pub enum Update {
     Health(Result<String>, u128),
     Lists(Result<Vec<Item>>, Option<Result<Vec<Item>>>),
-    Output(Result<String>, u128),
+    Output(Result<Output>, u128),
     Process(process::Event),
 }
 
@@ -110,6 +114,7 @@ pub struct State {
     pub activity: VecDeque<String>,
     pub log_offset: usize,
     pub output: String,
+    pub explorer: Option<Explorer>,
     pub title: String,
     pub busy: bool,
     pub scroll: (u16, u16),
@@ -130,6 +135,7 @@ impl State {
     }
 
     fn show(&mut self, title: String, text: String) {
+        self.explorer = None;
         self.title = title;
         self.output = text;
         self.scroll = (0, 0);
@@ -329,7 +335,7 @@ impl App {
                 state.busy = false;
                 let status = if result.is_ok() { "Done" } else { "Error" };
                 state.log(format!("{} · {status} · {ms} ms", state.title));
-                state.output = result.unwrap_or_else(|e| format!("{e:#}"));
+                state.complete(result);
                 state.scroll = (0, 0);
             }
             Update::Process(event) => match event {
@@ -352,10 +358,22 @@ impl App {
         title: String,
         job: impl Future<Output = Result<String>> + Send + 'static,
     ) {
+        self.current().explorer = None;
+        self.request(title, async move { job.await.map(Output::Text) });
+    }
+
+    fn request(
+        &mut self,
+        title: String,
+        job: impl Future<Output = Result<Output>> + Send + 'static,
+    ) {
         let (tx, id) = (self.tx.clone(), self.state().id);
         self.current().log(format!("{title} · running"));
         self.current().busy = true;
-        self.current().show(title, "Running…".into());
+        let state = self.current();
+        state.title = title;
+        state.output = "Running…".into();
+        state.scroll = (0, 0);
         self.panel = Panel::Detail;
         tokio::spawn(async move {
             let start = Instant::now();

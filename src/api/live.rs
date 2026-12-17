@@ -1,0 +1,179 @@
+//! Opt-in contract suite. This starts its own disposable child, never a configured endpoint.
+use super::*;
+use crate::process;
+use serde_json::json;
+use std::{collections::HashSet, net::TcpListener};
+use tokio::{
+    sync::{mpsc, oneshot},
+    time,
+};
+
+#[tokio::test]
+#[ignore = "requires LAZYDEFRA_TEST_BINARY; run scripts/compat.sh"]
+async fn defradb_contract() -> Result<()> {
+    let binary = std::env::var("LAZYDEFRA_TEST_BINARY")?;
+    let dir = tempfile::tempdir()?;
+    let address = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
+    let node = Node {
+        name: "disposable".into(),
+        url: format!("http://{address}"),
+        rootdir: Some(dir.path().to_owned()),
+        start_args: [
+            "--no-p2p",
+            "--no-keyring",
+            "--development",
+            "--store=memory",
+            "--log-level=error",
+        ]
+        .map(String::from)
+        .into(),
+        readonly: false,
+    };
+    let client = client()?;
+    let (tx, mut events) = mpsc::channel(64);
+    let (stop, stopped) = oneshot::channel();
+    let server = node.clone();
+    let exe = binary.clone();
+    let child = tokio::spawn(async move { process::manage(&exe, &server, tx, stopped).await });
+    let logs = tokio::spawn(async move {
+        while let Some(event) = events.recv().await {
+            eprintln!("{event:?}");
+        }
+    });
+    let result = async {
+        time::timeout(Duration::from_secs(15), async {
+            while !child.is_finished() {
+                if health(&client, &node).await.is_ok() {
+                    return Ok(());
+                }
+                time::sleep(Duration::from_millis(100)).await;
+            }
+            bail!("DefraDB exited during startup")
+        })
+        .await
+        .context("DefraDB did not become healthy within 15s")??;
+        exercise(&client, &node, &binary).await
+    }
+    .await;
+    let _ = stop.send(());
+    child.await?;
+    logs.await?;
+    result
+}
+
+async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
+    let (_, version) = get(client, node, "version").await?;
+    eprintln!("DefraDB: {version}");
+    if let Ok(commit) = std::env::var("LAZYDEFRA_TEST_COMMIT") {
+        ensure!(
+            version["commit"] == commit,
+            "binary does not match requested upstream commit {commit}"
+        );
+    }
+    let command = |text| process::command_args(node, text);
+    process::run(
+        binary,
+        &command("collection add 'type Book { title: String @index pages: Int }'")?,
+    )
+    .await?;
+    ensure!(
+        process::run(binary, &command("collection list")?)
+            .await?
+            .contains("Book"),
+        "CLI did not list Book"
+    );
+    ensure!(
+        collections(client, node)
+            .await?
+            .iter()
+            .any(|c| c.name == "Book"),
+        "HTTP did not list Book"
+    );
+    ensure!(
+        inspect_collection(client, node, "Book")
+            .await?
+            .contains("title"),
+        "missing schema field"
+    );
+    ensure!(
+        explore::indexes(client, node, "Book")
+            .await?
+            .contains("title"),
+        "missing title index"
+    );
+
+    let books = (0..21)
+        .map(|i| format!(r#"{{title:"Volume {i:02}",pages:{i}}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    let mutation = format!("mutation {{ add_Book(input: [{books}]) {{ _docID }} }}");
+    let response = graphql(client, node, &mutation).await?;
+    let added = query_data(serde_json::from_str(&response)?)?;
+    ensure!(
+        added["add_Book"]
+            .as_array()
+            .is_some_and(|values| values.len() == 21),
+        "unexpected batch creation response"
+    );
+    let mut ids = HashSet::new();
+    for (offset, count, more) in [(0, 10, true), (10, 10, true), (20, 1, false)] {
+        let page = explore::page(client, node, "Book", offset, "").await?;
+        ensure!(
+            page.rows.len() == count && page.more == more,
+            "incorrect page at offset {offset}"
+        );
+        for row in page.rows {
+            ensure!(
+                ids.insert(row["_docID"].to_string()),
+                "document repeated between pages"
+            );
+        }
+    }
+    let readonly = Node {
+        readonly: true,
+        ..node.clone()
+    };
+    let filtered = explore::page(client, &readonly, "Book", 0, "lUmE 12").await?;
+    ensure!(
+        filtered.rows.len() == 1 && filtered.rows[0]["title"] == "Volume 12",
+        "unexpected search results"
+    );
+    let id = filtered.rows[0]["_docID"]
+        .as_str()
+        .context("missing document ID")?;
+    let before = edit::document(client, &readonly, "Book", id).await?;
+    let patch = json!({"title":"Revised"});
+    let preview = edit::preview(&before, &patch)?;
+    ensure!(
+        preview.contains("Volume 12") && preview.contains("Revised"),
+        "missing proposed diff"
+    );
+    ensure!(
+        edit::apply(client, &readonly, "Book", id, &before, &patch)
+            .await
+            .is_err(),
+        "read-only write accepted"
+    );
+    let diff = edit::apply(client, node, "Book", id, &before, &patch).await?;
+    ensure!(
+        diff.contains("Volume 12") && diff.contains("Revised"),
+        "missing committed diff"
+    );
+    ensure!(
+        edit::apply(client, node, "Book", id, &before, &json!({"title":"stale"}))
+            .await
+            .is_err(),
+        "stale write accepted"
+    );
+    let after = edit::document(client, node, "Book", id).await?;
+    ensure!(
+        after["title"] == "Revised" && after["pages"] == 12,
+        "patch changed unrelated fields or did not commit"
+    );
+    let commits = explore::history(client, &readonly, "Book", id).await?;
+    ensure!(
+        commits.contains(id) && commits.contains("cid"),
+        "commit history did not identify the changed document"
+    );
+    Ok(())
+}

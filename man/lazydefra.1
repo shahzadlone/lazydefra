@@ -58,7 +58,27 @@ Forget a profile from the nodes panel. Does not delete data.
 In the nodes panel, start a managed local node or stop its owned process.
 .TP
 .B v
-Preview documents from the selected collection.
+Browse the selected collection in Detail, ten documents per page.
+Use j and k to select a row, n and p or Page Down and Page Up to change
+pages, Enter to open a document and Escape to return.
+.TP
+.B /
+In the document explorer, search string fields case-insensitively or match
+an exact document ID. Percent is a wildcard. An empty search clears the filter.
+.TP
+.B i
+Show indexes in Collections or the document explorer.
+.TP
+.B c
+Show up to 50 commits for the selected document, highest first.
+.TP
+.B e
+Edit an open document on a writable node. Enter a one-line JSON object,
+for example \fB{"title":"Dune"}\fR. Press Enter to review the changed fields.
+Use j/k to scroll, h/l to pan, Escape to edit, n to cancel or y to submit.
+Only last-write-wins fields can be replaced. The document is checked for
+changes before writing, not atomically locked. Compare the readback with
+the previous values. Escape reloads the page after a write attempt.
 .TP
 .B :
 Enter DefraDB client arguments, optionally prefixed with \fBclient\fR.
@@ -71,7 +91,8 @@ In either editor use Up and Down for history, Enter to review,
 y to execute, n to cancel, and Escape to go back.
 .TP
 .B r
-Refresh all health checks and reload collections and peers for the active node.
+Reload the current document page in the explorer. Elsewhere refresh
+all health checks and reload collections and peers for the active node.
 .TP
 .B ?
 Display key bindings.

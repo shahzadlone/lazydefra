@@ -11,6 +11,7 @@
   <a href="#install"><strong>Install</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md"><strong>Usage guide</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#two-node-tour"><strong>Two-node tour</strong></a> &nbsp;·&nbsp;
+  <a href="docs/usage.md#data-explorer"><strong>Data explorer</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#keyboard-map"><strong>Keys</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#workspaces"><strong>Configuration</strong></a>
 </p>
@@ -23,7 +24,7 @@
 </p>
 
 <p align="center">
-  <sub>Recorded with two local DefraDB.rs nodes &nbsp;·&nbsp; <a href="docs/assets/workspace.png">Full-size screenshot</a> &nbsp;·&nbsp; <a href="docs/usage.md#run-a-client-command">Watch the CLI demo</a></sub>
+  <sub>Recorded with two local DefraDB.rs nodes &nbsp;·&nbsp; <a href="docs/assets/workspace.png">Full-size screenshot</a> &nbsp;·&nbsp; <a href="docs/usage.md#run-a-client-command">CLI demo</a> &nbsp;·&nbsp; <a href="docs/usage.md#edit-a-document">Edit a document</a></sub>
 </p>
 
 ## Install
@@ -53,19 +54,23 @@ The **highlighted node** is the target for every action. Its name and endpoint s
 | Focus | Panel | Try it |
 | :---: | :--- | :--- |
 | <kbd>1</kbd> | **Nodes** | Switch with <kbd>j</kbd> / <kbd>k</kbd>. Start or stop a managed node with <kbd>s</kbd>. |
-| <kbd>2</kbd> | **Collections** | Press <kbd>Enter</kbd> for the schema or <kbd>v</kbd> for a document preview. |
+| <kbd>2</kbd> | **Collections** | Press <kbd>Enter</kbd> for the schema, <kbd>i</kbd> for indexes or <kbd>v</kbd> for the [data explorer](docs/usage.md#data-explorer). |
 | <kbd>3</kbd> | **Peers** | Inspect an active peer or see why the endpoint is unavailable. |
 | <kbd>4</kbd> | **Detail** | Scroll results with <kbd>j</kbd> / <kbd>k</kbd> and pan long lines with <kbd>h</kbd> / <kbd>l</kbd>. |
 | <kbd>5</kbd> | **Activity** | Inspect recent operations and managed process logs, newest first. |
 
 From any panel, press <kbd>:</kbd> for a [client command](docs/usage.md#run-a-client-command) or <kbd>g</kbd> for [GraphQL](docs/usage.md#write-and-query-documents). Review the target with <kbd>Enter</kbd>, then press <kbd>y</kbd> to run or <kbd>n</kbd> to cancel. Press <kbd>?</kbd> for help.
 
+### Search, inspect and edit
+
+In the explorer, press <kbd>/</kbd> to search across the collection, <kbd>n</kbd> or <kbd>p</kbd> to page, and <kbd>c</kbd> to inspect the selected document's commits. Open a row with <kbd>Enter</kbd> and press <kbd>e</kbd> to [review a JSON patch](docs/usage.md#edit-a-document). LazyDefra shows the proposed changes, then reads the document back after a confirmed write.
+
 ## See the workspace at rest
 
 <details>
 <summary><strong>Open the full terminal screenshot</strong> — two managed nodes, three collections, and two books</summary>
 
-[![LazyDefra's five panels with alpha and beta online, Book selected, and two documents in the detail pane](docs/assets/workspace.png)](docs/assets/workspace.png)
+[![LazyDefra's five panels with alpha and beta online, Book selected, and two GraphQL results in the detail pane](docs/assets/workspace.png)](docs/assets/workspace.png)
 
 The `PID` tags identify processes started by LazyDefra. The [example workspace](examples/local.toml) disables P2P, so the two nodes can hold different documents.
 
@@ -79,6 +84,7 @@ The `PID` tags identify processes started by LazyDefra. The [example workspace](
 | **Running nodes** | [Workspace settings](docs/usage.md#workspaces) · [Example TOML](examples/local.toml) · [Read-only profiles](docs/usage.md#read-only-profiles) |
 | **Terminal manuals** | [lazydefra(1)](man/lazydefra.1) · [lazydefra(5)](man/lazydefra.5) · [Install the man pages](docs/usage.md#manuals) |
 | **Contributing** | [Design](docs/design.md) · [Roadmap](docs/roadmap.md) · [DefraDB.rs](https://github.com/sourcenetwork/defradb.rs) |
+| **Compatibility** | [Agent handbook](AGENTS.md) · [Upstream upgrade runbook](docs/compatibility.md) · [Release and main CI](https://github.com/sourcenetwork/lazydefra/actions/workflows/ci.yml) |
 
 <details>
 <summary><strong>Build and check a change</strong></summary>
