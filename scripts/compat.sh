@@ -7,18 +7,31 @@ api="https://api.github.com/repos/$repo"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 fetch() { curl --fail --silent --show-error --location --max-time 120 "$@"; }
+# Use the CI job's read-only allowance for metadata, never for downloads or
+# the server under test. Local public API requests need no credentials.
+metadata() {
+    local path=$1
+    local -a headers=()
+    if [[ -n ${LAZYDEFRA_API_TOKEN:-} ]]; then
+        headers=(--header "Authorization: Bearer $LAZYDEFRA_API_TOKEN")
+    fi
+    curl --fail --silent --show-error --max-time 120 "${headers[@]}" "$api/$path" || {
+        echo "Could not read GitHub metadata: $path" >&2
+        return 1
+    }
+}
 verify() { printf '%s  %s\n' "$1" "$2" | sha256sum --check; }
 report() {
     echo "$1"
     if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then printf '%s\n\n' "$1" >> "$GITHUB_STEP_SUMMARY"; fi
 }
 
-# Pushes to LazyDefra can overlap a new upstream build. Wait only in CI,
-# only for this exact run, and only while its Linux job can still publish.
+# An upstream run can be queued behind another build with no jobs yet.
+# Once the Linux job finishes, never wait for macOS or another revision.
 linux_digest() {
-    local run=$1 artifact=$2 jobs digest deadline=$((SECONDS + 1800))
+    local run=$1 artifact=$2 jobs status digest deadline=$((SECONDS + 2700))
     while :; do
-        digest=$(fetch "$api/actions/runs/$run/artifacts" |
+        digest=$(metadata "actions/runs/$run/artifacts" |
             jq -r --arg name "$artifact" '.artifacts[] | select(.name == $name and .expired == false) | .digest') || return 1
         if [[ -n $digest ]]; then
             printf '%s\n' "$digest"
@@ -27,13 +40,17 @@ linux_digest() {
         if [[ ${GITHUB_ACTIONS:-} != true || $SECONDS -ge $deadline ]]; then
             break
         fi
-        jobs=$(fetch "$api/actions/runs/$run/jobs") || return 1
-        if ! jq -e 'any(.jobs[]; (.name | contains("x86_64-unknown-linux-gnu")) and .status != "completed")' <<< "$jobs" >/dev/null; then
+        jobs=$(metadata "actions/runs/$run/jobs") || return 1
+        status=$(jq -er '[.jobs[] | select(.name | contains("x86_64-unknown-linux-gnu"))][0].status // "unassigned"' <<< "$jobs") || return 1
+        if [[ $status == unassigned ]]; then
+            status=$(metadata "actions/runs/$run" | jq -er '.status') || return 1
+        fi
+        if [[ $status == completed ]]; then
             # The upload may have finished between the artifact and job reads.
             deadline=0
             continue
         fi
-        echo "Waiting for Linux artifact from upstream run $run (up to 30 minutes)..." >&2
+        echo "Waiting for Linux artifact from upstream run $run ($status, up to 45 minutes)..." >&2
         sleep 120
     done
     echo "No unexpired Linux artifact for $LAZYDEFRA_TEST_COMMIT. Check upstream build status before retrying." >&2
@@ -51,14 +68,18 @@ case ${1:-} in
         ;;
     main|sha)
         if [[ $1 == main ]]; then
-            sha=$(fetch "$api/commits/main" | jq -er .sha)
+            ref=$(git ls-remote --exit-code --refs "https://github.com/$repo.git" refs/heads/main) || {
+                echo "Cannot resolve $repo refs/heads/main via Git." >&2
+                exit 1
+            }
+            sha=${ref%%$'\t'*}
         else
             sha=${2:?provide a full main-branch commit SHA}
         fi
         [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a 40-character commit SHA' >&2; exit 2; }
         export LAZYDEFRA_TEST_COMMIT=$sha
         report "DefraDB.rs main · [$sha](https://github.com/$repo/commit/$sha)"
-        runs=$(fetch "$api/actions/workflows/artifacts.yml/runs?branch=main&event=push&head_sha=$sha&per_page=1")
+        runs=$(metadata "actions/workflows/artifacts.yml/runs?branch=main&event=push&head_sha=$sha&per_page=1")
         run=$(jq -er --arg sha "$sha" '.workflow_runs[0] | select(.head_sha == $sha) | .id' <<< "$runs") || {
             echo "No upstream Artifacts run for $sha. See docs/compatibility.md." >&2; exit 1;
         }
@@ -66,6 +87,7 @@ case ${1:-} in
         artifact=defra-x86_64-unknown-linux-gnu
         # Public mirror for the bytes only. Trust the digest from GitHub, not the mirror.
         digest=$(linux_digest "$run" "$artifact")
+        unset LAZYDEFRA_API_TOKEN
         [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'Missing GitHub SHA-256 digest' >&2; exit 1; }
         fetch "https://nightly.link/$repo/actions/runs/$run/$artifact.zip" -o "$work/main.zip"
         verify "${digest#sha256:}" "$work/main.zip"

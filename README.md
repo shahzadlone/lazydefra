@@ -102,7 +102,7 @@ The `PID` tags identify processes started by LazyDefra. The [example workspace](
 | **Using LazyDefra** | [Usage guide](docs/usage.md) · [Keyboard map](docs/usage.md#keyboard-map) · [Troubleshooting](docs/usage.md#troubleshooting) |
 | **Running nodes** | [Workspace settings](docs/usage.md#workspaces) · [Example TOML](examples/local.toml) · [Read-only profiles](docs/usage.md#read-only-profiles) |
 | **Terminal manuals** | [lazydefra(1)](man/lazydefra.1) · [lazydefra(5)](man/lazydefra.5) · [Install the man pages](docs/usage.md#manuals) |
-| **Contributing** | [Design](docs/design.md) · [Roadmap](docs/roadmap.md) · [DefraDB.rs](https://github.com/sourcenetwork/defradb.rs) |
+| **Contributing** | [Design](docs/design.md) · [Production checkpoint](docs/roadmap.md#production-checkpoint) · [Phase 2 roadmap](docs/roadmap.md#phase-2-plan) · [DefraDB.rs](https://github.com/sourcenetwork/defradb.rs) |
 | **Compatibility** | [Agent handbook](AGENTS.md) · [Upstream upgrade runbook](docs/compatibility.md) · [Release and main CI](https://github.com/sourcenetwork/lazydefra/actions/workflows/ci.yml) |
 
 <details>

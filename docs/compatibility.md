@@ -13,7 +13,7 @@ Each job prints the requested revision in the run summary and the running server
 
 ## Run locally
 
-Use Linux x86-64, stable Rust, Bash, curl, jq, sha256sum, tar and unzip. From the checkout:
+Use Linux x86-64, stable Rust, Git, Bash, curl, jq, sha256sum, tar and unzip. From the checkout:
 
 ```sh
 bash scripts/compat.sh release
@@ -26,9 +26,9 @@ To replay a particular `main` failure, copy the full 40-character commit from th
 bash scripts/compat.sh sha 53ebe6958da0b630383e7eed04f9bcdccd706681
 ```
 
-[The runner](../scripts/compat.sh) checks the release archive against a pinned SHA-256. For `main`, it resolves a push run of the upstream [Artifacts workflow](https://github.com/sourcenetwork/defradb.rs/actions/workflows/artifacts.yml) through GitHub's API. It retrieves the public ZIP via `nightly.link` and verifies it against **GitHub's** artifact digest before extracting the CLI. A missing digest, mismatched hash or missing artifact fails the job. It never silently substitutes an older build. No PAT, repository secrets or write access are required.
+[The runner](../scripts/compat.sh) checks the release archive against a pinned SHA-256. For `main`, it reads `refs/heads/main` once with `git ls-remote`, then resolves a push run of the upstream [Artifacts workflow](https://github.com/sourcenetwork/defradb.rs/actions/workflows/artifacts.yml) for that SHA. CI uses the job's read-only GitHub token for API metadata only. Local runs require no credentials. The runner retrieves the public ZIP via `nightly.link` and verifies it against **GitHub's** artifact digest before extracting the CLI. A missing digest, mismatched hash or missing artifact fails the job. It never silently substitutes an older build.
 
-If the exact Linux build is still running, GitHub Actions waits up to 30 minutes for its artifact, without waiting for macOS. Local runs fail fast. If a build failed or an artifact expired, inspect the linked upstream run. A rate limit, missing artifact or hash mismatch is a **provisioning failure**, not evidence that a request changed. Never substitute an older revision, skip verification or mark the lane successful without a live run. To use a trusted local build instead, check out that exact SHA in a separate DefraDB.rs checkout, follow its build prerequisites and build `cargo build --locked -p cli`. From LazyDefra:
+GitHub Actions waits up to 45 minutes for that exact run, including time queued before any jobs exist. Once its Linux job completes, the runner checks for the artifact one last time without waiting for macOS. Local runs fail fast. If a build failed or an artifact expired, inspect the linked upstream run. A rate limit, missing artifact or hash mismatch is a **provisioning failure**, not evidence that a request changed. Never substitute an older revision, skip verification or mark the lane successful without a live run. To use a trusted local build instead, check out that exact SHA in a separate DefraDB.rs checkout, follow its build prerequisites and build `cargo build --locked -p cli`. From LazyDefra:
 
 ```sh
 LAZYDEFRA_TEST_BINARY=/absolute/path/to/defradb.rs/target/debug/defradb \

@@ -37,7 +37,7 @@ jobs:
   compatibility:
     name: DefraDB.rs / ${{ matrix.target }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -47,4 +47,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify CLI and exercise real HTTP, GraphQL and document operations
+        env:
+          LAZYDEFRA_API_TOKEN: ${{ matrix.target == 'main' && github.token || '' }}
         run: bash scripts/compat.sh "${{ matrix.target }}"

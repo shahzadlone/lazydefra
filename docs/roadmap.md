@@ -1,5 +1,17 @@
 # LazyDefra roadmap
 
+[Usage guide](usage.md) · [Compatibility runbook](compatibility.md) · [Phase 2 plan](#phase-2-plan) · [Release engineering](#release-engineering)
+
+## Production checkpoint
+
+The original seven milestones describe implemented workflows, not a production certification. Before opening Phase 2, record a go/no-go decision for a specific LazyDefra commit and supported environment. Use the same candidate on both repositories. Do not promote a build with a failed, skipped or pending required check.
+
+- **Build:** formatting, Clippy, offline tests, every example workspace and both rendered manuals pass. Check installation and first launch from a clean home.
+- **Compatibility:** both [CI lanes](compatibility.md) run the real contract on the pinned release and the exact upstream `main` revision. Record both server SHAs. A missing artifact is not a pass or an API regression.
+- **Operator exercise:** repeat the workflows below on disposable data at 64 × 18 and a wider size. Check cancellation, an unreachable target, stale replies after switching profiles, terminal restoration and cleanup of owned processes only.
+- **Data safety:** verify reviewed targets, read-only exclusions, stale-edit refusal, ambiguous write outcomes, identity isolation and fresh-node restore. Identify unsupported transports and operational limits explicitly. Never treat development-mode backups as a production disaster-recovery plan.
+- **Sign-off:** link the two CI runs, list tested platforms and remaining risks, and obtain confirmation before starting the next feature phase. Shipping source to `main` and approving a production release are separate decisions.
+
 ## Initial release scope
 
 - Manage local and remote profiles, validate workspaces, switch targets without crossing output streams, and refuse free-form operations on read-only profiles.
@@ -27,6 +39,93 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 ## Workspace automation
 
 [Choose a group or mark individual targets](usage.md#workspace-automation), customize shortcuts and compare results. Preview every target before a CLI or GraphQL run. Verify that read-only profiles are skipped for writes, one offline node cannot hide successful results and no failed target is silently resubmitted.
+
+## Phase 2 plan
+
+**Planned, not shipped.** P0 is the first release priority, P1 follows its prerequisites, and P2 extends the stable interfaces. The numbers identify milestones, not a strict build order. Keep each workflow usable without unsupported server features. If DefraDB.rs lacks a signal, document the upstream requirement and show “unavailable” rather than estimating it from unrelated data.
+
+### 8. Developer experience · P0
+
+- Add a `Ctrl+P` command palette with fuzzy search, contextual actions and the user's effective shortcuts. Include themes, optional mouse navigation and keyboard equivalents.
+- **Acceptance:** find “replication” from any panel, open topology and return without losing focus or drafts. Show why an action is disabled. Palette, mouse and shortcuts must use the same target, read-only checks and confirmation path.
+
+### 9. Node observability · P0
+
+- Build a health dashboard with latency, availability, live server metrics, local process resource usage and filterable logs. Label source, sample time and stale data. Bound retention and allow monitoring to pause.
+- Add a compatibility inspector for HTTP routes, GraphQL features and CLI capabilities per profile. Use safe read probes, never trial writes. Export a previewable, sanitized diagnostic bundle for bug reports.
+- **Acceptance:** stop a node and distinguish lost contact from zero activity. Show which features are unavailable on the pinned release. Verify diagnostics exclude credentials, query variables, documents, private paths and raw logs by default.
+
+### 10. Visual replication debugger · P0
+
+- Extend the topology snapshot into an interactive graph of observed links, subscriptions and outbound replicators. Follow live replication events where available. Inspect a link, pause updates and compare bounded selections of document IDs and heads across nodes.
+- **Acceptance:** disconnect one of three peers, edit a document and distinguish confirmed divergence from missing or inaccessible data. Reconnect and show convergence only after reading matching heads. Label coverage; a sample is not a database-wide count.
+
+### 11. Schema studio · P0
+
+- Edit and validate GraphQL SDL, visualize collection relationships, compare schemas between profiles and manage indexes. Preview migrations, including Lens/WASM changes, and flag destructive or incompatible changes before submission.
+- **Acceptance:** compare two different schemas, preview an index and a migration, cancel without changing either node, then apply a supported change to one node and read back the resulting schema. Keep unsupported transformations explicit.
+
+### 12. Document studio · P0
+
+- Add structured create, read, update and delete forms alongside JSON editing. Navigate relations without losing the current page. Review bounded bulk operations with explicit IDs, fields and counts.
+- **Acceptance:** follow a relation and return, edit a row changed by another writer, and cancel a multi-document deletion. Report partial or unknown outcomes per document without replaying successful writes.
+
+### 13. Document time travel · P1
+
+- Render the Merkle DAG with genesis, branches, concurrent updates, merges and current heads. Inspect field-level CRDT changes, compare arbitrary historical states and explain how a value was resolved when evidence permits.
+- Inspect Merkle proofs and distinguish verified provenance from unverified or incomplete history. Restore supported values through a reviewed new commit, never by rewriting history.
+- **Acceptance:** compare two concurrent edits with their merge, identify the affected fields, detect a mismatched proof and restore one eligible field while preserving the original commits.
+
+### 14. Network playground · P1
+
+- Describe disposable clusters in a shareable scenario file: node count, topology, storage, schema, fixtures and seed. Start, partition, reconnect, reset and remove only the scenario's own resources. Export sanitized reproduction steps.
+- **Acceptance:** replay a five-node hub scenario with concurrent writes during a partition. Compare heads after reconnection, reproduce the scenario from its export and verify cleanup after interruption. A direct disconnect alone does not establish a partition.
+
+### 15. Security studio · P1
+
+- Extend named identities to signed GraphQL where supported. Add an identity-by-resource permission matrix, ACP policy and relationship editing, and an encryption inspector that shows configuration and access status without exposing keys.
+- **Acceptance:** compare the same protected read as two identities. Distinguish denial, hidden data and transport failure. Review policy changes with the acting identity and destination visible. Never silently downgrade a signed request to unsigned.
+
+### 16. Advanced query studio · P1
+
+- Profile queries and compare plans, timings and result differences across nodes. Inspect explicit transactions and pending changes; commit or discard on the original node under the original identity.
+- Add a vector search playground for embeddings, similarity scores and index behavior, plus a full-text debugger for BM25 ranking and available scoring details.
+- **Acceptance:** compare two query plans under the same inputs, inspect ranked results on a known fixture, discard one transaction and commit another. If a commit response is lost, inspect the transaction outcome rather than resubmitting.
+
+### 17. Import and export · P1
+
+- Support streaming CSV and JSON, field mapping, deterministic fixture generation, and selective document backup and restore. Preview validation failures, schema dependencies and destination conflicts before writing.
+- **Acceptance:** round-trip a selection into a fresh compatible node, including nulls, quoted fields and relations. Identify malformed rows, preserve existing files and report partial imports without claiming that document IDs are stable.
+
+### 18. Automation · P1
+
+- Expose headless commands, reusable workflows, scripting and CI integration with structured output, exit statuses and dry runs. Reuse interactive target selection, exclusions and write guards. Require explicit non-interactive approval for writes.
+- **Acceptance:** run a saved scenario without a terminal. Return machine-readable results for successful, offline and read-only profiles, a nonzero status for failures, and no writes on a dry run.
+
+### 19. Extensions · P2
+
+- Define versioned interfaces for opt-in custom commands, panels and configurable integrations. Show the executable and requested access before enabling an integration. Keep built-in workflows independent of extensions.
+- **Acceptance:** load a read-only panel and a custom command, reject an incompatible interface and disable a failing extension without losing the workspace. Never pass credentials or document data implicitly.
+
+### 20. Distribution · P0
+
+- Publish native Linux, macOS and Windows binaries through GitHub Releases with checksums, installation scripts, Cargo installation, Homebrew and AUR packages. Include the manuals and provide optional update notifications without automatic installation.
+- **Acceptance:** install, verify, upgrade and uninstall on clean systems. Reject a mismatched checksum, preserve existing configuration and allow offline startup without an update check.
+
+## Delivery order
+
+1. After the production checkpoint, start with **8** and run **20** and release engineering in parallel.
+2. Build **9 → 10** for replication evidence and **11 → 12 → 13** for document history. Prioritize the visual debugger and time travel over adding more command wrappers.
+3. Combine **10 and 13** in **14**. Build **15 and 16** on schema and document support, and **17** on document selection and restore safeguards.
+4. Expose tested workflows through **18**, then stabilize the extension contract for **19**. Gate 1.0 on the supported release scope and evidence below, not on a milestone count.
+
+## Release engineering
+
+- **Portability:** run Linux, macOS and Windows CI. Exercise terminal restoration, resizing, key input, path handling and process shutdown on each supported OS. Keep live server support distinct from client build support.
+- **Visual regressions:** capture deterministic terminal screenshots at minimum and wide sizes. Make the GIFs reproducible from disposable fixtures and actual keyboard sessions, with reduced-motion stills.
+- **Upgrades:** version configuration changes, test migration from older workspaces, preserve user settings and refuse unsupported newer formats without overwriting them.
+- **Performance:** track input latency, peak memory, network requests and subprocess concurrency with large collections and many nodes. Set regression budgets from measured baselines; keep paging and monitoring bounded.
+- **Supply chain:** audit dependencies, licenses and release inputs. Pin build tooling, verify checksums and publish provenance. Agree on an explicit project license and contribution guidelines before package publication.
 
 ## Release checks
 
