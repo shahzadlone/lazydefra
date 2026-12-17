@@ -50,6 +50,15 @@ Array of argument strings appended to \fBstart\fR for a managed node.
 Default empty. The add dialog supplies \fB\-\-no\-p2p\fR for new managed
 nodes. Use flags supported by the installed release. The selected node
 supplies \fB\-\-url\fR and \fB\-\-rootdir\fR; do not override them.
+.SH LOCAL HUB
+For current pinc builds, an optional \fB[hub]\fR table contains a dedicated
+absolute \fBrootdir\fR (or ~/ path) and a fixed UDP \fBport\fR from 1 to 65535.
+Start it explicitly with P then h. The open hub binds only to 127.0.0.1
+and accepts any local peer. DefraDB manages the hub key under its root.
+A managed node can include the exact argument \fB\-\-pinc\-hubs={hub}\fR
+in start_args to use the running hub at startup. Give every node a different
+pinc bind port. Release v0.20.0 uses libp2p and has no hub.
+Read-only profiles allow replication inspection but not replication changes.
 .SH EXAMPLE
 .nf
 binary = "defra"

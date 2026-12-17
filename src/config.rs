@@ -31,12 +31,22 @@ pub struct Node {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct Hub {
+    pub rootdir: PathBuf,
+    pub port: u16,
+}
+
+pub const LOCAL_HUB: &str = "--pinc-hubs={hub}";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default = "default_binary")]
     pub binary: String,
     #[serde(default = "default_refresh")]
     pub refresh_seconds: u64,
     pub nodes: Vec<Node>,
+    pub hub: Option<Hub>,
 }
 
 fn default_binary() -> String {
@@ -61,6 +71,20 @@ pub fn default_path() -> Result<PathBuf> {
     Ok(base.join("lazydefra/config.toml"))
 }
 
+fn expand_root(root: &mut PathBuf) -> Result<()> {
+    if let Ok(rest) = root.strip_prefix("~") {
+        *root = home()?.join(rest);
+    }
+    ensure!(
+        root.is_absolute()
+            && !root
+                .components()
+                .any(|c| c == std::path::Component::ParentDir),
+        "use an absolute rootdir without .."
+    );
+    Ok(())
+}
+
 fn parse(text: &str) -> Result<Config> {
     let mut config: Config = toml::from_str(text)?;
     ensure!(!config.binary.trim().is_empty(), "binary cannot be empty");
@@ -74,6 +98,11 @@ fn parse(text: &str) -> Result<Config> {
     );
     let mut names = std::collections::HashSet::new();
     let mut roots = std::collections::HashSet::new();
+    if let Some(hub) = &mut config.hub {
+        ensure!(hub.port != 0, "choose a fixed hub UDP port");
+        expand_root(&mut hub.rootdir)?;
+        roots.insert(hub.rootdir.clone());
+    }
     for node in &mut config.nodes {
         ensure!(
             !node.name.trim().is_empty() && !node.name.chars().any(char::is_control),
@@ -103,17 +132,22 @@ fn parse(text: &str) -> Result<Config> {
                 "{}: managed nodes need writable http://127.0.0.1:PORT or http://localhost:PORT",
                 node.name
             );
-            if let Ok(rest) = root.strip_prefix("~") {
-                *root = home()?.join(rest);
+            expand_root(root)?;
+            if node.start_args.iter().any(|arg| arg == LOCAL_HUB) {
+                ensure!(
+                    config.hub.is_some(),
+                    "{}: configure [hub] before using {LOCAL_HUB}",
+                    node.name
+                );
+                ensure!(
+                    !node
+                        .start_args
+                        .iter()
+                        .any(|a| matches!(a.as_str(), "--no-p2p" | "--no-p2p=true")),
+                    "{}: cannot join a hub with P2P disabled",
+                    node.name
+                );
             }
-            ensure!(
-                root.is_absolute()
-                    && !root
-                        .components()
-                        .any(|c| c == std::path::Component::ParentDir),
-                "{}: use an absolute rootdir without ..",
-                node.name
-            );
             ensure!(
                 roots.insert(root.clone()),
                 "duplicate rootdir: {}",
@@ -229,6 +263,22 @@ mod tests {
         assert!(w.add("gamma", "http://example.org", "", false).is_err());
         assert_eq!(fs::read_to_string(path)?, TEMPLATE);
         Ok(())
+    }
+
+    #[test]
+    fn hub_requires_separate_root_and_explicit_opt_in() {
+        let node = r#"[[nodes]]
+name="a"
+url="http://127.0.0.1:9281"
+rootdir="/tmp/a"
+start_args=["--pinc-hubs={hub}"]"#;
+        let hub = "[hub]\nrootdir='/tmp/hub'\nport=19270\n";
+        assert!(parse(node).is_err());
+        let valid = format!("{hub}{node}");
+        assert_eq!(parse(&valid).unwrap().hub.unwrap().port, 19270);
+        assert!(parse(&valid.replace("/tmp/hub", "/tmp/a")).is_err());
+        assert!(parse(&valid.replace("19270", "0")).is_err());
+        assert!(parse(&valid.replace("[\"--pinc", "[\"--no-p2p\", \"--pinc")).is_err());
     }
 
     #[test]

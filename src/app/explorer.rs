@@ -31,7 +31,7 @@ pub struct Explorer {
 }
 
 impl Explorer {
-    fn id(&self) -> Option<&str> {
+    pub(super) fn id(&self) -> Option<&str> {
         self.page.rows.get(self.selected)?["_docID"].as_str()
     }
 
@@ -197,6 +197,7 @@ impl App {
                     });
                 }
             }
+            Char('m') => self.open_lab_form(lab::Task::Compare),
             Char('e') => {
                 if self.node().readonly {
                     self.notice = "Read-only profile · editing disabled".into();

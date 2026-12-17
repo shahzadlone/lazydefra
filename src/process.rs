@@ -1,3 +1,6 @@
+pub mod hub;
+
+use std::ffi::OsStr;
 use std::net::SocketAddr;
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
@@ -87,9 +90,9 @@ pub fn command_args(node: &Node, input: &str) -> Result<Vec<String>> {
     Ok(command)
 }
 
-fn spawn<'a>(
+fn spawn(
     binary: &str,
-    args: impl IntoIterator<Item = &'a String>,
+    args: impl IntoIterator<Item = impl AsRef<OsStr>>,
 ) -> Result<(Child, ChildStdout, ChildStderr)> {
     let mut child = Command::new(binary)
         .args(args)
@@ -148,7 +151,17 @@ pub enum Event {
     Exited(String),
 }
 
-async fn log_lines(pipe: impl AsyncRead + Unpin, events: &mpsc::Sender<Event>) -> io::Result<()> {
+enum Stream {
+    Node,
+    HubStdout(u16),
+    HubLog,
+}
+
+async fn log_lines(
+    pipe: impl AsyncRead + Unpin,
+    events: &mpsc::Sender<Event>,
+    mut stream: Stream,
+) -> io::Result<()> {
     let mut reader = BufReader::new(pipe);
     let mut line = Vec::new();
     let mut discarding = false;
@@ -162,10 +175,26 @@ async fn log_lines(pipe: impl AsyncRead + Unpin, events: &mpsc::Sender<Event>) -
             return Ok(());
         }
         let truncated = count > LINE_LIMIT && !line.ends_with(b"\n");
-        // Backpressure from a busy TUI must not block the database on its pipes.
-        if !discarding && let Ok(slot) = events.try_reserve() {
+        // The hub prints one readiness ticket on stdout. Unlike ordinary logs
+        // it must survive a full queue. Match before stripping control bytes.
+        if !discarding
+            && let Stream::HubStdout(port) = stream
+            && let Ok(raw) = str::from_utf8(&line)
+            && let Some(ticket) = raw.lines().next().and_then(|line| hub::address(line, port))
+        {
+            if events.send(Event::Log(ticket)).await.is_err() {
+                return Ok(());
+            }
+            stream = Stream::HubLog;
+        } else if !discarding && let Ok(slot) = events.try_reserve() {
+            // Backpressure from a busy TUI must not block the database on its pipes.
             line.truncate(LINE_LIMIT);
-            let mut text = String::from_utf8_lossy(&line).into_owned();
+            let text = String::from_utf8_lossy(&line);
+            let mut text = match stream {
+                Stream::Node => text.into_owned(),
+                // No sanitized or stderr line may masquerade as a ticket.
+                _ => format!("hub: {text}"),
+            };
             text.retain(|ch| !ch.is_control() || ch == '\t');
             if truncated {
                 text.push_str(" [line truncated]");
@@ -193,18 +222,17 @@ async fn terminate(child: &mut Child) -> Result<ExitStatus> {
 }
 
 async fn supervise(
-    binary: &str,
-    node: &Node,
+    launch: impl FnOnce() -> Result<(Child, ChildStdout, ChildStderr)>,
+    hub_port: Option<u16>,
     events: &mpsc::Sender<Event>,
     mut stop: oneshot::Receiver<()>,
 ) -> Result<ExitStatus> {
-    let prefix = target(node, "start", &node.start_args)?;
     let slot = tokio::select! {
         biased;
         _ = &mut stop => bail!("Start cancelled"),
-        slot = events.reserve() => slot.context("Node event receiver closed")?,
+        slot = events.reserve() => slot.context("Process event receiver closed")?,
     };
-    let (mut child, stdout, stderr) = spawn(binary, prefix.iter().chain(&node.start_args))?;
+    let (mut child, stdout, stderr) = launch()?;
     slot.send(Event::Started);
     let wait = async {
         tokio::select! {
@@ -213,7 +241,16 @@ async fn supervise(
             _ = events.closed() => terminate(&mut child).await,
         }
     };
-    let logs = async { tokio::try_join!(log_lines(stdout, events), log_lines(stderr, events)) };
+    let (out, err) = match hub_port {
+        Some(port) => (Stream::HubStdout(port), Stream::HubLog),
+        None => (Stream::Node, Stream::Node),
+    };
+    let logs = async {
+        tokio::try_join!(
+            log_lines(stdout, events, out),
+            log_lines(stderr, events, err)
+        )
+    };
     tokio::pin!(logs, wait);
     tokio::select! {
         status = &mut wait => {
@@ -237,7 +274,11 @@ pub async fn manage(
     events: mpsc::Sender<Event>,
     stop: oneshot::Receiver<()>,
 ) {
-    let message = match supervise(binary, node, &events, stop).await {
+    let launch = || {
+        let prefix = target(node, "start", &node.start_args)?;
+        spawn(binary, prefix.iter().chain(&node.start_args))
+    };
+    let message = match supervise(launch, None, &events, stop).await {
         Ok(status) if status.success() => status.to_string(),
         Ok(status) => format!("{status}; see node logs"),
         Err(error) => format!("{error:#}"),

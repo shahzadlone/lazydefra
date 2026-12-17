@@ -1,4 +1,5 @@
 //! Opt-in contract suite. This starts its own disposable child, never a configured endpoint.
+mod replication;
 use super::*;
 use crate::process;
 use serde_json::json;
@@ -58,7 +59,8 @@ async fn defradb_contract() -> Result<()> {
     let _ = stop.send(());
     child.await?;
     logs.await?;
-    result
+    result?;
+    replication::exercise(&binary, &client, dir.path()).await
 }
 
 async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {

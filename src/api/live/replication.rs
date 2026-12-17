@@ -1,0 +1,164 @@
+use super::*;
+use crate::api::network::{self, Action::*};
+use std::path::Path;
+
+pub(super) async fn exercise(binary: &str, client: &Client, root: &Path) -> Result<()> {
+    let pinc = tokio::process::Command::new(binary)
+        .args(["hub", "--help"])
+        .output()
+        .await?
+        .status
+        .success();
+    let mut children = Vec::new();
+    let mut nodes = Vec::new();
+    let result = async {
+        for name in ["alpha", "beta", "gamma"] {
+            let address = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
+            let bind = if pinc {
+                "--pinc-bind-port=0"
+            } else {
+                "--p2paddr=/ip4/127.0.0.1/tcp/0"
+            };
+            let node = Node {
+                name: name.into(),
+                url: format!("http://{address}"),
+                rootdir: Some(root.join(name)),
+                readonly: false,
+                start_args: [
+                    bind,
+                    "--no-keyring",
+                    "--store=memory",
+                    "--development",
+                    "--log-level=error",
+                ]
+                .map(String::from)
+                .into(),
+            };
+            let (tx, mut events) = mpsc::channel(64);
+            let (stop, stopped) = oneshot::channel();
+            let server = node.clone();
+            let exe = binary.to_owned();
+            let task = tokio::spawn(async move {
+                let logs = async {
+                    while let Some(event) = events.recv().await {
+                        if let process::Event::Exited(reason) = event {
+                            eprintln!("{name}: {reason}");
+                        }
+                    }
+                };
+                tokio::join!(process::manage(&exe, &server, tx, stopped), logs);
+            });
+            children.push((stop, task));
+            time::timeout(Duration::from_secs(12), async {
+                loop {
+                    if network::addresses(client, &node)
+                        .await
+                        .is_ok_and(|a| !a.is_empty())
+                    {
+                        break;
+                    }
+                    time::sleep(Duration::from_millis(100)).await;
+                }
+            })
+            .await
+            .with_context(|| format!("{name} did not announce a P2P address"))?;
+            let args = process::command_args(&node, "collection add 'type Note { text: String }'")?;
+            process::run(binary, &args).await?;
+            nodes.push(node);
+        }
+        changes(client, &nodes).await
+    }
+    .await;
+    for (stop, task) in children {
+        let _ = stop.send(());
+        task.await?;
+    }
+    result
+}
+
+async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
+    let source = &nodes[0];
+    let mut peers = Vec::new();
+    for node in &nodes[1..] {
+        let address = network::addresses(client, node)
+            .await?
+            .into_iter()
+            .next()
+            .context("no address")?;
+        network::apply(client, source, Connect, &address, "")
+            .await
+            .context("connect")?;
+        network::apply(client, source, AddReplicator, &address, "Note")
+            .await
+            .context("add replicator")?;
+        peers.push(address);
+    }
+    let mut readonly = source.clone();
+    readonly.readonly = true;
+    ensure!(
+        network::apply(client, &readonly, Subscribe, "", "Note")
+            .await
+            .is_err(),
+        "read-only subscription accepted"
+    );
+    let links = topology::snapshot(client, nodes).await?;
+    ensure!(
+        links.contains("→ beta") && links.contains("→ gamma"),
+        "missing workspace links: {links}"
+    );
+    let added = query::run(
+        client,
+        source,
+        r#"mutation { add_Note(input:{text:"one"}) { _docID } }"#,
+        &json!({}),
+    )
+    .await?;
+    let data = query_data(serde_json::from_str(&added)?)?;
+    let id = data["add_Note"][0]["_docID"]
+        .as_str()
+        .context("missing note ID")?;
+    wait_heads(client, nodes, id, "Converged:").await?;
+    let gamma = &peers[1];
+    let peer = network::peer_id(gamma).context("invalid peer ticket")?;
+    network::apply(client, source, RemoveReplicator, peer, "Note")
+        .await
+        .context("remove replicator")?;
+    network::apply(client, source, Disconnect, gamma, "")
+        .await
+        .context("disconnect")?;
+    let before = edit::document(client, source, "Note", id).await?;
+    edit::apply(client, source, "Note", id, &before, &json!({"text":"two"})).await?;
+    wait_heads(client, nodes, id, "Diverged:").await?;
+    network::apply(client, source, Connect, gamma, "")
+        .await
+        .context("reconnect")?;
+    network::apply(client, source, AddReplicator, gamma, "Note")
+        .await
+        .context("resume replication")?;
+    wait_heads(client, nodes, id, "Converged:").await?;
+    let text = edit::document(client, &nodes[2], "Note", id).await?;
+    ensure!(text["text"] == "two", "gamma did not receive the update");
+    ensure!(
+        heads::compare(client, &[readonly, source.clone()], "Note", id)
+            .await?
+            .starts_with("Inconclusive:"),
+        "aliases counted as independent replicas"
+    );
+    Ok(())
+}
+
+async fn wait_heads(client: &Client, nodes: &[Node], id: &str, expected: &str) -> Result<()> {
+    let deadline = time::Instant::now() + Duration::from_secs(8);
+    loop {
+        let report = heads::compare(client, nodes, "Note", id).await?;
+        if report.starts_with(expected) {
+            eprintln!("{report}");
+            return Ok(());
+        }
+        ensure!(
+            time::Instant::now() < deadline,
+            "expected {expected}\n{report}"
+        );
+        time::sleep(Duration::from_millis(150)).await;
+    }
+}

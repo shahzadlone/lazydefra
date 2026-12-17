@@ -40,6 +40,8 @@ Expect **one executed test**, not zero filtered matches. [The contract](../src/a
 
 The query workspace also checks schema completion, a variable-bound query, `@explain` and a real subscription event. For stream failures, compare the `Accept: text/event-stream` negotiation, event names, JSON envelope and termination signal. Distinguish connection readiness from delivery of the first change; use a second request to create the change.
 
+The same contract starts three additional loopback processes with P2P enabled. It checks peer resolution, replicator changes, disconnect/reconnect and actual document heads before and after a write. Keep the release's libp2p addresses separate from current pinc tickets. Use the [manual lab](usage.md#replication-lab) for local hub lifecycle and topic behavior.
+
 ## Agent checklist for an upstream change
 
 1. **Classify the failure.** Save the LazyDefra SHA, server SHA, exact command and first failing operation. Check the release job independently. For a successful download followed by an early exit, inspect the startup log and run the matching executable's `--help`, `start --help` and `client --help`.
@@ -56,10 +58,11 @@ The query workspace also checks schema completion, a variable-bound query, `@exp
 | GraphQL variables, explain, introspection and SSE | `handlers/graphql/`, `handlers/delivery.rs`, `crates/engine/query` | `src/api/query.rs`, `src/api.rs`, `src/app/query.rs` |
 | Filters, paging, schema kinds, indexes and `_commits` | `crates/engine/query`, HTTP index handlers, upstream integration tests | `src/api/explore.rs` |
 | Single-document reads, patch semantics, CRDTs | `handlers/documents.rs`, `crates/engine/query/src/documents`, `crates/building-blocks/crdt` | `src/api/edit.rs`, `src/app/explorer.rs` |
+| Replication and document heads | `handlers/p2p/`, the query engine's `_commits`, `commands/hub.rs` | `src/api/network.rs`, `src/api/heads.rs`, `src/api/topology.rs`, `src/process/hub.rs`, `src/api/live/replication.rs` |
 | User interactions and node isolation | Compare live results and error cases | `src/app.rs`, `src/app/input.rs`, `src/ui.rs` |
 
 ## Maintaining the baseline
 
 When deliberately raising the minimum release, get the Linux amd64 archive URL and digest from the official GitHub release. Verify the archive, inspect its executable name, and record the build's `/api/v1/version` commit (or `/api/v0/version` on older builds). Update the tag, digest, expected SHA and extraction path together in the runner. Keep fixtures for any wire shapes that remain supported. Update this page and rerun both lanes.
 
-To rerun in GitHub, open **Actions → LazyDefra CI → Run workflow** on [Source Network](https://github.com/sourcenetwork/lazydefra/actions/workflows/ci.yml) or [the mirror](https://github.com/shahzadlone/lazydefra/actions/workflows/ci.yml). Each repository has its own Actions permissions and scheduled runs. These are integration checks, not a full spec diff: unexercised features such as authenticated access and live peer traffic need their own tests when touched.
+To rerun in GitHub, open **Actions → LazyDefra CI → Run workflow** on [Source Network](https://github.com/sourcenetwork/lazydefra/actions/workflows/ci.yml) or the [mirror](https://github.com/shahzadlone/lazydefra/actions/workflows/ci.yml). Each repository has its own Actions permissions and scheduled runs. These are integration checks, not a full spec diff: unexercised features such as remote transports and multi-hop delivery need their own tests when touched.

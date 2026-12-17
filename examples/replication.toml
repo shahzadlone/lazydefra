@@ -1,0 +1,26 @@
+# Disposable loopback lab for current DefraDB.rs (pinc), not v0.20.0.
+# Start the local hub with P h y, then start each node with s in Nodes.
+binary = "defradb"
+refresh_seconds = 3
+
+[hub]
+rootdir = "~/.local/share/lazydefra/lab/hub"
+port = 19270
+
+[[nodes]]
+name = "alpha"
+url = "http://127.0.0.1:19281"
+rootdir = "~/.local/share/lazydefra/lab/alpha"
+start_args = ["--pinc-bind-port=19271", "--pinc-hubs={hub}", "--no-keyring", "--development", "--store=memory"]
+
+[[nodes]]
+name = "beta"
+url = "http://127.0.0.1:19282"
+rootdir = "~/.local/share/lazydefra/lab/beta"
+start_args = ["--pinc-bind-port=19272", "--pinc-hubs={hub}", "--no-keyring", "--development", "--store=memory"]
+
+[[nodes]]
+name = "gamma"
+url = "http://127.0.0.1:19283"
+rootdir = "~/.local/share/lazydefra/lab/gamma"
+start_args = ["--pinc-bind-port=19273", "--pinc-hubs={hub}", "--no-keyring", "--development", "--store=memory"]

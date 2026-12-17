@@ -1,0 +1,21 @@
+# Disposable loopback lab for v0.20.0 (libp2p). No pinc hub.
+binary = "defra"
+refresh_seconds = 3
+
+[[nodes]]
+name = "alpha"
+url = "http://127.0.0.1:19281"
+rootdir = "~/.local/share/lazydefra/release/alpha"
+start_args = ["--p2paddr=/ip4/127.0.0.1/tcp/19271", "--no-keyring", "--development", "--store=memory"]
+
+[[nodes]]
+name = "beta"
+url = "http://127.0.0.1:19282"
+rootdir = "~/.local/share/lazydefra/release/beta"
+start_args = ["--p2paddr=/ip4/127.0.0.1/tcp/19272", "--no-keyring", "--development", "--store=memory"]
+
+[[nodes]]
+name = "gamma"
+url = "http://127.0.0.1:19283"
+rootdir = "~/.local/share/lazydefra/release/gamma"
+start_args = ["--p2paddr=/ip4/127.0.0.1/tcp/19273", "--no-keyring", "--development", "--store=memory"]

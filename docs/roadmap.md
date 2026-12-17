@@ -16,11 +16,14 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 [Edit multiline GraphQL](usage.md#query-workspace), complete schema names, supply JSON variables, inspect query plans and follow subscriptions. Save a named operation on one node and reopen it on a compatible node. Cancel a subscription with `x` and check that the original draft is still editable. The [live contract](compatibility.md) exercises variables, introspection, explain and subscription delivery.
 
+## Replication lab
+
+[Run a three-node lab](usage.md#replication-lab), manage a local pinc hub, connect and disconnect peers, subscribe to collections or documents and manage outbound replicators. Inspect live links separately from document heads. Disconnect one replica, change a document, reconnect and check the heads again; missing evidence must not produce a convergence claim.
+
 ## Next milestones (not shipped)
 
 | Milestone | User workflow | Acceptance criterion |
 | --- | --- | --- |
-| Replication lab | Manage hubs, peers, subscriptions and replicators; visualize topology | Run three isolated nodes, disconnect one, change data and compare document heads after reconnection. Distinguish unavailable evidence from confirmed convergence. |
 | Identity and operations | Choose keyring identities, inspect ACP, manage backups and storage | Show the acting identity and target at confirmation, test access with two identities, and restore a backup into a fresh node. |
 | Workspace automation | Group nodes, customize bindings, compare results and run reviewed actions across a selection | Preview every target, exclude read-only nodes from writes, and display per-node results without silently retrying failures. |
 

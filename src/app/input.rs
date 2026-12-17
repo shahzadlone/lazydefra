@@ -16,6 +16,7 @@ impl App {
                 }
                 return;
             }
+            Mode::Lab(lab::Dialog::Form(form)) => form.active(),
             Mode::Query(query::Dialog::Save(input)) | Mode::Command(input, _) => input,
             Mode::Explorer(ExplorerMode::Search(input) | ExplorerMode::Patch(input)) => input,
             Mode::Add { fields, index, .. } => &mut fields[*index],
@@ -44,6 +45,7 @@ impl App {
         match mode {
             Mode::Browse => return self.browse(key.code),
             Mode::Query(dialog) => self.query_key(dialog, key),
+            Mode::Lab(dialog) => self.lab_key(dialog, key),
             Mode::Explorer(dialog) => self.explorer_input(dialog, key),
             Mode::Help => (),
             Mode::Confirm(action) => match key.code {
@@ -135,7 +137,7 @@ impl App {
     }
 
     fn quit(&mut self) -> bool {
-        if self.states.iter().any(|s| s.running() || s.busy) {
+        if self.hub.running() || self.states.iter().any(|s| s.running() || s.busy) {
             self.mode = Mode::Confirm(Confirm::Quit);
             false
         } else {
@@ -151,6 +153,7 @@ impl App {
         match key {
             Char('q') => return self.quit(),
             Char('?') => self.mode = Mode::Help,
+            Char('P') => self.mode = Mode::Lab(lab::Dialog::Menu),
             Char(c @ '1'..='5') => self.panel = PANELS[c as usize - '1' as usize],
             Tab => self.panel = PANELS[(focus + 1) % PANELS.len()],
             BackTab => self.panel = PANELS[(focus + PANELS.len() - 1) % PANELS.len()],

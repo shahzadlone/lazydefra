@@ -2,6 +2,7 @@ mod explorer;
 use explorer::Output;
 pub use explorer::{Explorer, ExplorerMode, View};
 mod input;
+pub mod lab;
 pub mod query;
 
 use std::{collections::VecDeque, time::Instant};
@@ -47,6 +48,7 @@ pub enum Mode {
     Help,
     Command(Input, usize),
     Query(query::Dialog),
+    Lab(lab::Dialog),
     Add {
         fields: [Input; 3],
         index: usize,
@@ -60,6 +62,8 @@ pub enum Update {
     Lists(Result<Vec<Item>>, Option<Result<Vec<Item>>>),
     Output(Result<Output>, u128),
     Process(process::Event),
+    Hub(process::Event),
+    Resolved(u64, Result<String>),
     Schema(Result<api::Completions>),
     Subscription(u64, query::StreamEvent),
 }
@@ -149,6 +153,8 @@ pub struct App {
     pub panel: Panel,
     pub mode: Mode,
     pub notice: String,
+    pub hub: lab::Hub,
+    resolution: u64,
     tx: mpsc::Sender<Message>,
     client: reqwest::Client,
 }
@@ -182,6 +188,8 @@ impl App {
             panel: Panel::Nodes,
             mode: Mode::Browse,
             notice: String::new(),
+            hub: lab::Hub::default(),
+            resolution: 0,
             tx,
             client: api::client()?,
         })
@@ -247,7 +255,16 @@ impl App {
     }
 
     fn start(&mut self) {
-        let (tx, node, id) = (self.tx.clone(), self.node().clone(), self.state().id);
+        let (tx, mut node, id) = (self.tx.clone(), self.node().clone(), self.state().id);
+        for arg in &mut node.start_args {
+            if arg == crate::config::LOCAL_HUB {
+                let Some(ticket) = self.hub.address.as_deref() else {
+                    self.notice = "Start the workspace hub first · P then h".into();
+                    return;
+                };
+                *arg = format!("--pinc-hubs={ticket}");
+            }
+        }
         let binary = self.workspace.config.binary.clone();
         let (stop, stopped) = oneshot::channel();
         let (events, mut incoming) = mpsc::channel(64);
@@ -276,6 +293,7 @@ impl App {
             .states
             .iter_mut()
             .filter_map(|s| s.child.take())
+            .chain(self.hub.child.take())
             .collect();
         let tasks: Vec<_> = children
             .into_iter()
@@ -290,6 +308,11 @@ impl App {
     }
 
     pub fn receive(&mut self, Message(id, update): Message) {
+        if let Update::Hub(event) = update {
+            self.hub
+                .receive(event, self.workspace.config.hub.as_ref().unwrap().port);
+            return;
+        }
         let Some(index) = self.states.iter().position(|s| s.id == id) else {
             return;
         };
@@ -340,6 +363,8 @@ impl App {
                 state.complete(result);
                 state.scroll = (0, 0);
             }
+            Update::Hub(_) => unreachable!(),
+            Update::Resolved(token, result) => self.resolved(token, result),
             Update::Schema(result) => state.query.schema_received(result),
             Update::Subscription(token, event) => state.subscription_event(token, event),
             Update::Process(event) => match event {

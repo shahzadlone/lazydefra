@@ -80,6 +80,19 @@ Only last-write-wins fields can be replaced. The document is checked for
 changes before writing, not atomically locked. Compare the readback with
 the previous values. Escape reloads the page after a write attempt.
 .TP
+.B P
+Open the replication lab. Use t for topology, i for replication diagnostics
+and h for the workspace hub. Use c/d to connect/disconnect, s/u for collection
+subscriptions, +/\- for document subscriptions, y to sync a document and a/r to
+add/remove a collection replicator. Use @profile to resolve a peer or paste
+its address (ID for replicator removal). Tab between fields. Enter reviews,
+y submits once and n edits. Acknowledgement is not proof of delivery.
+.TP
+.B m
+In the lab or document explorer, compare document heads. Review every endpoint
+before sending the collection name and document ID. Missing evidence is not
+convergence. A matching sample does not establish database-wide consistency.
+.TP
 .B :
 Enter DefraDB client arguments, optionally prefixed with \fBclient\fR.
 For example, \fBcollection list\fR. Shell-style quoting is supported;

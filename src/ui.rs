@@ -3,6 +3,7 @@ use ratatui::{
     widgets::{Block, BorderType, Clear, List, ListItem, ListState, Paragraph, Wrap},
 };
 use tui_input::Input;
+mod lab;
 
 use crate::app::{App, Confirm, Explorer, ExplorerMode, Listing, Mode, Panel, View, query::Dialog};
 
@@ -189,12 +190,14 @@ pub fn draw(f: &mut Frame, app: &App) {
     let hints = match app.panel {
         Panel::Nodes => "a Add  d Remove  s Start/stop",
         Panel::Collections => "Enter Schema  v Documents  i Indexes",
-        Panel::Peers => "Enter Inspect peer",
+        Panel::Peers => "P Replication lab  Enter Peer",
         Panel::Detail => "j/k Scroll  h/l Pan  Home Reset",
         Panel::Activity => "j/k Select  Enter Inspect",
     };
     let hint = if !app.notice.is_empty() {
         app.notice.as_str().fg(WARN)
+    } else if matches!(app.mode, Mode::Lab(_)) {
+        " Esc Back  ·  Check the target before submitting".fg(ACCENT)
     } else if state.query.streaming() {
         " x Cancel and edit  1 Nodes  j/k Scroll  h/l Pan  q Quit".fg(WARN)
     } else if matches!(app.mode, Mode::Query(Dialog::Edit)) {
@@ -206,7 +209,7 @@ pub fn draw(f: &mut Frame, app: &App) {
     {
         match ex.view {
             View::Rows => {
-                " / Search  n/p Page  Enter Open  c Commits  i Indexes  r Reload  Esc Back"
+                " / Search  n/p Page  Enter Open  m Heads  c Commits  i Indexes  r Reload  Esc Back"
             }
             View::Document(_) if node.readonly => {
                 " Read only  c Commits  j/k Scroll  h/l Pan  Esc Back"
@@ -497,6 +500,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
     match &app.mode {
         Mode::Browse => (),
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
+        Mode::Lab(dialog) => lab::draw(f, app, area, dialog),
         Mode::Help => {
             let inner = modal(f, area, "LazyDefra · any key to close", 16);
             let help = [
@@ -513,7 +517,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                 ("g / x", "GraphQL workspace / cancel subscription"),
                 ("r", "Refresh node health, collections and peers"),
                 ("q", "Quit · stops managed children"),
-                ("Tags", "RO read only · M managed · PID running"),
+                ("P / m", "Replication lab / compare document heads"),
             ];
             f.render_widget(
                 Paragraph::new(

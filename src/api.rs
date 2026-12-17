@@ -1,8 +1,11 @@
 pub mod edit;
 pub mod explore;
+pub mod heads;
 #[cfg(test)]
 mod live;
+pub mod network;
 pub mod query;
+pub mod topology;
 
 use std::time::Duration;
 

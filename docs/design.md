@@ -38,6 +38,10 @@ The editor and input history belong to a profile, but explicit saves belong to t
 
 A subscription holds the node's foreground slot until cancellation, completion or failure. Only its most recent event is displayed. An acknowledgement limits each stream to one event waiting in the UI queue. Cancellation drops the transport and returns to the draft. A generation number prevents a queued event from an earlier stream replacing a newer result on the same node.
 
+## Replication evidence
+
+A hub is a workspace-owned process, not an HTTP profile. Its validated public loopback address can be substituted only at explicit node startup. Peers and replicators are observed separately: a connection does not prove that data was delivered. The topology labels a peer only when its transport ID maps to one profile. The document comparison samples the selected collection and document on each endpoint and treats missing evidence separately from different heads. No cross-node snapshot is implied.
+
 ## Design choices
 
 Keep the database out of the TUI process. This allows a single build to inspect multiple servers without linking a particular engine version. The cost is a version boundary: the HTTP adapter needs wire-format tests, and commands and start flags depend on the installed CLI. Prefer structured HTTP for new read views and explicit reviews for mutating actions. Never use a shell to interpret user input.

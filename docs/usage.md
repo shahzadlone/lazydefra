@@ -155,6 +155,36 @@ Filtering and ordering run on the server. LazyDefra asks for ten rows plus one l
 > [!IMPORTANT]
 > The pre-write comparison is not an atomic lock. Another writer can still change the document between requests. If the write outcome is unknown, readback fails or the result differs, reload and inspect the document and its commits before deciding whether to retry.
 
+## Replication lab
+
+Press <kbd>P</kbd> (uppercase) from any panel. The header identifies the node that will receive changes. The lab does not use the GraphQL subscription stream: it changes the node's own P2P configuration. Use <kbd>Tab</kbd> between fields, <kbd>Enter</kbd> to review, `y` to submit once, `n` to edit or Esc to leave. A peer field accepts a full address or `@beta` to resolve the first advertised address of the workspace profile `beta`. Check that the source can reach that address before approving it.
+
+| In the lab | Action |
+| --- | --- |
+| `t` / `i` | Show a workspace topology snapshot / inspect one node's addresses, peers, subscriptions, replicators and synchronization diagnostics. |
+| `h` | Review starting or stopping the workspace's loopback pinc hub. |
+| `c` / `d` | Connect / disconnect the selected node to or from a peer. Replicators may redial: remove the relevant replicator first. |
+| `s` / `u` | Subscribe / unsubscribe one collection by name. |
+| `+` / `-` | Subscribe / unsubscribe one document by ID. |
+| `y` | Request synchronization of a document by ID and collection name. |
+| `a` / `r` | Push one collection to a replicator / remove that collection from a replicator. Removal takes `@profile` or a peer **ID**, not a full address. |
+| `m` | Compare one document across workspace endpoints. From a document or row press `m` directly to fill in the ID and collection. |
+
+### Three-node walkthrough
+
+Use **one** of these isolated workspaces with its matching executable. The two transports cannot communicate. Both examples run in development mode with ephemeral keys and in-memory data. Keep these loopback ports free and use only disposable data.
+
+- **Current DefraDB.rs:** `lazydefra -c examples/replication.toml` uses [pinc](../examples/replication.toml). Start the hub with `P`, `h`, `y`, wait for **Ready**, then Esc. It admits any local peer. The CLI manages its persistent key under the hub root. Managed nodes with `--pinc-hubs={hub}` use its advertised address when started. Stopping the hub interrupts topics, not necessarily direct peer links.
+- **v0.20.0:** `lazydefra -c examples/replication-release.toml` uses [libp2p](../examples/replication-release.toml). This release has no `hub` command. Skip the hub step.
+
+1. Start `alpha`, `beta` and `gamma` with `s` in Nodes. On **each**, run `collection add 'type Note { text: String }'` via `:`. Press `r` to refresh.
+2. Select `alpha`. In `P` → `c`, enter `@beta`, review the resolved address and confirm. Repeat with `@gamma`. Check `P` → `t` for the observed links. In `P` → `a`, add each destination as a replicator for `Note`.
+3. On `alpha`, run `mutation { add_Note(input: {text: "one"}) { _docID text } }` via `g`, F5, `y`. Open `2`, `v`, select the row, then `m`, Enter, `y`. The comparison sends the ID and collection to **all** configured endpoints. Inspect the evidence before sharing identifiers across environments.
+4. On `alpha`, use `P` → `r` to remove `Note` from `@gamma`, then `P` → `d` to disconnect `@gamma`. Edit the document on `alpha` to `{"text":"two"}` in the [explorer](#edit-a-document). Compare again. A disconnected node with a different readable head is evidence of divergence. A stopped node is not.
+5. Reconnect `@gamma` and add its replicator again. Allow delivery, then repeat `m`. Check the document itself on `gamma` too. A successful configuration request alone does not prove delivery.
+
+`Converged` applies only to the sampled document heads, not the contents of an entire database. Missing, unreadable or incomplete evidence is not agreement. Topology arrows reflect independent active-peer reads, not guaranteed bidirectional reachability. Use `P` → `t` for a new snapshot. Quitting closes only owned processes.
+
 ## Keyboard map
 
 | Key | Action |
@@ -170,6 +200,7 @@ Filtering and ordering run on the server. LazyDefra asks for ten rows plus one l
 | <kbd>:</kbd> / <kbd>g</kbd> | Open the client command (↑ / ↓ history) or [GraphQL workspace](#query-workspace) (F7 history). |
 | <kbd>x</kbd> | Stop the selected node's live subscription and return to its draft. |
 | <kbd>r</kbd> | Reload the current page in the explorer. Elsewhere refresh all health checks and the selected node's collections and peers. |
+| <kbd>P</kbd> / <kbd>m</kbd> | [Replication lab](#replication-lab) / compare heads for an explorer document. |
 | <kbd>?</kbd> / <kbd>q</kbd> | Show help / quit. |
 
 ## Workspaces
