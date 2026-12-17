@@ -9,6 +9,9 @@ pub(super) async fn exercise(binary: &str, client: &Client, root: &Path) -> Resu
         .await?
         .status
         .success();
+    if pinc {
+        hub_readiness(binary, &root.join("hub")).await?;
+    }
     let mut children = Vec::new();
     let mut nodes = Vec::new();
     let result = async {
@@ -77,6 +80,39 @@ pub(super) async fn exercise(binary: &str, client: &Client, root: &Path) -> Resu
     result
 }
 
+async fn hub_readiness(binary: &str, root: &Path) -> Result<()> {
+    let port = std::net::UdpSocket::bind("127.0.0.1:0")?
+        .local_addr()?
+        .port();
+    let (events, mut rx) = mpsc::channel(16);
+    let (stop, stopped) = oneshot::channel();
+    let check = async {
+        let ready = time::timeout(Duration::from_secs(10), async {
+            while let Some(event) = rx.recv().await {
+                match event {
+                    process::Event::Log(line) if process::hub::address(&line, port).is_some() => {
+                        return Ok(());
+                    }
+                    process::Event::Exited(reason) => {
+                        bail!("Hub exited before readiness: {reason}")
+                    }
+                    _ => (),
+                }
+            }
+            bail!("Hub event stream closed before readiness")
+        })
+        .await;
+        let _ = stop.send(());
+        while rx.recv().await.is_some() {}
+        ready.context("Hub did not announce a usable loopback ticket")?
+    };
+    let (_, result) = tokio::join!(
+        process::hub::manage(binary, root, port, events, stopped),
+        check
+    );
+    result
+}
+
 async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
     let source = &nodes[0];
     let mut peers = Vec::new();
@@ -99,11 +135,18 @@ async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
             .is_err(),
         "read-only subscription accepted"
     );
-    let links = topology::snapshot(client, nodes).await?;
-    ensure!(
-        links.contains("→ beta") && links.contains("→ gamma"),
-        "missing workspace links: {links}"
-    );
+    let rows = topology::snapshot(client, nodes).await;
+    for (i, node) in nodes.iter().enumerate().skip(1) {
+        ensure!(
+            rows[0]
+                .links
+                .iter()
+                .any(|link| link.owner == topology::Owner::Profile(i) && link.active && !link.push),
+            "missing initial link to {}: {:?}",
+            node.name,
+            rows[0]
+        );
+    }
     let added = query::run(
         client,
         source,
@@ -123,6 +166,18 @@ async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
             .await
             .context("add replicator")?;
         wait_heads(client, &nodes[..i + 2], id, "Converged:").await?;
+    }
+    let rows = topology::snapshot(client, nodes).await;
+    for (i, node) in nodes.iter().enumerate().skip(1) {
+        ensure!(
+            rows[0]
+                .links
+                .iter()
+                .any(|link| link.owner == topology::Owner::Profile(i) && link.push),
+            "missing push target {}: {:?}",
+            node.name,
+            rows[0]
+        );
     }
     let gamma = &peers[1];
     let peer = network::peer_id(gamma).context("invalid peer ticket")?;

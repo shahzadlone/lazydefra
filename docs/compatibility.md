@@ -40,7 +40,7 @@ Expect **one executed test**, not zero filtered matches. [The contract](../src/a
 
 The query workspace also checks schema completion, a variable-bound query, `@explain` and a real subscription event. For stream failures, compare the `Accept: text/event-stream` negotiation, event names, JSON envelope and termination signal. Distinguish connection readiness from delivery of the first change; use a second request to create the change.
 
-The same contract starts three additional loopback processes with P2P enabled. It checks peer resolution, replicator changes, disconnect/reconnect and actual document heads before and after a write. Keep the release's libp2p addresses separate from current pinc tickets. Use the [manual lab](usage.md#replication-lab) for local hub lifecycle and topic behavior.
+The same contract starts three additional loopback processes with P2P enabled. It checks peer resolution, the network map before and after adding replicators, disconnect/reconnect and actual document heads before and after a write. With a pinc CLI it also starts and stops a hub and checks the advertised loopback ticket. Keep libp2p addresses separate from pinc tickets. Preserve the algorithm tag on newer pinc IDs (`04.` followed by 64 hex digits); older builds use bare hex. Check `crates/database/pinc/src/addr.rs` and `commands/hub.rs` together. Use the [manual lab](usage.md#replication-lab) for topic behavior.
 
 ## Agent checklist for an upstream change
 
@@ -64,6 +64,13 @@ The same contract starts three additional loopback processes with P2P enabled. I
 ### Identity and backup checks
 
 On Unix the live contract uses an isolated file keyring and local document ACP. A protected row must be visible to its creator and absent for a second alias. Check `commands/client/acp/`, `collection describe` and `storage stats` when changing `src/process/operations.rs`. Current v1 builds also exercise policy bindings and storage. For `src/process/backup.rs`, compare `commands/client/backup.rs` and `handlers/backup.rs`: export documents, prevent overwrites and restore the reviewed snapshot into matching schemas on a second server. Verify field values, not stable IDs. Do not log payloads or use a personal keyring to reproduce failures.
+
+## Release checkpoint
+
+1. Update the package version, manual headers and [install commands](../README.md#install) together. Build the Linux archive with `bash scripts/package.sh v0.1.0`, substituting the package tag. The script verifies the extracted binary, starter workspace and examples. Test the installed TUI and render both manuals.
+2. Run `cargo audit --deny warnings` against the current RustSec database and the locked dependency graph. CI also runs this check daily. Resolve findings before tagging. Never skip the live contract because an upstream artifact was cancelled: test a newly resolved head and record the SHA that actually ran.
+3. Require successful push CI on the same LazyDefra commit on both repositories. Create an annotated version tag on that commit with the exact pinned and upstream DefraDB.rs commit IDs, test scope, installation link and known limits. Push the same tag to both destinations without moving an existing tag.
+4. The [release workflow](../.github/workflows/release.yml) checks the tagged commit's `main` CI result, builds on Ubuntu 24.04 and publishes the tag notes, Linux x86-64 archive and `SHA256SUMS`. Check each repository's release independently and verify the downloaded archive before announcing it.
 
 ## Maintaining the baseline
 

@@ -1,53 +1,178 @@
 use super::*;
 use futures_util::{StreamExt, stream};
-use std::{collections::HashMap, fmt::Write};
+use std::collections::{BTreeMap, HashMap};
 
-// Map an observed connection only when its transport ID has one owner.
-// A profile can be an alias, and an unknown peer need not be in the workspace.
-pub async fn snapshot(client: &Client, nodes: &[Node]) -> Result<String> {
-    let rows = stream::iter(0..nodes.len())
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Default)]
+pub enum Owner {
+    #[default]
+    External,
+    Profile(usize),
+    Ambiguous,
+}
+
+#[derive(Debug)]
+pub struct Link {
+    pub id: String,
+    pub owner: Owner,
+    pub active: bool,
+    pub push: bool,
+    pub observers: usize,
+}
+
+#[derive(Debug)]
+pub struct Profile {
+    pub addresses: Result<Vec<String>>,
+    pub active_error: Option<String>,
+    pub push_error: Option<String>,
+    pub links: Vec<Link>,
+}
+
+async fn replicators(client: &Client, node: &Node) -> Result<Vec<String>> {
+    let data = network::read(client, node, "replicators").await?;
+    data.as_array()
+        .context("Expected replicator list")?
+        .iter()
+        .map(|row| {
+            let id = row["ID"].as_str().context("Missing replicator ID")?;
+            ensure!(network::peer_id(id) == Some(id), "Invalid replicator ID");
+            Ok(id.to_owned())
+        })
+        .collect()
+}
+
+// Keep every source independent. A failed list read isn't an empty list, and
+// a configured push target isn't necessarily a connected peer.
+fn profile(
+    addresses: Result<Vec<String>>,
+    active: Result<Vec<Item>>,
+    push: Result<Vec<String>>,
+) -> Profile {
+    let mut edges = BTreeMap::<String, (bool, bool)>::new();
+    let active_error = match active {
+        Ok(items) => {
+            for item in items {
+                let id = match network::peer_id(&item.name) {
+                    Some(id) if id != item.name => id.to_owned(),
+                    _ => item.name,
+                };
+                edges.entry(id).or_default().0 = true;
+            }
+            None
+        }
+        Err(error) => Some(format!("{error:#}")),
+    };
+    let push_error = match push {
+        Ok(ids) => {
+            for id in ids {
+                edges.entry(id).or_default().1 = true;
+            }
+            None
+        }
+        Err(error) => Some(format!("{error:#}")),
+    };
+    let links = edges
+        .into_iter()
+        .map(|(id, (active, push))| Link {
+            id,
+            active,
+            push,
+            owner: Owner::External,
+            observers: 0,
+        })
+        .collect();
+    Profile {
+        addresses,
+        active_error,
+        push_error,
+        links,
+    }
+}
+
+fn resolve(rows: &mut [Profile]) {
+    let mut owners = HashMap::new();
+    let mut observers = HashMap::new();
+    for (index, row) in rows.iter().enumerate() {
+        if let Ok(addresses) = &row.addresses {
+            for id in addresses.iter().filter_map(|s| network::peer_id(s)) {
+                let owner = owners.entry(id.to_owned()).or_insert(Owner::Profile(index));
+                if *owner != Owner::Profile(index) {
+                    *owner = Owner::Ambiguous;
+                }
+            }
+        }
+        for link in &row.links {
+            if link.active {
+                *observers.entry(link.id.clone()).or_insert(0) += 1;
+            }
+        }
+    }
+    for row in rows {
+        for link in &mut row.links {
+            link.owner = owners.get(&link.id).copied().unwrap_or_default();
+            link.observers = observers.get(&link.id).copied().unwrap_or_default();
+        }
+        row.links.sort_by_key(|link| match link.owner {
+            Owner::Profile(i) => i,
+            _ => usize::MAX,
+        });
+    }
+}
+
+pub async fn snapshot(client: &Client, nodes: &[Node]) -> Vec<Profile> {
+    let mut rows = stream::iter(0..nodes.len())
         .map(|index| async move {
             let node = &nodes[index];
-            tokio::join!(network::addresses(client, node), peers(client, node))
+            let (addresses, active, push) = tokio::join!(
+                network::addresses(client, node),
+                peers(client, node),
+                replicators(client, node)
+            );
+            profile(addresses, active, push)
         })
         .buffered(4)
         .collect::<Vec<_>>()
         .await;
-    let mut owners = HashMap::new();
-    for (node, (addresses, _)) in nodes.iter().zip(&rows) {
-        if let Ok(addresses) = addresses {
-            for id in addresses.iter().filter_map(|s| network::peer_id(s)) {
-                let name = node.name.as_str();
-                let owner = owners.entry(id).or_insert(name);
-                if *owner != name {
-                    *owner = "multiple profiles";
-                }
-            }
-        }
+    resolve(&mut rows);
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn aliases_and_duplicate_routes_cannot_invent_links_or_owners() {
+        let peer = |name: &str| Item {
+            name: name.into(),
+            detail: String::new(),
+        };
+        let mut rows = [
+            profile(
+                Ok(vec!["a".into()]),
+                Ok(vec![peer("b"), peer("b@127.0.0.1:42")]),
+                Ok(vec!["b".into(), "offline".into()]),
+            ),
+            profile(
+                Ok(vec!["b".into(), "b@127.0.0.1:42".into()]),
+                Ok(vec![peer("a")]),
+                Err(anyhow::anyhow!("denied")),
+            ),
+            profile(Ok(vec!["b".into()]), Ok(vec![peer("a")]), Ok(vec![])),
+            profile(
+                Err(anyhow::anyhow!("offline")),
+                Err(anyhow::anyhow!("timeout")),
+                Ok(vec!["a".into()]),
+            ),
+        ];
+        resolve(&mut rows);
+        let [b, offline] = rows[0].links.as_slice() else {
+            panic!("expected two distinct peers")
+        };
+        assert_eq!(b.owner, Owner::Ambiguous);
+        assert!(b.active && b.push && b.observers == 1);
+        assert!(offline.push && !offline.active && offline.owner == Owner::External);
+        assert_eq!(rows[1].links[0].owner, Owner::Profile(0));
+        assert_eq!(rows[1].links[0].observers, 2);
+        assert!(rows[1].push_error.is_some() && rows[3].active_error.is_some());
     }
-    let mut text = String::from("Active links · observed per node, not proof of sync\n");
-    for (node, (addresses, links)) in nodes.iter().zip(&rows) {
-        writeln!(text, "\n● {} · {}", node.name, node.url)?;
-        match links {
-            Err(error) => writeln!(text, "  └─ Unavailable: {error:#}")?,
-            Ok(links) if links.is_empty() => writeln!(text, "  └─ No active peers")?,
-            Ok(links) => {
-                for link in links {
-                    let id = network::peer_id(&link.name).unwrap_or(&link.name);
-                    let name = owners.get(id).copied().unwrap_or("unmapped");
-                    writeln!(text, "  ├─→ {name} · {id}")?;
-                }
-            }
-        }
-        match addresses {
-            Ok(values) if values.is_empty() => writeln!(text, "  Address unavailable")?,
-            Ok(values) => {
-                for address in values {
-                    writeln!(text, "  {address}")?;
-                }
-            }
-            Err(error) => writeln!(text, "  Address unavailable: {error:#}")?,
-        }
-    }
-    Ok(text)
 }

@@ -42,6 +42,8 @@ A subscription holds the node's foreground slot until cancellation, completion o
 
 A hub is a workspace-owned process, not an HTTP profile. Its validated public loopback address can be substituted only at explicit node startup. Peers and replicators are observed separately: a connection does not prove that data was delivered. The topology labels a peer only when its transport ID maps to one profile. The document comparison samples the selected collection and document on each endpoint and treats missing evidence separately from different heads. No cross-node snapshot is implied.
 
+The [topology map](usage.md#explore-the-network-map) uses independent observations of peers and push targets, with the focused profile at the root. It keeps the command target fixed. One cancellable snapshot runs at a time; a generation check discards late responses. Refresh preserves the selected transport ID when possible. Peer routes are deduplicated before counting reporting profiles.
+
 ## Workspace actions
 
 The selector builds a fixed plan in workspace order. Only eligible rows receive jobs. Each uses its own profile ID, CLI arguments or the common unsigned GraphQL operation. Pending rows occupy their profile's foreground slot until completion, even after closing the results view. Errors never count toward agreement. A run is not a distributed transaction; if interrupted, inspect each target before running another write.

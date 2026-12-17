@@ -106,6 +106,7 @@ impl Form {
 
 pub enum Dialog {
     Menu,
+    Map(Box<topology::Map>),
     Hub(bool),
     Form(Form),
     Resolving(Form),
@@ -209,13 +210,7 @@ impl App {
                     self.mode = Mode::Lab(Dialog::Hub(!self.hub.running()));
                 }
             }
-            Char('t') => {
-                let nodes = self.workspace.config.nodes.clone();
-                self.mode = Mode::Browse;
-                self.execute("Topology".into(), async move {
-                    api::topology::snapshot(&client, &nodes).await
-                });
-            }
+            Char('t') => self.open_map(),
             Char('i') => {
                 let node = self.node().clone();
                 self.mode = Mode::Browse;
@@ -246,6 +241,7 @@ impl App {
     pub(super) fn lab_key(&mut self, dialog: Dialog, key: KeyEvent) {
         let next = match dialog {
             Dialog::Menu => return self.lab_menu(key.code),
+            Dialog::Map(map) => return self.map_key(map, key.code),
             Dialog::Hub(start) => match key.code {
                 Char('y') => {
                     self.hub_action(start);

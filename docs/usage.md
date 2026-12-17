@@ -161,7 +161,7 @@ Press <kbd>P</kbd> (uppercase) from any panel. The header identifies the node th
 
 | In the lab | Action |
 | --- | --- |
-| `t` / `i` | Show a workspace topology snapshot / inspect one node's addresses, peers, subscriptions, replicators and synchronization diagnostics. |
+| `t` / `i` | Open the interactive workspace map / inspect one node's addresses, peers, subscriptions, replicators and synchronization diagnostics. |
 | `h` | Review starting or stopping the workspace's loopback pinc hub. |
 | `c` / `d` | Connect / disconnect the selected node to or from a peer. Replicators may redial: remove the relevant replicator first. |
 | `s` / `u` | Subscribe / unsubscribe one collection by name. |
@@ -169,6 +169,19 @@ Press <kbd>P</kbd> (uppercase) from any panel. The header identifies the node th
 | `y` | Request synchronization of a document by ID and collection name. |
 | `a` / `r` | Push one collection to a replicator / remove that collection from a replicator. Removal takes `@profile` or a peer **ID**, not a full address. |
 | `m` | Compare one document across workspace endpoints. From a document or row press `m` directly to fill in the ID and collection. |
+
+### Explore the network map
+
+Press `P`, then `t`. LazyDefra reads addresses, active peers and configured replicators from **all workspace endpoints** while the map is open. It does not join the network. The focused profile can change without changing your command target.
+
+[Watch the map in action](assets/topology.gif) · [Still image](assets/topology.png) · Recorded with three local pinc nodes on [DefraDB.rs `7b0ecb2`](https://github.com/sourcenetwork/defradb.rs/commit/7b0ecb29738776afe9de9540415dc97756d99560). In this example `alpha` is connected to `beta` and `gamma`, but only pushes to `beta`.
+
+- **Tab / Shift-Tab** or **← / →** cycles through profiles, including isolated or unavailable ones. Wider terminals also show a profile list.
+- **j / k** selects a peer. Page Up/Down moves ten, Home/End jumps. **Enter** follows a uniquely identified profile; unknown or ambiguous peers open details instead.
+- **i** freezes the evidence for inspection: full peer ID, source addresses and read errors. Scroll with `j`/`k`, then Esc to return.
+- **p** pauses or resumes snapshots; **r** refreshes once, even when paused. Automatic refresh follows `refresh_seconds`, skipping overlapping requests. **Esc** closes the map and cancels outstanding reads.
+
+**ACTIVE** means the focused node listed that peer. **PUSH** means an outbound replicator was configured, even if there is no active link. `?` means that list was unavailable, not empty. “Seen ×N” counts reporting profiles, not independent nodes. Peers with multiple advertised routes appear once. Neither an arrow nor a push target proves replication; compare document heads with `m`.
 
 ### Three-node walkthrough
 
@@ -183,7 +196,7 @@ Use **one** of these isolated workspaces with its matching executable. The two t
 4. On `alpha`, use `P` → `r` to remove `Note` from `@gamma`, then `P` → `d` to disconnect `@gamma`. Edit the document on `alpha` to `{"text":"two"}` in the [explorer](#edit-a-document). Compare again. A disconnected node with a different readable head is evidence of divergence. A stopped node is not.
 5. Reconnect `@gamma` and add its replicator again. Allow delivery, then repeat `m`. Check the document itself on `gamma` too. A successful configuration request alone does not prove delivery.
 
-`Converged` applies only to the sampled document heads, not the contents of an entire database. Missing, unreadable or incomplete evidence is not agreement. Topology arrows reflect independent active-peer reads, not guaranteed bidirectional reachability. Use `P` → `t` for a new snapshot. Quitting closes only owned processes.
+`Converged` applies only to the sampled document heads, not the contents of an entire database. Missing, unreadable or incomplete evidence is not agreement. The [network map](#explore-the-network-map) shows one profile's observations at a time, not guaranteed bidirectional reachability. Quitting closes only owned processes.
 
 ## Identity and operations
 

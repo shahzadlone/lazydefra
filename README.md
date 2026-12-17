@@ -32,17 +32,52 @@
 
 ## Install
 
-You'll need [stable Rust](https://rustup.rs/) and a UTF-8 terminal at least 64 columns wide and 18 rows tall.
+Use a UTF-8 terminal at least 64 columns wide and 18 rows tall. Choose **one** installation method. [Release notes](https://github.com/sourcenetwork/lazydefra/releases) list the exact DefraDB.rs revisions tested with each release.
+
+### Linux x86-64 binary
+
+For glibc systems compatible with Ubuntu 24.04, download and verify the archive in a new directory. No Rust toolchain is needed.
 
 ```sh
-git clone https://github.com/sourcenetwork/lazydefra.git
-cd lazydefra
-cargo install --locked --path .
+(
+  set -eu
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  cd "$work"
+  tag=v0.1.0
+  base="https://github.com/sourcenetwork/lazydefra/releases/download/$tag"
+  archive="lazydefra-$tag-x86_64-unknown-linux-gnu.tar.gz"
+  curl -fsSLO "$base/$archive"
+  curl -fsSLO "$base/SHA256SUMS"
+  sha256sum -c SHA256SUMS
+  tar -xzf "$archive"
+  install -Dm755 lazydefra "$HOME/.local/bin/lazydefra"
+  install -Dm644 man/lazydefra.1 "$HOME/.local/share/man/man1/lazydefra.1"
+  install -Dm644 man/lazydefra.5 "$HOME/.local/share/man/man5/lazydefra.5"
+)
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+### Build from source
+
+With Git and [stable Rust](https://rustup.rs/), install the tagged version directly:
+
+```sh
+cargo install --locked --git https://github.com/sourcenetwork/lazydefra.git --tag v0.1.0 lazydefra
+```
+
+For an existing development checkout, use `cargo install --locked --path .` instead. Ensure the Cargo installation directory (normally `~/.cargo/bin`) is on `PATH`. Clone the repository for the [example workspaces](examples/).
+
+### First launch and upgrades
+
+```sh
+lazydefra --version
 lazydefra --init
+lazydefra --check
 lazydefra
 ```
 
-`--init` creates a starter configuration once. After that, just run `lazydefra`.
+`--init` creates a starter configuration once. **Upgrading?** Repeat your install method with the new tag, skip `--init` and run `--check` on your existing workspace. The separate DefraDB.rs CLI is required only for managed processes and CLI actions. Set `binary = "defra"` for v0.20.0 or `binary = "defradb"` for current builds in your [workspace](docs/usage.md#workspaces).
 
 | Where are your nodes? | Start here |
 | :--- | :--- |
@@ -82,7 +117,14 @@ Press <kbd>I</kbd> to select a named CLI identity, compare access, inspect stora
 
 ### Follow a document across three nodes
 
-Press <kbd>P</kbd> to see peer links and manage subscriptions and replicators. Disconnect a replica, edit a document and press <kbd>m</kbd> in the explorer to compare its heads. [Try the replication lab](docs/usage.md#replication-lab) with [current pinc](examples/replication.toml) or [v0.20.0 libp2p](examples/replication-release.toml).
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/topology.png">
+  <img src="docs/assets/topology.gif" width="100%" alt="Alpha sees two peers but pushes only to beta. Follow gamma and inspect its peer ID without changing the command target.">
+</picture>
+
+Press <kbd>P</kbd> then <kbd>t</kbd> to [explore the network map](docs/usage.md#explore-the-network-map). Follow a peer with <kbd>Enter</kbd> or pause the map with <kbd>p</kbd>. Disconnect a replica, edit a document and press <kbd>m</kbd> in the explorer to compare its heads. [Try the replication lab](docs/usage.md#replication-lab) with [current pinc](examples/replication.toml) or [v0.20.0 libp2p](examples/replication-release.toml).
+
+The topology view takes inspiration from [Edjroz's Meshscope](https://github.com/edjroz/meshscope). LazyDefra observes existing Rust nodes over HTTP rather than joining the mesh.
 
 ## See the workspace at rest
 

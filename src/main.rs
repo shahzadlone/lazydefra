@@ -96,7 +96,10 @@ async fn run(
                 dirty = false;
                 continue;
             }
-            _ = refresh.tick() => app.probe(),
+            _ = refresh.tick() => {
+                app.probe();
+                app.refresh_map(false);
+            },
             Some(msg) = rx.recv() => app.receive(msg),
             event = events.next() => match event.transpose()? {
                 Some(Event::Key(k)) if k.kind == KeyEventKind::Press => if app.key(k) { break; },

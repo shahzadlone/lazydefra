@@ -108,6 +108,14 @@ add/remove a collection replicator. Use @profile to resolve a peer or paste
 its address (ID for replicator removal). Tab between fields. Enter reviews,
 y submits once and n edits. Acknowledgement is not proof of delivery.
 .TP
+.B P t
+Explore the network map. Tab cycles profiles without retargeting commands.
+Use j/k to select a peer, Enter to follow a unique profile, i for frozen
+evidence, p to pause or resume, r to refresh once and Escape to return.
+The map reads all workspace profiles at the health interval while open.
+ACTIVE marks an observed peer; PUSH marks a configured replicator.
+Neither proves delivery. A question mark means unavailable evidence.
+.TP
 .B m
 In the lab or document explorer, compare document heads. Review every endpoint
 before sending the collection name and document ID. Missing evidence is not

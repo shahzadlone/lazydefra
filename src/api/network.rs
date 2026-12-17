@@ -16,8 +16,22 @@ pub enum Action {
     RemoveReplicator,
 }
 
+// Pinc advertises legacy keys as hex and newer identities as tag.hex.
+// The algorithm tag is part of the identity, not a routing prefix.
+pub(crate) fn pinc_id(id: &str) -> bool {
+    let hex = |s: &str| s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    let key = match id.split_once('.') {
+        Some((tag, key)) if tag.len() == 2 && hex(tag) => key,
+        Some(_) => return false,
+        None => id,
+    };
+    key.len() == 64 && hex(key)
+}
+
 fn raw_id(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 128 && id.bytes().all(|b| b.is_ascii_alphanumeric())
+    !id.is_empty()
+        && id.len() <= 128
+        && (id.bytes().all(|b| b.is_ascii_alphanumeric()) || pinc_id(id))
 }
 
 fn ticket(address: &str) -> bool {
@@ -61,6 +75,7 @@ fn address_valid(address: &str) -> bool {
         // Without a route or scheme, accept the base32 and hex endpoint forms.
         id != address
             || id.len() == 52
+            || pinc_id(id)
             || (id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit()))
     })
 }
@@ -192,7 +207,7 @@ pub async fn apply(
     ))
 }
 
-async fn read(client: &Client, node: &Node, path: &str) -> Result<Value> {
+pub(super) async fn read(client: &Client, node: &Node, path: &str) -> Result<Value> {
     json(client.get(url(node, path)).send().await?).await
 }
 
@@ -288,6 +303,25 @@ mod tests {
         assert!(validate(Action::RemoveReplicator, &direct, "Book").is_err());
         assert!(validate(Action::Connect, &format!("{ID}@127.0.0.1:70000"), "").is_err());
         assert!(validate(Action::Disconnect, "/ip4/127.0.0.1/tcp/9/p2p/id\n", "").is_err());
+    }
+
+    #[test]
+    fn tagged_pinc_ids_survive_resolution_and_replicator_removal() {
+        let id = format!("04.{ID}");
+        let address = format!("pinc://{id}@127.0.0.1:9000,[::1]:9001");
+        assert_eq!(peer_id(&address), Some(id.as_str()));
+        assert!(validate(Action::Connect, &id, "").is_ok());
+        assert!(validate(Action::AddReplicator, &address, "Book").is_ok());
+        assert!(validate(Action::RemoveReplicator, &id, "Book").is_ok());
+        assert!(validate(Action::RemoveReplicator, &address, "Book").is_err());
+        for bad in [
+            format!("4.{ID}"),
+            format!("zz.{ID}"),
+            format!("04.{ID}0"),
+            format!("04.04.{ID}"),
+        ] {
+            assert!(peer_id(&bad).is_none());
+        }
     }
 
     #[test]

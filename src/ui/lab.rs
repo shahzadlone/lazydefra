@@ -3,6 +3,7 @@ use crate::app::lab::Dialog;
 
 pub(super) fn draw(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
     match dialog {
+        Dialog::Map(_) => unreachable!("topology uses the full terminal"),
         Dialog::Menu => {
             let inner = modal(f, area, "Replication lab", 16);
             let hub = if app.workspace.config.hub.is_none() {
@@ -23,7 +24,7 @@ pub(super) fn draw(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
                     }),
                 ),
                 Line::default(),
-                field("t / i", "Topology / node replication status"),
+                field("t / i", "Live topology map / node replication status"),
                 field("m", "Compare document heads across profiles"),
                 field("h", "Start / stop local pinc hub"),
                 Line::default(),

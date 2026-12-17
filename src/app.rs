@@ -6,6 +6,7 @@ mod input;
 pub mod lab;
 pub mod operations;
 pub mod query;
+pub mod topology;
 
 use std::{collections::VecDeque, time::Instant};
 
@@ -73,6 +74,7 @@ pub enum Update {
     Hub(process::Event),
     Batch(Result<String>),
     Resolved(u64, Result<String>),
+    Topology(u64, Vec<api::topology::Profile>),
     Prepared(u64, Option<String>, Result<operations::Prepared>),
     Schema(Result<api::Completions>),
     Subscription(u64, query::StreamEvent),
@@ -393,6 +395,7 @@ impl App {
                 self.batch.complete(id, result);
             }
             Update::Resolved(token, result) => self.resolved(token, result),
+            Update::Topology(token, rows) => self.map_received(token, rows),
             Update::Prepared(token, path, result) => self.prepared(token, path, result),
             Update::Schema(result) => state.query.schema_received(result),
             Update::Subscription(token, event) => state.subscription_event(token, event),

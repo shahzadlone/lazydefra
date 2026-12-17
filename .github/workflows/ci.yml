@@ -34,6 +34,23 @@ jobs:
             cargo run --locked -- -c "$workspace" --check
           done
 
+  audit:
+    name: RustSec dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Cargo.lock against current advisories and yanks
+        run: |
+          set -euo pipefail
+          tool=cargo-audit-x86_64-unknown-linux-gnu-v0.23.0
+          curl -fsSL "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/$tool.tgz" -o "$RUNNER_TEMP/audit.tgz"
+          echo "b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59  $RUNNER_TEMP/audit.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/audit.tgz" -C "$RUNNER_TEMP" "$tool/cargo-audit"
+          "$RUNNER_TEMP/$tool/cargo-audit" audit --deny warnings
+
   compatibility:
     name: DefraDB.rs / ${{ matrix.target }}
     runs-on: ubuntu-latest

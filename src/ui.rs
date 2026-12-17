@@ -6,6 +6,7 @@ use tui_input::Input;
 mod batch;
 mod lab;
 mod operations;
+mod topology;
 
 use crate::app::{App, Confirm, Explorer, ExplorerMode, Listing, Mode, Panel, View, query::Dialog};
 
@@ -22,6 +23,10 @@ pub fn draw(f: &mut Frame, app: &App) {
             Paragraph::new("LazyDefra · resize to 64 × 18 or larger").fg(WARN),
             area,
         );
+        return;
+    }
+    if let Mode::Lab(crate::app::lab::Dialog::Map(map)) = &app.mode {
+        topology::draw(f, app, map, area);
         return;
     }
     let [header, body, footer] = Layout::vertical([

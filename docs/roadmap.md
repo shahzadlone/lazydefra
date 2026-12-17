@@ -6,7 +6,7 @@
 
 The original seven milestones describe implemented workflows, not a production certification. Before opening Phase 2, record a go/no-go decision for a specific LazyDefra commit and supported environment. Use the same candidate on both repositories. Do not promote a build with a failed, skipped or pending required check.
 
-- **Build:** formatting, Clippy, offline tests, every example workspace and both rendered manuals pass. Check installation and first launch from a clean home.
+- **Build:** formatting, Clippy, offline tests, the [dependency audit](compatibility.md#release-checkpoint), every example workspace and both rendered manuals pass. Check installation and first launch from a clean home.
 - **Compatibility:** both [CI lanes](compatibility.md) run the real contract on the pinned release and the exact upstream `main` revision. Record both server SHAs. A missing artifact is not a pass or an API regression.
 - **Operator exercise:** repeat the workflows below on disposable data at 64 × 18 and a wider size. Check cancellation, an unreachable target, stale replies after switching profiles, terminal restoration and cleanup of owned processes only.
 - **Data safety:** verify reviewed targets, read-only exclusions, stale-edit refusal, ambiguous write outcomes, identity isolation and fresh-node restore. Identify unsupported transports and operational limits explicitly. Never treat development-mode backups as a production disaster-recovery plan.
@@ -57,7 +57,9 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ### 10. Visual replication debugger · P0
 
-- Extend the topology snapshot into an interactive graph of observed links, subscriptions and outbound replicators. Follow live replication events where available. Inspect a link, pause updates and compare bounded selections of document IDs and heads across nodes.
+The [interactive map](usage.md#explore-the-network-map) already distinguishes observed links from push targets. Build on that evidence rather than inferring traffic from configuration.
+
+- Add subscription overlays, link changes over time, per-collection progress and a filterable event timeline to the map. Follow live replication events where available. Compare bounded selections of document IDs and heads across nodes. Expose collection-specific activity only when the server reports it.
 - **Acceptance:** disconnect one of three peers, edit a document and distinguish confirmed divergence from missing or inaccessible data. Reconnect and show convergence only after reading matching heads. Label coverage; a sample is not a database-wide count.
 
 ### 11. Schema studio · P0

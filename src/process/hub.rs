@@ -9,8 +9,7 @@ use super::{Event, spawn, supervise};
 /// suitable for passing to `start --pinc-hubs`.
 pub fn address(line: &str, port: u16) -> Option<String> {
     let (id, number) = line.split_once("@127.0.0.1:")?;
-    (id.len() == 64
-        && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    (crate::api::network::pinc_id(id)
         && matches!(number.as_bytes().first(), Some(b'1'..=b'9'))
         && number.parse::<u16>().ok() == Some(port))
     .then(|| line.to_owned())
@@ -57,6 +56,10 @@ mod tests {
     fn accepts_only_the_bound_udp_ticket() {
         let ticket = format!("{ID}@127.0.0.1:9172");
         assert_eq!(address(&ticket, 9172).as_deref(), Some(ticket.as_str()));
+        let tagged = format!("04.{ticket}");
+        assert_eq!(address(&tagged, 9172).as_deref(), Some(tagged.as_str()));
+        assert_eq!(address(&tagged, 9173), None);
+        assert_eq!(address(&format!("04.{ticket},127.0.0.1:1"), 9172), None);
         assert_eq!(address(&ticket, 9173), None);
         assert_eq!(address(&format!("{ID}@127.0.0.1:0"), 0), None);
         for line in [
