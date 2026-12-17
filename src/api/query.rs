@@ -132,9 +132,18 @@ pub(super) async fn post(
     json(request(client, node, api, query, variables)?.send().await?).await
 }
 
-pub async fn run(client: &Client, node: &Node, query: &str, variables: &Value) -> Result<String> {
+pub async fn response(
+    client: &Client,
+    node: &Node,
+    query: &str,
+    variables: &Value,
+) -> Result<Value> {
     let api = free_form_route(client, node, variables).await?;
-    let response = post(client, node, api, query, variables).await?;
+    post(client, node, api, query, variables).await
+}
+
+pub async fn run(client: &Client, node: &Node, query: &str, variables: &Value) -> Result<String> {
+    let response = response(client, node, query, variables).await?;
     // Preserve partial data alongside GraphQL errors.
     Ok(serde_json::to_string_pretty(&response)?)
 }

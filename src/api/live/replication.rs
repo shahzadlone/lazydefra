@@ -89,9 +89,6 @@ async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
         network::apply(client, source, Connect, &address, "")
             .await
             .context("connect")?;
-        network::apply(client, source, AddReplicator, &address, "Note")
-            .await
-            .context("add replicator")?;
         peers.push(address);
     }
     let mut readonly = source.clone();
@@ -118,7 +115,15 @@ async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
     let id = data["add_Note"][0]["_docID"]
         .as_str()
         .context("missing note ID")?;
-    wait_heads(client, nodes, id, "Converged:").await?;
+    // The release starts initial replay in the background. Seed before
+    // enrollment so replay and the first live broadcast cannot race. Require
+    // proof of delivery to each new peer before changing the topology.
+    for (i, address) in peers.iter().enumerate() {
+        network::apply(client, source, AddReplicator, address, "Note")
+            .await
+            .context("add replicator")?;
+        wait_heads(client, &nodes[..i + 2], id, "Converged:").await?;
+    }
     let gamma = &peers[1];
     let peer = network::peer_id(gamma).context("invalid peer ticket")?;
     network::apply(client, source, RemoveReplicator, peer, "Note")
@@ -129,6 +134,7 @@ async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
         .context("disconnect")?;
     let before = edit::document(client, source, "Note", id).await?;
     edit::apply(client, source, "Note", id, &before, &json!({"text":"two"})).await?;
+    wait_heads(client, &nodes[..2], id, "Converged:").await?;
     wait_heads(client, nodes, id, "Diverged:").await?;
     network::apply(client, source, Connect, gamma, "")
         .await

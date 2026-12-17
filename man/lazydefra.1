@@ -80,6 +80,15 @@ Only last-write-wins fields can be replaced. The document is checked for
 changes before writing, not atomically locked. Compare the readback with
 the previous values. Escape reloads the page after a write attempt.
 .TP
+.B W
+Select workspace targets. Tab cycles groups, Space toggles a row, a selects
+all and n clears. Choose c for collection names, : for a client command or
+g for the current GraphQL draft and variables. Review all targets; j/k scroll,
+h/l pan, n returns and y submits. Busy and duplicate endpoints are skipped.
+Read-only profiles permit only the generated read. At most 32 targets per
+run, four concurrent; no rollback. Enter inspects a result. Escape closes
+the list without cancelling the run. Use W then b to reopen results.
+.TP
 .B I
 Open identity and operations on a writable node. Use l to select a key name
 or i to enter a CLI alias (empty resets). Use n for node access control,

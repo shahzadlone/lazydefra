@@ -13,6 +13,8 @@
   <a href="docs/usage.md#two-node-tour"><strong>Two-node tour</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#data-explorer"><strong>Data explorer</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#query-workspace"><strong>GraphQL</strong></a> &nbsp;·&nbsp;
+  <a href="docs/usage.md#replication-lab"><strong>Replication</strong></a> &nbsp;·&nbsp;
+  <a href="docs/usage.md#workspace-automation"><strong>Groups</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#keyboard-map"><strong>Keys</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#workspaces"><strong>Configuration</strong></a>
 </p>
@@ -50,7 +52,7 @@ lazydefra
 
 ## Inside the workspace
 
-The **highlighted node** is the target for every action. Its name and endpoint stay in the header, even when you move to another panel.
+The **highlighted node** is the default target. Its name and endpoint stay in the header, even when you move to another panel. Workspace actions show their own target list.
 
 | Focus | Panel | Try it |
 | :---: | :--- | :--- |
@@ -69,6 +71,10 @@ Write a multiline operation, complete fields with <kbd>Tab</kbd> and add JSON va
 ### Search, inspect and edit
 
 In the explorer, press <kbd>/</kbd> to search across the collection, <kbd>n</kbd> or <kbd>p</kbd> to page, and <kbd>c</kbd> to inspect the selected document's commits. Open a row with <kbd>Enter</kbd> and press <kbd>e</kbd> to [review a JSON patch](docs/usage.md#edit-a-document). LazyDefra shows the proposed changes, then reads the document back after a confirmed write.
+
+### Run one operation across a group
+
+Press <kbd>W</kbd> to select profiles and compare collections, run a CLI command or reuse a GraphQL draft. Review every destination before submitting. Read-only profiles are skipped for free-form operations. [Watch the group demo](docs/usage.md#try-a-group) · [Customize groups and keys](docs/usage.md#customize-groups-and-keys)
 
 ### Check access and restore documents
 

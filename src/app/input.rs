@@ -17,6 +17,7 @@ impl App {
                 return;
             }
             Mode::Lab(lab::Dialog::Form(form)) => form.active(),
+            Mode::Batch(batch::Dialog::Command(_, input)) => input,
             Mode::Operations(operations::Dialog::Input(_, input)) => input,
             Mode::Query(query::Dialog::Save(input)) | Mode::Command(input, _) => input,
             Mode::Explorer(ExplorerMode::Search(input) | ExplorerMode::Patch(input)) => input,
@@ -45,6 +46,7 @@ impl App {
         let mode = std::mem::replace(&mut self.mode, Mode::Browse);
         match mode {
             Mode::Browse => return self.browse(key.code),
+            Mode::Batch(dialog) => self.batch_key(dialog, key),
             Mode::Query(dialog) => self.query_key(dialog, key),
             Mode::Lab(dialog) => self.lab_key(dialog, key),
             Mode::Operations(dialog) => self.operations_key(dialog, key),
@@ -168,6 +170,13 @@ impl App {
     }
 
     fn browse(&mut self, key: KeyCode) -> bool {
+        let key = match key {
+            Char(c) => match self.workspace.config.bindings.translate(c) {
+                Some(key) => Char(key),
+                None => return false,
+            },
+            key => key,
+        };
         if self.explorer_key(key) {
             return false;
         }
@@ -175,6 +184,7 @@ impl App {
         match key {
             Char('q') => return self.quit(),
             Char('?') => self.mode = Mode::Help,
+            Char('W') => self.open_batch(),
             Char('P') => self.mode = Mode::Lab(lab::Dialog::Menu),
             Char('I') => {
                 if self.node().readonly {

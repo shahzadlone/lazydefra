@@ -1,3 +1,4 @@
+pub mod batch;
 mod explorer;
 use explorer::Output;
 pub use explorer::{Explorer, ExplorerMode, View};
@@ -49,6 +50,7 @@ pub enum Confirm {
 }
 pub enum Mode {
     Browse,
+    Batch(batch::Dialog),
     Explorer(ExplorerMode),
     Help,
     Command(Input, usize),
@@ -69,6 +71,7 @@ pub enum Update {
     Output(Result<Output>, u128),
     Process(process::Event),
     Hub(process::Event),
+    Batch(Result<String>),
     Resolved(u64, Result<String>),
     Prepared(u64, Option<String>, Result<operations::Prepared>),
     Schema(Result<api::Completions>),
@@ -162,6 +165,7 @@ pub struct App {
     pub mode: Mode,
     pub notice: String,
     pub hub: lab::Hub,
+    pub batch: batch::Batch,
     resolution: u64,
     tx: mpsc::Sender<Message>,
     client: reqwest::Client,
@@ -197,6 +201,7 @@ impl App {
             mode: Mode::Browse,
             notice: String::new(),
             hub: lab::Hub::default(),
+            batch: batch::Batch::default(),
             resolution: 0,
             tx,
             client: api::client()?,
@@ -267,7 +272,10 @@ impl App {
         for arg in &mut node.start_args {
             if arg == crate::config::LOCAL_HUB {
                 let Some(ticket) = self.hub.address.as_deref() else {
-                    self.notice = "Start the workspace hub first · P then h".into();
+                    self.notice = format!(
+                        "Start the workspace hub first · {} then h",
+                        self.workspace.config.bindings.key('P')
+                    );
                     return;
                 };
                 *arg = format!("--pinc-hubs={ticket}");
@@ -372,6 +380,18 @@ impl App {
                 state.scroll = (0, 0);
             }
             Update::Hub(_) => unreachable!(),
+            Update::Batch(result) => {
+                state.busy = false;
+                state.log(
+                    if result.is_ok() {
+                        "Workspace action · done"
+                    } else {
+                        "Workspace action · failed"
+                    }
+                    .into(),
+                );
+                self.batch.complete(id, result);
+            }
             Update::Resolved(token, result) => self.resolved(token, result),
             Update::Prepared(token, path, result) => self.prepared(token, path, result),
             Update::Schema(result) => state.query.schema_received(result),

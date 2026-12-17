@@ -1,0 +1,29 @@
+# Disposable v0.20.0 sandbox. Start alpha and beta; observer is an alias,
+# not a third server. W then Tab selects the development group.
+binary = "defra"
+refresh_seconds = 3
+
+[groups]
+development = ["alpha", "beta", "observer"]
+writers = ["alpha", "beta"]
+
+[bindings]
+query = "G"
+refresh = "R"
+
+[[nodes]]
+name = "alpha"
+url = "http://127.0.0.1:19481"
+rootdir = "~/.local/share/lazydefra/actions/alpha"
+start_args = ["--no-p2p", "--no-keyring", "--development", "--store=memory"]
+
+[[nodes]]
+name = "beta"
+url = "http://127.0.0.1:19482"
+rootdir = "~/.local/share/lazydefra/actions/beta"
+start_args = ["--no-p2p", "--no-keyring", "--development", "--store=memory"]
+
+[[nodes]]
+name = "observer"
+url = "http://localhost:19482"
+readonly = true

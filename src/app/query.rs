@@ -62,7 +62,7 @@ impl Workspace {
         }
     }
 
-    fn draft(&self) -> Draft {
+    pub(super) fn draft(&self) -> Draft {
         Draft {
             query: self.operation.text(),
             variables: self.variables.text(),

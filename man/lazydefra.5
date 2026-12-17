@@ -81,6 +81,22 @@ The library is shared across profiles and limited to 4 MiB. Its filename
 appends \fB.lazydefra\-queries.json\fR to the workspace file name.
 Unsaved drafts and history are not persisted. Never save secrets or commit
 the library to source control.
+.SH GROUPS AND BINDINGS
+Optional top-level tables define named selections and browse shortcuts.
+Group members are unique existing profile names. Remove group references
+before deleting a profile. For example:
+.PP
+.nf
+[groups]
+development = ["alpha", "beta"]
+[bindings]
+query = "G"
+refresh = "R"
+.fi
+.PP
+Remappable actions and defaults: command (:), query (g), lab (P),
+operations (I), workspace (W) and refresh (r). Use distinct uppercase
+ASCII letters or swap these defaults. Menus and confirmations are fixed.
 .SH SECURITY
 The CLI identity selected with I is per profile, held only in memory
 and resolved by DefraDB on use. External profiles use the CLI's configured

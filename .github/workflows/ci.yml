@@ -28,7 +28,11 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
-      - run: cargo run --locked -- -c examples/local.toml --check
+      - name: Validate example workspaces
+        run: |
+          for workspace in examples/*.toml; do
+            cargo run --locked -- -c "$workspace" --check
+          done
 
   compatibility:
     name: DefraDB.rs / ${{ matrix.target }}

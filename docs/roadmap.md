@@ -24,10 +24,10 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 [Select a CLI identity](usage.md#identity-and-operations), inspect ACP and storage, and review backup exports and restores. Verify the target and alias before submitting. The live contract compares two identities on a protected collection and restores an immutable snapshot into a fresh node with matching schemas.
 
-## Next milestones (not shipped)
+## Workspace automation
 
-| Milestone | User workflow | Acceptance criterion |
-| --- | --- | --- |
-| Workspace automation | Group nodes, customize bindings, compare results and run reviewed actions across a selection | Preview every target, exclude read-only nodes from writes, and display per-node results without silently retrying failures. |
+[Choose a group or mark individual targets](usage.md#workspace-automation), customize shortcuts and compare results. Preview every target before a CLI or GraphQL run. Verify that read-only profiles are skipped for writes, one offline node cannot hide successful results and no failed target is silently resubmitted.
+
+## Release checks
 
 For each milestone, test against a pinned release and current upstream, add regression cases for divergent wire formats, exercise the keyboard path in a PTY, and update both manuals when options or controls change.

@@ -178,8 +178,8 @@ Use **one** of these isolated workspaces with its matching executable. The two t
 - **v0.20.0:** `lazydefra -c examples/replication-release.toml` uses [libp2p](../examples/replication-release.toml). This release has no `hub` command. Skip the hub step.
 
 1. Start `alpha`, `beta` and `gamma` with `s` in Nodes. On **each**, run `collection add 'type Note { text: String }'` via `:`. Press `r` to refresh.
-2. Select `alpha`. In `P` → `c`, enter `@beta`, review the resolved address and confirm. Repeat with `@gamma`. Check `P` → `t` for the observed links. In `P` → `a`, add each destination as a replicator for `Note`.
-3. On `alpha`, run `mutation { add_Note(input: {text: "one"}) { _docID text } }` via `g`, F5, `y`. Open `2`, `v`, select the row, then `m`, Enter, `y`. The comparison sends the ID and collection to **all** configured endpoints. Inspect the evidence before sharing identifiers across environments.
+2. Select `alpha`. In `P` → `c`, enter `@beta`, review the resolved address and confirm. Repeat with `@gamma`. Check `P` → `t` for the observed links.
+3. On `alpha`, run `mutation { add_Note(input: {text: "one"}) { _docID text } }` via `g`, F5, `y`. In `P` → `a`, add each destination as a replicator for `Note`. Allow time for the initial replay. Open `2`, `v`, select the row, then `m`, Enter, `y`. The comparison sends the ID and collection to **all** configured endpoints. Inspect the evidence before sharing identifiers across environments.
 4. On `alpha`, use `P` → `r` to remove `Note` from `@gamma`, then `P` → `d` to disconnect `@gamma`. Edit the document on `alpha` to `{"text":"two"}` in the [explorer](#edit-a-document). Compare again. A disconnected node with a different readable head is evidence of divergence. A stopped node is not.
 5. Reconnect `@gamma` and add its replicator again. Allow delivery, then repeat `m`. Check the document itself on `gamma` too. A successful configuration request alone does not prove delivery.
 
@@ -207,6 +207,52 @@ Press **`I`** on a writable profile. The selection is local to that profile and 
 
 Export and named import use the CLI with `--development` on the **client**; that does not change the server. LazyDefra launches it once, but v0.20.0 may retry internally. With no selected identity, restore sends one unsigned HTTP request without retries. Use only development nodes you control and grant the minimum required read or update access.
 
+## Workspace automation
+
+**`W`** opens a target selector, initially marking only the current profile. Use `j`/`k` to move, Space to toggle a row, `a` for all or `n` for none. Tab replaces the selection with the next named group, in alphabetical order. Up to 32 profiles can be marked for a run.
+
+| Key inside `W` | Review before submitting |
+| :--- | :--- |
+| `c` | Compare sorted visible collection names. This generated read includes read-only profiles. |
+| `:` | Enter one client command. Each eligible target uses its own CLI identity, endpoint and configured root. Set aliases in `I` first, not in the batch command. |
+| `g` | Run the current profile's GraphQL draft and variables on the marked nodes, unsigned. Prepare the draft in the editor, then Esc. Subscriptions require a single node. |
+| `b` | Reopen the last results, including pending requests. |
+
+Review **RUN** and **SKIP** lines, target URLs and the operation. Use `j`/`k` to scroll, `h`/`l` to pan, Home to reset, `n` to go back or `y` to submit. CLI and free-form GraphQL can write, so **read-only profiles are excluded**. Busy profiles and repeated endpoints (including HTTP `localhost` vs `127.0.0.1`) are skipped, not queued for later. Different DNS names or proxies may still point to one server. Only group nodes you intend to contact together.
+
+Results stay in workspace order. **Reference** is the first successful row; **Match** or **Different** compares the displayed data, not database state. CLI comparison uses stdout, GraphQL uses the JSON response. Errors and skipped targets are never matches. Enter opens one result; Esc returns to the list or closes it. Closing the view does not cancel a run. LazyDefra runs up to four targets concurrently, once each, with no rollback or automatic resubmission. The CLI itself can retry. Check unknown outcomes individually before taking further action.
+
+### Try a group
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/automation.png">
+  <img src="assets/automation.gif" width="100%" alt="Selecting the development group, reviewing a collection command for alpha and beta, skipping the read-only observer and comparing results.">
+</picture>
+
+[Still image of the target review](assets/automation.png) · [Open the animation](assets/automation.gif)
+
+
+Run `lazydefra -c examples/automation.toml` with the [v0.20.0 example](../examples/automation.toml); for a newer executable change `binary` in a private copy. Start `alpha` and `beta` with `s`. `observer` is a read-only alias for `beta`, not another server.
+
+1. Press `W`, Tab, `:`. Enter `collection add 'type Note { text: String }'`. Check both targets and the skipped observer, then `y`.
+2. Close the results with Esc. Press `W`, Tab, `c`, `y` to compare names. Open a result with Enter.
+3. In this example **`G`** opens GraphQL and **`R`** refreshes. Prepare `{ Note { text } }`, press Esc, then `W`, Tab, `g` to review the same query across the group.
+
+### Customize groups and keys
+
+Add top-level tables to your TOML, after global settings. Group members must name existing profiles exactly, once per group. Remove a profile from its groups in the file before forgetting it in the TUI.
+
+```toml
+[groups]
+development = ["alpha", "beta"]
+
+[bindings]
+query = "G"
+refresh = "R"
+workspace = "B"
+```
+
+The six configurable browse shortcuts are `query` (`g`), `command` (`:`), `refresh` (`r`), `lab` (`P`), `operations` (`I`) and `workspace` (`W`). Choose one uppercase ASCII letter or swap remappable defaults. Conflicts and unknown actions fail `--check`. Press `?` to see the effective keys. Menus, editors and confirmation keys do not change.
+
 ## Keyboard map
 
 | Key | Action |
@@ -224,6 +270,7 @@ Export and named import use the CLI with `--development` on the **client**; that
 | <kbd>r</kbd> | Reload the current page in the explorer. Elsewhere refresh all health checks and the selected node's collections and peers. |
 | <kbd>P</kbd> / <kbd>m</kbd> | [Replication lab](#replication-lab) / compare heads for an explorer document. |
 | <kbd>I</kbd> | [Identity and operations](#identity-and-operations): switch CLI identity, inspect ACP and storage, export or restore. |
+| <kbd>W</kbd> | [Workspace automation](#workspace-automation): choose targets, review an action or inspect results. |
 | <kbd>?</kbd> / <kbd>q</kbd> | Show help / quit. |
 
 ## Workspaces

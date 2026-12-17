@@ -1,3 +1,6 @@
+mod automation;
+use automation::{Bindings, Groups};
+
 use std::{
     env, fs,
     io::Write,
@@ -47,6 +50,10 @@ pub struct Config {
     pub refresh_seconds: u64,
     pub nodes: Vec<Node>,
     pub hub: Option<Hub>,
+    #[serde(default)]
+    pub groups: Groups,
+    #[serde(default)]
+    pub bindings: Bindings,
 }
 
 fn default_binary() -> String {
@@ -161,6 +168,8 @@ fn parse(text: &str) -> Result<Config> {
             );
         }
     }
+    config.bindings.validate()?;
+    automation::validate_groups(&config.groups, &names)?;
     Ok(config)
 }
 

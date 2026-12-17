@@ -3,6 +3,7 @@ use ratatui::{
     widgets::{Block, BorderType, Clear, List, ListItem, ListState, Paragraph, Wrap},
 };
 use tui_input::Input;
+mod batch;
 mod lab;
 mod operations;
 
@@ -155,9 +156,9 @@ pub fn draw(f: &mut Frame, app: &App) {
         lines.push(field("Config", app.workspace.path.display().to_string()));
         lines.push(Line::default());
         lines.push(Line::from(vec![
-            " : ".fg(ACCENT),
+            format!(" {} ", app.workspace.config.bindings.key(':')).fg(ACCENT),
             "Client command   ".into(),
-            "g ".fg(ACCENT),
+            format!("{} ", app.workspace.config.bindings.key('g')).fg(ACCENT),
             "GraphQL".into(),
         ]));
         f.render_widget(
@@ -201,9 +202,14 @@ pub fn draw(f: &mut Frame, app: &App) {
         Panel::Detail => "j/k Scroll  h/l Pan  Home Reset",
         Panel::Activity => "j/k Select  Enter Inspect",
     };
+    let bindings = &app.workspace.config.bindings;
+    let refresh = bindings.key('r');
     let hint = if !app.notice.is_empty() {
         app.notice.as_str().fg(WARN)
-    } else if matches!(app.mode, Mode::Lab(_) | Mode::Operations(_)) {
+    } else if matches!(
+        app.mode,
+        Mode::Lab(_) | Mode::Operations(_) | Mode::Batch(_)
+    ) {
         " Esc Back  ·  Check the target before submitting".fg(ACCENT)
     } else if state.query.streaming() {
         " x Cancel and edit  1 Nodes  j/k Scroll  h/l Pan  q Quit".fg(WARN)
@@ -216,17 +222,22 @@ pub fn draw(f: &mut Frame, app: &App) {
     {
         match ex.view {
             View::Rows => {
-                " / Search  n/p Page  Enter Open  m Heads  c Commits  i Indexes  r Reload  Esc Back"
+                format!(" / Search  n/p Page  Enter Open  m Heads  c Commits  i Indexes  {refresh} Reload  Esc Back").into()
             }
             View::Document(_) if node.readonly => {
-                " Read only  c Commits  j/k Scroll  h/l Pan  Esc Back"
+                Span::raw(" Read only  c Commits  j/k Scroll  h/l Pan  Esc Back")
             }
-            View::Document(_) => " e Edit  c Commits  j/k Scroll  h/l Pan  Esc Back",
-            View::Report => " Esc Documents  j/k Scroll  h/l Pan  r Reload",
+            View::Document(_) => " e Edit  c Commits  j/k Scroll  h/l Pan  Esc Back".into(),
+            View::Report => format!(" Esc Documents  j/k Scroll  h/l Pan  {refresh} Reload").into(),
         }
         .fg(ACCENT)
     } else {
-        format!(" ? Help  : CLI  g GraphQL  {hints}  r Refresh  q Quit").fg(ACCENT)
+        format!(
+            " ? Help  {} CLI  {} GraphQL  {hints}  {refresh} Refresh  q Quit",
+            bindings.key(':'),
+            bindings.key('g')
+        )
+        .fg(ACCENT)
     };
     f.render_widget(Line::from(hint), footer);
     overlay(f, app, body);
@@ -507,25 +518,42 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
     match &app.mode {
         Mode::Browse => (),
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
+        Mode::Batch(dialog) => batch::draw(f, app, area, dialog),
         Mode::Lab(dialog) => lab::draw(f, app, area, dialog),
         Mode::Operations(dialog) => operations::draw(f, app, area, dialog),
         Mode::Help => {
             let inner = modal(f, area, "LazyDefra · any key to close", 16);
+            let key = |c| app.workspace.config.bindings.key(c);
             let help = [
                 ("1–5 / Tab", "Focus a panel · Shift-Tab goes back"),
                 ("j/k  ↑/↓", "Select or scroll · PgUp/PgDn move 10"),
-                ("I", "CLI identity, ACP, storage and backups"),
+                (
+                    &key('I').to_string(),
+                    "CLI identity, ACP, storage and backups",
+                ),
                 ("Enter", "Inspect selected item · Esc to nodes"),
                 ("a", "Add a profile · F2 toggles read-only"),
                 ("d / s", "Remove profile / start or stop local node"),
                 ("v / i", "Browse documents / collection indexes"),
                 ("/  n/p", "Search / next or previous page"),
                 ("Enter c e", "Open row · commits · edit open document"),
-                (":", "Run a DefraDB client command"),
-                ("g / x", "GraphQL workspace / cancel subscription"),
-                ("r", "Refresh node health, collections and peers"),
-                ("q", "Quit · stops managed children"),
-                ("P / m", "Replication lab / compare document heads"),
+                (&key(':').to_string(), "Run a DefraDB client command"),
+                (
+                    &format!("{} / x", key('g')),
+                    "GraphQL workspace / cancel subscription",
+                ),
+                (
+                    &format!("{} / q", key('r')),
+                    "Refresh / quit and stop managed children",
+                ),
+                (
+                    &format!("{} / m", key('P')),
+                    "Replication lab / compare document heads",
+                ),
+                (
+                    &key('W').to_string(),
+                    "Workspace groups, actions and results",
+                ),
             ];
             f.render_widget(
                 Paragraph::new(

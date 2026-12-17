@@ -222,7 +222,10 @@ impl App {
         self.mode = Mode::Browse;
         match result {
             Ok(Prepared::Names(names)) if names.is_empty() => {
-                self.notice = "No keyring candidates · use I i for manual entry".into()
+                self.notice = format!(
+                    "No keyring candidates · use {} i for manual entry",
+                    self.workspace.config.bindings.key('I')
+                )
             }
             Ok(Prepared::Names(names)) => self.mode = Mode::Operations(Dialog::Names(names, 0)),
             Ok(Prepared::Restore(snapshot)) => {

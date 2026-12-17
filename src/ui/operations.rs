@@ -19,7 +19,13 @@ pub(super) fn draw(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
                 field("e", "Export documents to new JSON file"),
                 field("r", "Review and restore a document backup"),
                 Line::default(),
-                Line::from("Use : query '…' for signed GraphQL via the CLI.".fg(MUTED)),
+                Line::from(
+                    format!(
+                        "Use {} query '…' for signed GraphQL via the CLI.",
+                        app.workspace.config.bindings.key(':')
+                    )
+                    .fg(MUTED),
+                ),
             ];
             f.render_widget(Paragraph::new(lines), inner);
         }
