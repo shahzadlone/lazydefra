@@ -82,6 +82,8 @@ The [timeline](usage.md#trace-replication) compares consecutive readable observa
 
 The selector builds a fixed plan in workspace order. Only eligible rows receive jobs. Each uses its own profile ID, CLI arguments or the common unsigned GraphQL operation. Pending rows occupy their profile's foreground slot until completion, even after closing the results view. Errors never count toward agreement. A run is not a distributed transaction; if interrupted, inspect each target before running another write.
 
+[Headless automation](usage.md#headless-automation) shares batch exclusions, client argument checks and request execution with `W`. There is no session state, default target, implicit process startup or terminal initialization. The runner snapshots the workspace, workflow and any saved drafts, validates every step and checks approval before dispatch. Up to four requests are in flight; results stream in workspace order. A failed step stops subsequent steps, not its remaining targets. Replay instead uses the Playground lifecycle and completes teardown before reporting success.
+
 ## Design choices
 
 Keep the database out of the TUI process. This allows a single build to inspect multiple servers without linking a particular engine version. The cost is a version boundary: the HTTP adapter needs wire-format tests, and commands and start flags depend on the installed CLI. Prefer structured HTTP for new read views and explicit reviews for mutating actions. Never use a shell to interpret user input.

@@ -68,7 +68,10 @@ pub(super) fn draw(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
                 "c Compare collections   : CLI   g Current GraphQL draft".fg(ACCENT),
                 keys,
             );
-            f.render_widget("b Last results   Esc Close".fg(MUTED), more);
+            f.render_widget(
+                "b Results   Esc Close   CLI: lazydefra run --help".fg(MUTED),
+                more,
+            );
         }
         Dialog::Command(_, input) => {
             let inner = modal(f, area, "Workspace CLI · selected profiles", 6);

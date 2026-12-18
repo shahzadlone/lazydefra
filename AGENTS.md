@@ -19,6 +19,7 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | Native packages and user installers | `scripts/package.sh`, `scripts/install.sh`, `scripts/install.ps1`, [release checks](docs/compatibility.md#release-checkpoint) |
 | Workspace validation and persistence | `src/config.rs`, `examples/local.toml` |
 | Groups, bindings, target review and results | `src/config/automation.rs`, `src/app/batch.rs`, `src/ui/batch.rs`, `examples/automation.toml` |
+| Headless commands, JSON Lines, workflow files and shared batch guards | `src/automation.rs`, `src/app/batch/plan.rs`, `tests/automation.rs`, `src/automation/live.rs`, `examples/workflows/` |
 | HTTP envelope, API selection, schema compatibility | `src/api.rs` |
 | CSV, JSON, fixtures and selection transfers | `src/api/transfer.rs`, `src/api/transfer/`, `src/app/transfer.rs`, `src/ui/transfer.rs`, `src/api/live/transfer.rs` |
 | Schema Studio, comparison and reviewed changes | `src/api/studio.rs`, `src/api/schema_view.rs`, `src/api/schema_change.rs`, `src/app/studio.rs`, `src/ui/studio.rs` |

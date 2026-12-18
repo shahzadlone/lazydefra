@@ -16,6 +16,7 @@
   <a href="docs/usage.md#query-workspace"><strong>GraphQL</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#replication-lab"><strong>Replication</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#workspace-automation"><strong>Groups</strong></a> &nbsp;·&nbsp;
+  <a href="docs/usage.md#headless-automation"><strong>Automation</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#keyboard-map"><strong>Keys</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#workspaces"><strong>Configuration</strong></a>
 </p>
@@ -252,6 +253,22 @@ On `main`, press <kbd>F6</kbd> on a document. Pin one commit with <kbd>Space</kb
 ### Run one operation across a group
 
 Press <kbd>W</kbd> to select profiles and compare collections, run a CLI command or reuse a GraphQL draft. Review every destination before submitting. Read-only profiles are skipped for free-form operations. [Watch the group demo](docs/usage.md#try-a-group) · [Customize groups and keys](docs/usage.md#customize-groups-and-keys)
+
+### Run it without a terminal
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/headless.png">
+  <img src="docs/assets/headless.gif" width="100%" alt="A dry run, approved workflow and readback on two writers, followed by an offline node causing a nonzero pipeline exit.">
+</picture>
+
+From the checkout, [build the preview](#try-the-preview) and inspect a three-step workflow. This dry run needs neither a running node nor the DefraDB CLI.
+
+```sh
+lazydefra-preview -c examples/automation.toml run --group development \
+  --dry-run --show-data workflow examples/workflows/notes.toml
+```
+
+Check each target, command and variable. `observer` is read-only, so it stays out of the writes. Replace `--dry-run` with `--approve-writes` **only on fresh, running sandbox nodes**. [Run saved queries, replay a partition and consume JSON Lines in CI](docs/usage.md#headless-automation).
 
 ### Who can see this document?
 

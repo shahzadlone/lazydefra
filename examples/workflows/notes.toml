@@ -1,0 +1,15 @@
+# Use once on fresh development nodes. Review with --dry-run --show-data first.
+version = 1
+
+[[steps]]
+action = "client"
+command = "collection add 'type Note { text: String }'"
+
+[[steps]]
+action = "graphql"
+query = 'mutation Seed($text: String!) { add_Note(input: {text: $text}) { _docID text } }'
+variables = '{"text":"From LazyDefra"}'
+
+[[steps]]
+action = "graphql"
+query = '{ Note(limit: 5) { text } }'

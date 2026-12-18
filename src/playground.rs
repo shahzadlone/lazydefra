@@ -7,7 +7,8 @@ use anyhow::{Context, Result, bail, ensure};
 use crossterm::event::KeyCode::{self, *};
 pub use run::Phase;
 use run::Run;
-use scenario::{Scenario, Storage, Topology};
+pub(crate) use scenario::Scenario;
+use scenario::{Storage, Topology};
 use std::{
     fmt::Write,
     io::Read,
@@ -67,17 +68,41 @@ pub struct Dialog {
     job: Option<Job>,
 }
 
-impl Dialog {
-    pub fn from_file(path: &Path, binary: &str) -> Result<Self> {
+impl Scenario {
+    pub(crate) fn load(path: &Path) -> Result<Self> {
         let mut text = String::new();
         let file = std::fs::File::open(path).context("Cannot open playground scenario")?;
         ensure!(file.metadata()?.is_file(), "Choose a regular scenario file");
         file.take(16 * 1024 + 1).read_to_string(&mut text)?;
-        Self::new(&text, binary, false)
+        Self::parse(&text)
+    }
+
+    pub(crate) async fn replay(&self, binary: &str) -> Result<[String; 2]> {
+        let mut run = Run::new(binary)?;
+        let result = tokio::select! {
+            biased;
+            _ = tokio::signal::ctrl_c() => Err(anyhow::anyhow!("Run interrupted")),
+            _ = crate::termination() => Err(anyhow::anyhow!("Run interrupted")),
+            result = tokio::time::timeout(Duration::from_secs(100), execute(&mut run, self, Action::Replay)) =>
+                result.context("Experiment timed out; no retry").and_then(|r| r),
+        };
+        let branches = run.branches.take();
+        run.close().await.context("Playground cleanup failed")?;
+        result?;
+        branches.context("Missing verified branches")
+    }
+}
+
+impl Dialog {
+    pub fn from_file(path: &Path, binary: &str) -> Result<Self> {
+        Ok(Self::from_scenario(Scenario::load(path)?, binary, false))
     }
 
     pub fn new(text: &str, binary: &str, builtin: bool) -> Result<Self> {
-        let scenario = Scenario::parse(text)?;
+        Ok(Self::from_scenario(Scenario::parse(text)?, binary, builtin))
+    }
+
+    fn from_scenario(scenario: Scenario, binary: &str, builtin: bool) -> Self {
         let summary = format!(
             "{} nodes · {:?} · {:?} · seed {} · {} Notes",
             scenario.nodes, scenario.topology, scenario.storage, scenario.seed, scenario.fixtures
@@ -96,7 +121,7 @@ impl Dialog {
             job: None,
         };
         dlg.describe();
-        Ok(dlg)
+        dlg
     }
 
     pub fn phase(&self) -> Option<Phase> {
@@ -362,10 +387,7 @@ async fn execute(run: &mut Run, s: &Scenario, action: Action) -> Result<()> {
 #[cfg(test)]
 pub(crate) async fn exercise(binary: &str, pinc: bool) -> Result<()> {
     let scenario = Scenario::parse(if pinc { HUB } else { STAR })?;
-    let mut run = Run::new(binary)?;
-    let result = execute(&mut run, &scenario, Action::Replay).await;
-    run.close().await?;
-    result?;
+    scenario.replay(binary).await?;
     eprintln!(
         "Playground: {:?}, {} nodes, two branches, verified merge and {} matching fixture heads per node",
         scenario.topology, scenario.nodes, scenario.fixtures

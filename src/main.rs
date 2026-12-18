@@ -1,5 +1,6 @@
 mod api;
 mod app;
+mod automation;
 mod config;
 mod editor;
 mod library;
@@ -10,6 +11,7 @@ mod ui;
 use std::{
     io::{self, IsTerminal},
     path::PathBuf,
+    process::ExitCode,
     time::Duration,
 };
 
@@ -28,6 +30,8 @@ use config::Workspace;
 #[derive(Parser)]
 #[command(version, about)]
 struct Cli {
+    #[command(subcommand)]
+    command: Option<Command>,
     /// Use a specific TOML workspace
     #[arg(short, long, value_name = "FILE")]
     config: Option<PathBuf>,
@@ -45,9 +49,23 @@ struct Cli {
     check: bool,
 }
 
+#[derive(clap::Subcommand)]
+enum Command {
+    /// Run without a terminal; emit JSON Lines in workspace order
+    Run(automation::Options),
+}
+
 #[tokio::main(worker_threads = 2)]
-async fn main() -> Result<()> {
-    let cli = Cli::parse();
+async fn main() -> Result<ExitCode> {
+    let mut cli = Cli::parse();
+    if let Some(Command::Run(options)) = cli.command.take() {
+        return options.run(cli).await;
+    }
+    interactive(cli).await?;
+    Ok(ExitCode::SUCCESS)
+}
+
+async fn interactive(cli: Cli) -> Result<()> {
     let implicit = cli.config.is_none();
     let path = match cli.config {
         Some(p) => p,

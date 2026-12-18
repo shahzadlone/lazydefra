@@ -47,6 +47,10 @@ jobs:
           for scenario in examples/scenarios/*.toml; do
             target/debug/lazydefra --playground "$scenario" --check
           done
+          for workflow in examples/workflows/*.toml; do
+            target/debug/lazydefra -c examples/automation.toml run --group development --dry-run workflow "$workflow" |
+              jq -se 'any(.[]; .status == "planned") and all(.[]; .status == "planned" or .status == "skipped")'
+          done
       - name: Smoke-test native archive, examples, installation, upgrade and removal
         if: github.event_name == 'push'
         run: bash scripts/package.sh

@@ -99,7 +99,7 @@ async fn free_form_route(client: &Client, node: &Node, variables: &Value) -> Res
     route(client, node).await
 }
 
-pub(super) fn body(query: &str, variables: &Value) -> Result<Vec<u8>> {
+pub(crate) fn body(query: &str, variables: &Value) -> Result<Vec<u8>> {
     #[derive(Serialize)]
     struct Request<'a> {
         query: &'a str,

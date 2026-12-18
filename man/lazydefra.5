@@ -111,6 +111,26 @@ refresh = "R"
 Remappable actions and defaults: command (:), query (g), lab (P),
 operations (I), workspace (W) and refresh (r). Use distinct uppercase
 ASCII letters or swap these defaults. Menus and confirmations are fixed.
+.SH AUTOMATION WORKFLOWS
+The \fBrun workflow\fR task takes a separate TOML file up to 256 KiB.
+Use version 1 and 1 to 16 steps. The command line supplies targets and
+approval, never the workflow. Example:
+.PP
+.nf
+version = 1
+[[steps]]
+action = "collections"
+[[steps]]
+action = "graphql"
+query = 'query Find($n: Int!) { Book(limit: $n) { title } }'
+variables = '{"n":1}'
+.fi
+.PP
+For graphql, variables is an optional JSON object encoded as a TOML string.
+Use action "query" with name for an F4 saved query, or "client" with
+command for a quoted client command. Unknown fields are rejected.
+Use only trusted files. Commands and variables are plaintext.
+No shell expansion or interactive signing state is used.
 .SH PLAYGROUND SCENARIOS
 The \fB\-\-playground\fR option takes a separate TOML file (up to 16 KiB).
 All six settings are required:

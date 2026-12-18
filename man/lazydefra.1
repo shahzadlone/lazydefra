@@ -16,10 +16,16 @@ lazydefra \- manage DefraDB nodes in a keyboard-driven terminal
 .B \-\-playground
 .I scenario
 .RB [ \-\-check ]
+.br
+.B lazydefra
+.RB [ \-c " file" ]
+.RB [ \-n " name" ]
+.B run
+.RI [ options ] " task " [ arguments ]
 .SH DESCRIPTION
 Browse local and remote DefraDB nodes, inspect collections and peers,
 run GraphQL and DefraDB client commands, and supervise local processes.
-Requires a UTF-8 terminal of at least 64 columns by 18 rows.
+Interactive mode requires a UTF-8 terminal of at least 64 columns by 18 rows.
 The selected node is always the target, even when another panel has focus.
 .SH OPTIONS
 .TP
@@ -47,6 +53,49 @@ Display help and exit.
 .TP
 .BR \-V ", " \-\-version
 Print the program version and exit.
+.SH HEADLESS AUTOMATION
+.B run
+reads an existing workspace and writes version 1 JSON Lines without a TTY.
+Choose one selector: \fB\-n NAME\fR before run, or \fB\-\-group NAME\fR,
+repeated \fB\-\-target NAME\fR or \fB\-\-all\fR after it. Put run options
+before the task. Select up to 32 profiles. No workspace nodes are started.
+.TP
+.B collections
+List visible collections. This generated HTTP read permits read-only profiles.
+.TP
+.B client COMMAND
+Run one quoted client command without a shell, using each target's endpoint
+and root. No identity override or TUI identity is applied.
+.TP
+.B query NAME
+Run an F4 saved operation with its variables via unsigned HTTP.
+.TP
+.B graphql QUERY
+Run one unsigned operation. An optional \fB\-\-variables\fR JSON object follows
+the query. Subscriptions are not supported.
+.TP
+.B workflow FILE
+Validate all steps first. Run them in order on the same selection.
+See \fBlazydefra\fR(5). A failed step stops later steps, without rollback.
+.TP
+.B replay FILE
+Use no selector. Replay a disposable Playground scenario and remove its
+processes and data. If the default workspace is absent, use defradb.
+.PP
+Use \fB\-\-dry\-run\fR to preview without contacting nodes or running a CLI.
+Otherwise client, query, graphql and replay require \fB\-\-approve\-writes\fR,
+including within workflows. Approval never overrides read-only exclusions.
+Do not combine the two flags. Only use trusted inputs.
+.PP
+One row per step and target in workspace order reports planned, skipped,
+ok, failed, blocked or not_run. A blocked plan ends with a summary.
+Replay emits one record. Use \fB\-\-show\-data\fR only in private to include
+results and error details, or exact inputs on dry runs. Check the exit code.
+.PP
+.nf
+lazydefra \-c team.toml run \-\-all collections
+lazydefra \-c team.toml \-n dev run \-\-dry\-run query Books
+.fi
 .SH KEYS
 .TP
 .B Ctrl-P
@@ -314,5 +363,8 @@ or \fI$HOME/.config/lazydefra/config.toml\fR.
 .SH EXIT STATUS
 Zero on normal exit; nonzero for configuration, argument or terminal errors.
 An individual node failure is shown in the interface and does not end the session.
+For \fBrun\fR: 0 for success or valid dry run, 1 for execution or output
+failure, 2 for invalid input or refused approval. Skips alone do not fail a
+run unless a step has no eligible targets.
 .SH SEE ALSO
 .BR lazydefra (5)

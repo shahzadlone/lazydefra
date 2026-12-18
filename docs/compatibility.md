@@ -50,6 +50,8 @@ For the [timeline](usage.md#trace-replication), check the receiver's `/api/v1/ev
 
 [Import and export](usage.md#import-and-export) runs before peer enrollment. Check a multi-page CSV and JSON round trip, a selected story with a renamed author, and a unique-index failure on row two. Verify that the restored story points to the newly returned author ID and row three was never submitted. Do not infer a rollback from a missing receipt.
 
+[Automation](usage.md#headless-automation) checks a variable-bound GraphQL read against a live node alongside a closed loopback port and a read-only alias. Expect a failed exit, no second step and one row per profile per step. A separate successful run checks CLI output. When changing batch dispatch, also run `cargo test --locked --test automation` for process-level refusal, dry-run isolation and workflow validation. Verify `run --approve-writes replay` with a disposable scenario and no TTY.
+
 ## Agent checklist for an upstream change
 
 1. **Classify the failure.** Save the LazyDefra SHA, server SHA, exact command and first failing operation. Check the release job independently. For a successful download followed by an early exit, inspect the startup log and run the matching executable's `--help`, `start --help` and `client --help`.

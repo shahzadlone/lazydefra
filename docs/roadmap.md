@@ -100,7 +100,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ### 18. Automation · P1
 
-- Expose headless commands, reusable workflows, scripting and CI integration with structured output, exit statuses and dry runs. Reuse interactive target selection, exclusions and write guards. Require explicit non-interactive approval for writes.
+- **Implemented on `main`:** [Headless automation](usage.md#headless-automation) runs workspace actions, saved queries, TOML workflows and disposable scenarios without a terminal. Scripts and CI get JSON Lines, dry runs, explicit write approval and nonzero failure statuses.
 - **Acceptance:** run a saved scenario without a terminal. Return machine-readable results for successful, offline and read-only profiles, a nonzero status for failures, and no writes on a dry run.
 
 ### 19. Extensions · P2

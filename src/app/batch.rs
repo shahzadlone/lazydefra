@@ -1,13 +1,11 @@
+pub(crate) mod plan;
 use super::{input::scroll_report, *};
-use crate::api::query::{self, Kind};
-use anyhow::{bail, ensure};
+use anyhow::ensure;
 use crossterm::event::{Event, KeyCode::*, KeyEvent};
 use futures_util::{StreamExt, stream};
-use serde_json::Value;
-use std::{collections::HashSet, fmt::Write};
+use plan::{Action, CONCURRENCY, mark_members};
+use std::fmt::Write;
 use tui_input::backend::crossterm::EventHandler;
-
-const MAX_TARGETS: usize = 32;
 
 pub struct Selection {
     pub marked: Vec<bool>,
@@ -28,12 +26,6 @@ pub enum Dialog {
         detail: bool,
         scroll: (usize, u16),
     },
-}
-
-enum Action {
-    Collections,
-    Command(String),
-    Graphql(String, Value),
 }
 
 struct Job {
@@ -129,9 +121,7 @@ impl App {
                     Tab if !groups.is_empty() => {
                         let (_, members) = groups.iter().nth(s.group % groups.len()).unwrap();
                         s.group = s.group % groups.len() + 1;
-                        for (mark, node) in s.marked.iter_mut().zip(&self.workspace.config.nodes) {
-                            *mark = members.contains(&node.name);
-                        }
+                        mark_members(&mut s.marked, &self.workspace.config.nodes, members);
                     }
                     Char('b') if !self.batch.rows.is_empty() => {
                         self.show_results();
@@ -144,14 +134,7 @@ impl App {
                     Char('c') => return self.preview_batch(s, Action::Collections),
                     Char('g') => {
                         let draft = self.state().query.draft();
-                        match draft.variables().and_then(|v| {
-                            let (kind, query) = query::prepare(&draft.query, false)?;
-                            ensure!(
-                                kind != Kind::Subscribe,
-                                "Subscriptions require a single node"
-                            );
-                            Ok(Action::Graphql(query, v))
-                        }) {
+                        match Action::draft(draft) {
                             Ok(action) => return self.preview_batch(s, action),
                             Err(e) => self.notice = format!("Check the current GraphQL draft: {e}"),
                         }
@@ -255,58 +238,26 @@ impl App {
                 "Finish the transaction before batching this draft"
             );
         }
-        ensure!(
-            selection.marked.iter().filter(|m| **m).count() <= MAX_TARGETS,
-            "Choose at most {MAX_TARGETS} profiles"
-        );
+        let targets = action.targets(
+            &self.workspace.config.nodes,
+            &selection.marked,
+            Some(&self.states),
+        )?;
         let mut jobs = Vec::new();
         let mut rows = Vec::new();
         let mut text = String::new();
-        let mut seen = HashSet::new();
-        for ((state, node), selected) in self
-            .states
-            .iter()
-            .zip(&self.workspace.config.nodes)
-            .zip(&selection.marked)
-        {
-            if !selected {
-                continue;
-            }
+        for target in targets {
+            let state = &self.states[target.index];
+            let node = target.node;
             let actor = match action {
                 Action::Command(_) => state.cli_identity(),
                 _ => "unsigned HTTP",
             };
             let label = format!("{} · {} · {actor}", node.name, node.url);
-            let endpoint = match node.url.strip_prefix("http://localhost") {
-                Some(port) if port.is_empty() || port.starts_with(':') => {
-                    std::borrow::Cow::Owned(format!("http://127.0.0.1{port}"))
-                }
-                _ => std::borrow::Cow::Borrowed(node.url.as_str()),
-            };
-            let reason = if state.busy {
-                Some("busy")
-            } else if node.readonly && !matches!(action, Action::Collections) {
-                Some("read-only")
-            } else if matches!(action, Action::Graphql(..)) && state.advanced.transaction.is_some()
-            {
-                Some("transaction")
-            } else if matches!(action, Action::Graphql(..)) && state.query.signed {
-                Some("signed mode")
-            } else if !seen.insert(endpoint) {
-                Some("duplicate endpoint")
-            } else {
-                None
-            };
-            let outcome = if let Some(reason) = reason {
+            let outcome = if let Some(reason) = target.skip {
                 writeln!(text, "SKIP ({reason}) {label}")?;
                 Outcome::Skipped(reason.into())
             } else {
-                let args = if let Action::Command(input) = action {
-                    process::command_args(node, state.identity.as_deref(), input)
-                        .map_err(|e| anyhow::anyhow!("{}: {e:#}", node.name))?
-                } else {
-                    vec![]
-                };
                 writeln!(text, "RUN  {label}")?;
                 if let Some(root) = &node.rootdir
                     && matches!(action, Action::Command(_))
@@ -316,7 +267,7 @@ impl App {
                 jobs.push(Job {
                     id: state.id,
                     node: node.clone(),
-                    args,
+                    args: target.args,
                 });
                 Outcome::Pending
             };
@@ -335,12 +286,6 @@ impl App {
                 text.push_str("\nList visible collection names (generated read).")
             }
             Action::Command(input) => {
-                if shell_words::split(input)?
-                    .iter()
-                    .any(|s| s == "--identity-name" || s.starts_with("--identity-name="))
-                {
-                    bail!("Choose each profile's identity separately before batching");
-                }
                 write!(
                     text,
                     "\nCLI · may write · {}\n{input}",
@@ -381,46 +326,18 @@ impl App {
             self.workspace.config.binary.clone(),
         );
         tokio::spawn(async move {
-            let run = stream::iter(jobs).for_each_concurrent(4, |job| {
+            let run = stream::iter(jobs).for_each_concurrent(CONCURRENCY, |job| {
                 let (tx, action, client, binary) = (&tx, &action, &client, &binary);
                 async move {
-                    let result = action.run(client, binary, &job).await;
+                    let result = action
+                        .run(client, binary, &job.node, &job.args)
+                        .await
+                        .and_then(plan::Output::display);
                     let _ = tx.send(Message(job.id, Update::Batch(result))).await;
                 }
             });
             tokio::select! { biased; _=tx.closed()=>(), _=run=>() }
         });
-    }
-}
-
-impl Action {
-    async fn run(&self, client: &reqwest::Client, binary: &str, job: &Job) -> Result<String> {
-        match self {
-            Self::Collections => {
-                let names = api::collections(client, &job.node)
-                    .await?
-                    .into_iter()
-                    .map(|item| item.name)
-                    .collect::<Vec<_>>();
-                Ok(serde_json::to_string_pretty(&names)?)
-            }
-            Self::Command(_) => {
-                let mut text = process::checked(binary, &job.args).await?;
-                text.retain(|ch| !ch.is_control() || matches!(ch, '\n' | '\t'));
-                Ok(text)
-            }
-            Self::Graphql(query, vars) => {
-                let body = query::response(client, &job.node, query, vars).await?;
-                if body
-                    .get("errors")
-                    .is_some_and(|v| !v.is_null() && !v.as_array().is_some_and(Vec::is_empty))
-                {
-                    bail!("GraphQL reported errors:\n{body:#}");
-                }
-                ensure!(body["data"].is_object(), "Missing GraphQL data");
-                Ok(serde_json::to_string_pretty(&body)?)
-            }
-        }
     }
 }
 

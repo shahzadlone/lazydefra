@@ -486,6 +486,60 @@ For the *same document*, append a space and its exact ID to the collection name.
 
 Export and named import use the CLI with `--development` on the **client**; that does not change the server. LazyDefra launches it once, but v0.20.0 may retry internally. With no selected identity, restore sends one unsigned HTTP request without retries. Use only development nodes you control and grant the minimum required read or update access.
 
+## Headless automation
+
+On `main`, [build the preview](../README.md#try-the-preview). `run` never opens the TUI or starts workspace nodes. From the checkout, preview a [workflow](../examples/workflows/notes.toml) without installing DefraDB or opening a socket:
+
+```sh
+cfg=examples/automation.toml
+lazydefra-preview -c "$cfg" run --group development --dry-run --show-data \
+  workflow examples/workflows/notes.toml
+```
+
+The [example workspace](../examples/automation.toml) has two writers and a read-only alias. To try the workflow, use a private copy with the correct CLI path, point `cfg` at that copy and start both **fresh** nodes in the TUI in another terminal. Leave them running. Review the dry run again against that file, then:
+
+```sh
+lazydefra-preview -c "$cfg" run --group development --approve-writes --show-data \
+  workflow examples/workflows/notes.toml
+lazydefra-preview -c "$cfg" run --all --show-data collections
+```
+
+The workflow creates `Note`, inserts a note with a variable, then reads it. It isn't idempotent. Inspect each node before repeating a failed or interrupted operation. Use a trusted workspace, CLI, environment, saved queries and workflow; review changes between invocations. A dry run validates locally, not server capabilities, schema or authorization.
+
+### Choose a task
+
+Use an existing workspace and **one** selector: `-n alpha` before `run`, or `--group writers`, repeated `--target alpha --target beta`, or `--all` after it. There is no implicit first node. Put run flags before the task. The same 32-profile limit, workspace order and endpoint exclusions as [W](#workspace-automation) apply. A read-only alias never blocks a later writable profile for a free-form operation.
+
+| Task | What runs |
+| :--- | :--- |
+| `collections` | Generated HTTP read; read-only profiles allowed. |
+| `client 'collection list'` | One quoted client command per eligible target. No shell, endpoint/root override or batch identity option. Uses CLI defaults, not a TUI session alias. |
+| `query 'Find books'` | The operation and variables saved with F4 in this workspace. |
+| `graphql '{ Note { text } }'` | One unsigned operation. Append `--variables '{"n":1}'` for a query declaring `$n`. No subscriptions or TUI transaction. |
+| `workflow FILE` | Version 1 TOML, 1–16 `[[steps]]`, 256 KiB total. Set `action` to one of the four tasks above. For `client` add `command`, for `query` add `name`, for `graphql` add `query` and an optional JSON object **string** `variables`. No nested workflows, selectors or approvals in files. |
+| `replay FILE` | **No selector.** Use the workspace binary, or `defradb` if the default workspace is absent. Run a [Playground scenario](#network-playground) in a disposable cluster, verify both parents and all heads, then tear it down. |
+
+All client commands, free-form GraphQL (including saved reads) and replay require `--approve-writes` or `--dry-run`, never both. Excluded targets are not contacted. The entire workflow is checked before step one. If any step lacks an eligible target, nothing runs. A runtime failure lets the other targets in that step finish but prevents all later steps. Up to four targets run concurrently. No rollback or automatic resubmission by LazyDefra; a CLI may retry internally. A successful response is not proof of a write: verify affected rows.
+
+### Scripts and CI
+
+[Watch the workflow and offline failure](assets/headless.gif) · [Still image of the per-target results](assets/headless.png). The recording uses a private copy of the example workspace with one extra offline profile outside `development`.
+
+Stdout is JSON Lines, version `1`. Each workspace row identifies `step` (one-based), `action` (saved queries resolve to `graphql`), `name`, `url`, `readonly`, `may_write` and `status`. Status is `planned`, `ok`, `skipped`, `failed`, `blocked` or `not_run`; inspect `reason` when present. A blocked plan ends with a `blocked` summary; input errors emit `invalid`. Replay emits one record with the scenario and, on success, `verified_parents`. CLI syntax errors use stderr.
+
+Exit **0** for a valid preview or successful execution (skips allowed), **1** on execution or output failure, **2** on invalid or refused input. Check both the exit status and any required targets. `--show-data` includes `data`: collection names, CLI stdout, the GraphQL envelope or error detail. In a dry run it shows the proposed CLI arguments or GraphQL inputs. Keep these private; even summary rows identify nodes. Don't put secrets in command lines, workflow files or CI logs.
+
+```bash
+# Require every writer to succeed, with no skipped profiles.
+set -o pipefail
+lazydefra-preview -c "$cfg" run --group writers collections |
+  jq -se 'any(.[]; .status == "ok") and all(.[]; .status == "ok")'
+
+# No TTY or running workspace nodes needed. Use a trusted matching CLI.
+lazydefra-preview -c "$cfg" run --dry-run replay examples/scenarios/star.toml
+lazydefra-preview -c "$cfg" run --approve-writes replay examples/scenarios/star.toml
+```
+
 ## Workspace automation
 
 **`W`** opens a target selector, initially marking only the current profile. Use `j`/`k` to move, Space to toggle a row, `a` for all or `n` for none. Tab replaces the selection with the next named group, in alphabetical order. Up to 32 profiles can be marked for a run.

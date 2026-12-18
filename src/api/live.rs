@@ -162,6 +162,7 @@ async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
         query_data(serde_json::from_str(&result)?)?["Book"] == json!([{"title": "Volume 12"}]),
         "query variables did not select the requested document"
     );
+    crate::automation::live::exercise(node, binary).await?;
     let (_, explain) = query::prepare(lookup, true)?;
     let plan = query::run(client, node, &explain, &variables).await?;
     ensure!(
