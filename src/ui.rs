@@ -9,6 +9,7 @@ mod history;
 mod lab;
 mod monitor;
 mod operations;
+mod playground;
 mod pointer;
 mod preferences;
 mod studio;
@@ -60,6 +61,10 @@ fn draw_workspace(f: &mut Frame, app: &App) {
             Paragraph::new("LazyDefra · resize to 64 × 18 or larger").fg(WARN),
             area,
         );
+        return;
+    }
+    if let Mode::Playground(dialog) = &app.mode {
+        playground::draw(f, area, dialog);
         return;
     }
     if let Mode::History(dialog) = &app.mode {
@@ -561,7 +566,7 @@ fn query_workspace(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
 
 fn overlay(f: &mut Frame, app: &App, area: Rect) {
     match &app.mode {
-        Mode::Browse | Mode::Monitor(_) | Mode::History(_) => (),
+        Mode::Browse | Mode::Monitor(_) | Mode::History(_) | Mode::Playground(_) => (),
         Mode::Palette(palette) => preferences::palette(f, app, area, palette),
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
         Mode::Studio(dialog) => studio::draw(f, app, area, dialog),
@@ -570,10 +575,11 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
         Mode::Lab(dialog) => lab::draw(f, app, area, dialog),
         Mode::Operations(dialog) => operations::draw(f, app, area, dialog),
         Mode::Help => {
-            let inner = modal(f, area, "LazyDefra · any key to close", 16);
+            let inner = modal(f, area, "LazyDefra · any key to close", 17);
             let key = |c| app.workspace.config.bindings.key(c);
             let help = [
                 ("Ctrl-P F8 F9", "Actions / Monitor / Schema Studio"),
+                ("F10", "Network Playground · disposable nodes"),
                 ("1–5 / Tab", "Focus a panel · Shift-Tab goes back"),
                 ("j/k  ↑/↓", "Select or scroll · PgUp/PgDn move 10"),
                 (

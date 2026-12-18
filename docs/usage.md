@@ -240,6 +240,40 @@ Only changed, non-null LWW booleans, numbers, strings and dates under the same s
 > [!IMPORTANT]
 > The pre-write comparison is not an atomic lock. Another writer can still change the document between requests. If the write outcome is unknown, readback fails or the result differs, reload and inspect the document and its commits before deciding whether to retry.
 
+## Network Playground
+
+On `main`, press **F10** or search for **Network Playground** with Ctrl+P. Unlike the [replication lab](#replication-lab), this experiment never targets your workspace nodes. It uses the workspace's **trusted DefraDB executable** to launch new development nodes on loopback with temporary data and no keyring. Use a trusted machine: other local users may be able to reach those ports.
+
+Start with **Star** for DefraDB.rs v0.20.0 or current `main`. Before starting, **t** switches the built-in scenario to **Hub**, which needs a pinc build with `hub` and `--pinc-hubs`. The preview can run either experiment without a checkout.
+
+| Key | What to look for |
+| :--- | :--- |
+| `s` | Seed three Notes on `n1`. All five nodes must show matching heads. Star uses direct pushes; Hub uses topic subscriptions. |
+| `p` | Unsubscribe every node from the topic-only hub, or remove the star pushes. Disconnect the last node from every peer and check both sides for crossing links. The hub stays up but does not relay peer connections. |
+| `w` | Write `west` and `east` concurrently to the first Note on opposite sides. Look for distinct new heads on `n1` and `n5`. |
+| `c` | Replay the eastern branch to `n1`. After observing both tips, write `revision: 1` to create a merge and push it to all peers. Both parent IDs and every fixture head must match the expected result. Hub mode then restores subscriptions. |
+
+Review each action with **y** to proceed or **n** to cancel. Wait for the status before the next step. **a** reviews all four steps as one replay. The table is a checkpoint, not a live monitor: it shows the first Note's head suffixes. Pan with `h`/`l` for full branch and merge IDs. Agreement covers the fixtures, not unrelated data. The partition is an observed cut in DefraDB routes, not an OS firewall.
+
+[Watch the hub experiment](assets/playground.gif) · [Still image](assets/playground.png)
+
+**r** replaces this run with a fresh seeded cluster. **d** stops and removes it. Both require confirmation. **Esc** cancels a review, interrupts an executing experiment and removes its run, or leaves an empty playground. Failed experiments clean up rather than replay writes. Ctrl+C exits LazyDefra; on Unix, TERM and HUP also request cleanup. A forced kill or power loss can leave temporary data behind.
+
+### Replay a scenario
+
+Press **e** then **y** to create `lazydefra-replay.toml` in the current directory without overwriting a file. The export contains the validated recipe and replay instructions, not workspace settings, comments from the input, logs, endpoints, identities or database contents. The seed controls fixture text, not keys, ports or commit IDs.
+
+From the same directory, using the [sandbox](../README.md#try-two-local-nodes) for a Star replay:
+
+```sh
+lazydefra-preview -c ~/.local/share/lazydefra/sandbox/local.toml --playground lazydefra-replay.toml --check
+lazydefra-preview -c ~/.local/share/lazydefra/sandbox/local.toml --playground lazydefra-replay.toml
+```
+
+`--check` validates files without running the CLI. The second command opens the scenario without polling workspace profiles. Press **a** then **y** to replay. For a Hub recipe, choose a workspace with a pinc CLI instead. Without `-c`, the default workspace supplies the binary, or `defradb` on PATH if there is no workspace.
+
+See [star.toml](../examples/scenarios/star.toml) and [hub.toml](../examples/scenarios/hub.toml). A scenario is a separate TOML file (16 KiB maximum) with six required keys: `nodes` (2–5), `topology` (`star` or `hub`), `storage` (`memory` or temporary `regolith`), `seed` (0–4294967295), `fixtures` (1–10) and `schema`. Use `type Note { text: String revision: Int }`. Optional fields `extra1` through `extra8` accept nullable `String`, `Int`, `Float` or `Boolean`. Fixtures start with `text` set to `note-<seed>-<index>` from index zero and `revision` set to zero. Both storage modes are disposable.
+
 ## Replication lab
 
 Press <kbd>P</kbd> (uppercase) from any panel. The header identifies the node that will receive changes. The lab does not use the GraphQL subscription stream: it changes the node's own P2P configuration. Use <kbd>Tab</kbd> between fields, <kbd>Enter</kbd> to review, `y` to submit once, `n` to edit or Esc to leave. A peer field accepts a full address or `@beta` to resolve the first advertised address of the workspace profile `beta`. Check that the source can reach that address before approving it.
@@ -407,6 +441,7 @@ mouse = true
 | <kbd>Ctrl</kbd> + <kbd>P</kbd> | [Find an action](#command-palette) in the focused panel. |
 | <kbd>F8</kbd> | [Node monitor](#node-monitor), activity filter, capabilities and sanitized diagnostics. |
 | <kbd>F9</kbd> | [Schema Studio](#schema-studio): relationships, comparison, SDL, migrations and indexes. |
+| <kbd>F10</kbd> | [Network Playground](#network-playground): disposable cluster, partition, concurrent edits and replay. |
 | <kbd>F4</kbd> / Space | In the explorer, open [Document Studio](#document-studio) / mark a row for bulk update or deletion. |
 | <kbd>F6</kbd> | In the explorer, [compare history, verify a path or restore a field](#document-time-travel). In the query editor, explain a query. |
 | <kbd>1</kbd> … <kbd>5</kbd> | Focus Nodes, Collections, Peers, Detail or Activity. |

@@ -111,6 +111,26 @@ refresh = "R"
 Remappable actions and defaults: command (:), query (g), lab (P),
 operations (I), workspace (W) and refresh (r). Use distinct uppercase
 ASCII letters or swap these defaults. Menus and confirmations are fixed.
+.SH PLAYGROUND SCENARIOS
+The \fB\-\-playground\fR option takes a separate TOML file (up to 16 KiB).
+All six settings are required:
+.PP
+.nf
+nodes = 5
+topology = "star"
+storage = "memory"
+seed = 42
+schema = "type Note { text: String revision: Int }"
+fixtures = 3
+.fi
+.PP
+Choose 2 to 5 nodes, star or hub (pinc only), memory or regolith,
+an unsigned 32-bit seed and 1 to 10 fixtures.
+The Note schema may also include extra1 through extra8 as nullable
+String, Int, Float or Boolean fields.
+The seed controls fixture text, not keys or commit IDs.
+Use a trusted executable and host. Nodes run in development mode on
+loopback without a keyring. Both storage modes are temporary.
 .SH SECURITY
 The CLI identity selected with I is per profile, held only in memory
 and resolved by DefraDB on use. External profiles use the CLI's configured

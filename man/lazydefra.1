@@ -10,6 +10,12 @@ lazydefra \- manage DefraDB nodes in a keyboard-driven terminal
 .B lazydefra
 .RB [ \-c " file" ]
 .B \-\-init
+.br
+.B lazydefra
+.RB [ \-c " file" ]
+.B \-\-playground
+.I scenario
+.RB [ \-\-check ]
 .SH DESCRIPTION
 Browse local and remote DefraDB nodes, inspect collections and peers,
 run GraphQL and DefraDB client commands, and supervise local processes.
@@ -27,8 +33,13 @@ Select the named node instead of the first. Names are case-sensitive.
 .B \-\-init
 Create a starter configuration and exit. Never overwrite an existing file.
 .TP
+.B \-\-playground FILE
+Open a Network Playground scenario without contacting workspace nodes.
+Use the configured DefraDB executable or defradb if the default workspace
+is absent. Cannot be combined with \-\-node or \-\-init.
+.TP
 .B \-\-check
-Validate the existing workspace and optional selection, then exit without
+Validate the workspace, selection or scenario and exit without
 contacting any nodes or running the configured executable.
 .TP
 .BR \-h ", " \-\-help
@@ -54,6 +65,15 @@ and c for unsigned read probes and local CLI help (CLI skipped on read-only
 profiles). A question mark means unavailable, not zero.
 Use d to preview sanitized diagnostics for one profile, y to save a new JSON
 file beside the workspace, or Escape to cancel. Logs and paths are excluded.
+.TP
+.B F10
+Open Network Playground on disposable development nodes.
+Toggle the built-in star or pinc hub with t before starting.
+Use s to seed, p to partition, w for concurrent writes and c to reconnect
+and compare heads, or a for all four steps. Use r to reset, d to remove
+and e to export lazydefra-replay.toml without overwriting an existing file.
+Review with y to proceed or n to cancel. Escape interrupts a running
+experiment and removes its temporary data. Ctrl+C exits the application.
 .TP
 .B F9
 Open Schema Studio. Use g for relationships or c to compare profiles.

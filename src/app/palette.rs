@@ -40,6 +40,10 @@ const ACTIONS: &[Action] = &[
     lab('t', "Replication: topology map and event timeline"),
     action(F(8), "Monitor: health, logs, metrics, diagnostics"),
     action(
+        F(10),
+        "Network Playground: disposable cluster and partitions",
+    ),
+    action(
         F(9),
         "Schema Studio: SDL, relationships, compare, migrations, indexes",
     ),

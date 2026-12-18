@@ -244,6 +244,52 @@ fn report(rows: &[Observation<'_>], collection: &str, ids: &[&str]) -> Result<St
     Ok(text)
 }
 
+// A scenario checkpoint requires one complete head per fixture on every
+// distinct process. Never infer agreement from the rendered comparison text.
+pub(crate) async fn single_tips(
+    client: &Client,
+    nodes: &[Node],
+    collection: &str,
+    ids: &[String],
+) -> Result<Vec<Vec<String>>> {
+    ensure!(
+        identifier(collection)
+            && (1..=MAX_SAMPLE).contains(&ids.len())
+            && ids.iter().all(|id| document_id(id)),
+        "Invalid scenario sample"
+    );
+    let queries = ids
+        .iter()
+        .map(|id| (id.as_str(), head_query(collection, id)))
+        .collect::<Vec<_>>();
+    let mut rows = stream::iter(0..nodes.len())
+        .map(|index| observe(client, &nodes[index], collection, &queries))
+        .buffered(4);
+    let mut identities = BTreeSet::new();
+    let mut schema = None;
+    let mut tips = Vec::with_capacity(nodes.len());
+    while let Some(row) = rows.next().await {
+        let row = row?;
+        ensure!(
+            identities.insert(row.did.map_err(anyhow::Error::msg)?),
+            "Duplicate node identity"
+        );
+        if let Some(id) = &schema {
+            ensure!(id == &row.collection_id, "Different collection IDs");
+        } else {
+            schema = Some(row.collection_id);
+        }
+        let mut found = Vec::with_capacity(ids.len());
+        for heads in row.documents {
+            let mut heads = heads.map_err(anyhow::Error::msg)?;
+            ensure!(heads.len() == 1, "Expected a single fixture head");
+            found.push(heads.pop_first().unwrap());
+        }
+        tips.push(found);
+    }
+    Ok(tips)
+}
+
 pub async fn compare(
     client: &Client,
     nodes: &[Node],

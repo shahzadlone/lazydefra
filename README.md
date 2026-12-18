@@ -156,6 +156,17 @@ lazydefra-preview -c ~/.local/share/lazydefra/sandbox/local.toml
 
 Start the nodes with the same keys as above. Press <kbd>F9</kbd> for [Schema Studio](docs/usage.md#schema-studio), <kbd>F8</kbd> for the [node monitor](docs/usage.md#node-monitor) or <kbd>Ctrl</kbd> + <kbd>P</kbd> to search for an action.
 
+### Split a five-node network
+
+On `main`, press <kbd>F10</kbd> for [Network Playground](docs/usage.md#network-playground). You don't need to start `alpha` or `beta`. The sandbox CLI supports the default **Star**. With a current pinc build, press <kbd>t</kbd> for **Hub** before starting.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/playground.png">
+  <img src="docs/assets/playground.gif" width="100%" alt="Five local nodes agree, split into west and east branches and converge on a two-parent merge">
+</picture>
+
+Press <kbd>s</kbd> to seed, <kbd>p</kbd> to partition, <kbd>w</kbd> to write on both sides and <kbd>c</kbd> to reconnect. Review each step with <kbd>y</kbd> and wait for its result. Compare the head suffixes for `n1` and `n5`. Press <kbd>d</kbd> then <kbd>y</kbd> to remove the run, or [export a recipe and replay it](docs/usage.md#replay-a-scenario).
+
 ## Inside the workspace
 
 The **highlighted node** is the default target. Its name and endpoint stay in the header, even when you move to another panel. Workspace actions show their own target list.

@@ -13,6 +13,7 @@ pub(super) async fn exercise(binary: &str, client: &Client, root: &Path) -> Resu
     if pinc {
         hub_readiness(binary, &root.join("hub")).await?;
     }
+    crate::playground::exercise(binary, pinc).await?;
     let mut children = Vec::new();
     let mut nodes = Vec::new();
     let result = async {

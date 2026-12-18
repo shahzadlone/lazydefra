@@ -121,11 +121,38 @@ pub fn command_args(node: &Node, identity: Option<&str>, input: &str) -> Result<
     scoped_args(node, identity, args)
 }
 
+tokio::task_local! {
+    static PLAYGROUND_ROOT: std::path::PathBuf;
+}
+
+// Scope only the disposable children, never the parent or workspace commands.
+pub(crate) async fn isolated<F: Future>(root: &std::path::Path, future: F) -> F::Output {
+    PLAYGROUND_ROOT.scope(root.to_owned(), future).await
+}
+
 fn spawn(
     binary: &str,
     args: impl IntoIterator<Item = impl AsRef<OsStr>>,
 ) -> Result<(Child, ChildStdout, ChildStderr)> {
-    let mut child = Command::new(binary)
+    let mut command = Command::new(binary);
+    let _ = PLAYGROUND_ROOT.try_with(|root| {
+        for (name, _) in std::env::vars_os() {
+            if name
+                .to_string_lossy()
+                .to_ascii_uppercase()
+                .starts_with("DEFRA_")
+            {
+                command.env_remove(name);
+            }
+        }
+        command
+            .env_remove("RUST_LOG")
+            .env("DEFRA_SECRET_FILE", root.join(".env"))
+            .env("DEFRA_NO_KEYRING", "true")
+            .env("DEFRA_NO_TELEMETRY", "true")
+            .env("DEFRA_DEVELOPMENT", "true");
+    });
+    let mut child = command
         .args(args)
         .env("DEFRA_NO_LOG_COLOR", "true")
         .stdin(Stdio::null())

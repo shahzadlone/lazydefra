@@ -4,7 +4,7 @@ mod explorer;
 use explorer::Output;
 pub use explorer::{Explorer, ExplorerMode, View};
 pub mod history;
-mod input;
+pub(crate) mod input;
 pub mod lab;
 pub mod monitor;
 pub mod operations;
@@ -58,6 +58,7 @@ pub enum Mode {
     Browse,
     Palette(palette::Palette),
     Monitor(Box<monitor::Monitor>),
+    Playground(Box<crate::playground::Dialog>),
     Studio(studio::Dialog),
     Documents(Box<documents::Dialog>),
     History(Box<history::Dialog>),

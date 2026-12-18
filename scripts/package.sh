@@ -19,7 +19,7 @@ cargo build --release --locked --bin lazydefra --target "$target" --target-dir t
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 archive="lazydefra-$tag-$target.tar.gz"
-COPYFILE_DISABLE=1 tar -czf "$work/$archive" man/lazydefra.{1,5} examples/*.toml \
+COPYFILE_DISABLE=1 tar -czf "$work/$archive" man/lazydefra.{1,5} examples/*.toml examples/scenarios/*.toml \
     -C "target/$target/release" "$binary"
 
 # Native Windows programs need drive-qualified absolute paths, not Git Bash's /c/...
@@ -45,6 +45,7 @@ export HOME="$home" XDG_CONFIG_HOME="$home/.config"
     ./"$binary" --init
     ./"$binary" --check
     for workspace in examples/*.toml; do ./"$binary" -c "$workspace" --check; done
+    for scenario in examples/scenarios/*.toml; do ./"$binary" --playground "$scenario" --check; done
 )
 config="$XDG_CONFIG_HOME/lazydefra/config.toml"
 echo '# Keep user settings' >> "$config"

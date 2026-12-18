@@ -35,7 +35,7 @@ pub struct Item {
     pub detail: String,
 }
 
-fn client_builder() -> reqwest::ClientBuilder {
+pub(crate) fn client_builder() -> reqwest::ClientBuilder {
     Client::builder()
         .connect_timeout(Duration::from_secs(2))
         .redirect(redirect::Policy::none())
@@ -192,14 +192,14 @@ pub async fn completions(client: &Client, node: &Node) -> Result<Completions> {
     Ok(entries)
 }
 
-fn document_id(id: &str) -> bool {
+pub(crate) fn document_id(id: &str) -> bool {
     !id.is_empty()
         && id
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
-fn query_data(mut response: Value) -> Result<Value> {
+pub(crate) fn query_data(mut response: Value) -> Result<Value> {
     if let Some(errors) = response.get("errors")
         && !errors.is_null()
         && !errors.as_array().is_some_and(Vec::is_empty)

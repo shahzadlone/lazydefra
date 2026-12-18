@@ -62,6 +62,10 @@ The [topology map](usage.md#explore-the-network-map) uses independent observatio
 
 The [timeline](usage.md#trace-replication) compares consecutive readable observations by transport ID. Lost access breaks continuity. A separate cancellable event stream follows only the explicitly chosen profile. Its local arrival order is not a causal ordering. Head comparisons read one collection definition and node identity per profile per run, with independent document results and at most four profiles in flight.
 
+## Disposable networks
+
+[Network Playground](usage.md#network-playground) takes a trusted executable from the workspace, never targets or process arguments from the recipe. It owns a private temporary directory and supervises every child through shutdown. Startup requires a post-bind announcement and a loopback address matching the child's peer identity. The topic-only hub stays online without receivers. The observed partition checks active links in both directions, subscriptions, push routes and the absence of unexpected fixture changes. A merge requires the exact two competing tips as parents and matching heads across distinct nodes for every fixture. Replay reproduces the experiment, not the generated identities.
+
 ## Workspace actions
 
 The selector builds a fixed plan in workspace order. Only eligible rows receive jobs. Each uses its own profile ID, CLI arguments or the common unsigned GraphQL operation. Pending rows occupy their profile's foreground slot until completion, even after closing the results view. Errors never count toward agreement. A run is not a distributed transaction; if interrupted, inspect each target before running another write.

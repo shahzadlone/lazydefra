@@ -1,0 +1,7 @@
+# Direct replication on v0.20.0 or current DefraDB.rs.
+nodes = 5
+topology = "star"
+storage = "memory"
+seed = 42
+schema = "type Note { text: String revision: Int }"
+fixtures = 3

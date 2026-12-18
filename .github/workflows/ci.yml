@@ -44,6 +44,9 @@ jobs:
           for workspace in examples/*.toml; do
             target/debug/lazydefra -c "$workspace" --check
           done
+          for scenario in examples/scenarios/*.toml; do
+            target/debug/lazydefra --playground "$scenario" --check
+          done
       - name: Smoke-test native archive, examples, installation, upgrade and removal
         if: github.event_name == 'push'
         run: bash scripts/package.sh

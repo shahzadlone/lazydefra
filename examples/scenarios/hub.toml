@@ -1,0 +1,7 @@
+# Requires a DefraDB.rs CLI with pinc hub support.
+nodes = 5
+topology = "hub"
+storage = "memory"
+seed = 42
+schema = "type Note { text: String revision: Int }"
+fixtures = 3

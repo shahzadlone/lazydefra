@@ -27,6 +27,7 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | Document Time Travel, Merkle path checks and restoration | `src/api/history.rs`, `src/api/history/`, `src/app/history.rs`, `src/ui/history.rs`, `src/api/live/replication/history.rs` |
 | Document Studio, typed reads, links and per-ID writes | `src/api/record.rs`, `src/api/relations.rs`, `src/api/documents.rs`, `src/app/documents.rs`, `src/ui/documents.rs`, `src/api/live/documents.rs` |
 | Replication, head comparisons and hub ownership | `src/api/network.rs`, `src/api/heads.rs`, `src/api/topology.rs`, `src/app/lab.rs`, `src/process/hub.rs` |
+| Disposable networks and scenario replay | `src/playground.rs`, `src/playground/`, `src/ui/playground.rs`, `examples/scenarios/`, `src/api/live/replication.rs` |
 | Interactive topology, timeline and refresh lifecycle | `src/api/topology.rs`, `src/api/events.rs`, `src/app/topology.rs`, `src/app/topology/timeline.rs`, `src/ui/topology.rs` |
 | Health, capabilities, counters and diagnostics | `src/app/monitor.rs`, `src/ui/monitor.rs`, `src/api/capabilities.rs`, `src/api/metrics.rs`, `src/process/resources.rs` |
 | CLI aliases, ACP, storage, backup snapshots | `src/app/operations.rs`, `src/process/operations.rs`, `src/process/backup.rs`, `src/api/live/operations.rs` |

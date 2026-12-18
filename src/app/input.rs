@@ -7,7 +7,7 @@ use tui_input::backend::crossterm::EventHandler;
 
 use super::*;
 
-pub(super) fn scroll_report(key: KeyCode, scroll: &mut (usize, u16)) {
+pub(crate) fn scroll_report(key: KeyCode, scroll: &mut (usize, u16)) {
     match key {
         Char('j') | Down => scroll.0 = scroll.0.saturating_add(1),
         Char('k') | Up => scroll.0 = scroll.0.saturating_sub(1),
@@ -74,6 +74,9 @@ impl App {
     pub fn key(&mut self, key: KeyEvent) -> bool {
         self.notice.clear();
         if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == Char('c') {
+            if matches!(self.mode, Mode::Playground(_)) {
+                return true;
+            }
             return self.quit();
         }
         let mode = std::mem::replace(&mut self.mode, Mode::Browse);
@@ -86,6 +89,11 @@ impl App {
             Mode::Browse => return self.browse(key.code),
             Mode::Palette(palette) => return self.palette_key(palette, key),
             Mode::Monitor(m) => self.monitor_key(m, key),
+            Mode::Playground(mut dialog) => {
+                if !dialog.key(key.code) {
+                    self.mode = Mode::Playground(dialog);
+                }
+            }
             Mode::Studio(dialog) => self.studio_key(dialog, key),
             Mode::Documents(dialog) => self.documents_key(dialog, key),
             Mode::History(dialog) => self.history_key(dialog, key.code),
@@ -293,6 +301,14 @@ impl App {
             Char('q') => return self.quit(),
             Char('?') => self.mode = Mode::Help,
             F(8) => self.open_monitor(),
+            F(10) => match crate::playground::Dialog::new(
+                crate::playground::STAR,
+                &self.workspace.config.binary,
+                true,
+            ) {
+                Ok(dialog) => self.mode = Mode::Playground(Box::new(dialog)),
+                Err(e) => self.notice = e.to_string(),
+            },
             F(9) => self.mode = Mode::Studio(studio::Dialog::Menu),
             Char('W') => self.open_batch(),
             Char('P') => self.mode = Mode::Lab(lab::Dialog::Menu),

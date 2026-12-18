@@ -3,6 +3,7 @@ mod app;
 mod config;
 mod editor;
 mod library;
+mod playground;
 mod process;
 mod ui;
 
@@ -33,6 +34,9 @@ struct Cli {
     /// Select a node by name at startup
     #[arg(short, long, conflicts_with = "init")]
     node: Option<String>,
+    /// Open a disposable Network Playground scenario instead of workspace nodes
+    #[arg(long,value_name="FILE",conflicts_with_all=["init","node"])]
+    playground: Option<PathBuf>,
     /// Create a starter workspace without overwriting an existing file
     #[arg(long, conflicts_with = "check")]
     init: bool,
@@ -54,9 +58,17 @@ async fn main() -> Result<()> {
         println!("Created {}", path.display());
         return Ok(());
     }
-    let workspace = Workspace::load(path, implicit && !cli.check)?;
+    let workspace = Workspace::load(path, implicit && (!cli.check || cli.playground.is_some()))?;
     let (tx, rx) = mpsc::channel(256);
     let mut app = App::new(workspace, cli.node.as_deref(), tx)?;
+    if let Some(path) = cli.playground {
+        let dialog = playground::Dialog::from_file(&path, &app.workspace.config.binary)?;
+        if cli.check {
+            println!("Valid scenario: {}", dialog.summary);
+            return Ok(());
+        }
+        app.mode = app::Mode::Playground(Box::new(dialog));
+    }
     if cli.check {
         println!(
             "Valid: {} ({} nodes)",
@@ -77,6 +89,9 @@ async fn main() -> Result<()> {
     let _ = crossterm::execute!(io::stdout(), DisableBracketedPaste);
     ratatui::restore();
     app.shutdown().await;
+    if let app::Mode::Playground(d) = &mut app.mode {
+        d.shutdown().await?;
+    }
     result
 }
 
@@ -99,16 +114,27 @@ async fn run(
     let mut frame = time::interval(Duration::from_millis(33));
     frame.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
     let mut dirty = true;
-    app.refresh();
+    let standalone = matches!(app.mode, app::Mode::Playground(_));
+    if !standalone {
+        app.refresh();
+    }
+    let terminate = termination();
+    tokio::pin!(terminate);
     loop {
+        if standalone && !matches!(app.mode, app::Mode::Playground(_)) {
+            break;
+        }
+        let monitoring = matches!(app.mode, app::Mode::Monitor(_));
         tokio::select! {
+            result=playground::completed(&mut app.mode)=>result?,
+            result=&mut terminate=>{result?;break;}
             _ = frame.tick(), if dirty => {
                 area = terminal.draw(|f| ui::draw(f, app))?.area;
                 dirty = false;
                 continue;
             }
-            _ = clock.tick(), if matches!(app.mode, app::Mode::Monitor(_)) => (),
-            _ = refresh.tick() => {
+            _ = clock.tick(), if monitoring => (),
+            _ = refresh.tick(), if !standalone => {
                 if !app.monitoring_paused() {
                     app.probe();
                     app.sample_monitor(false);
@@ -131,4 +157,17 @@ async fn run(
         dirty = true;
     }
     Ok(())
+}
+
+async fn termination() -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut term = signal(SignalKind::terminate())?;
+        let mut hup = signal(SignalKind::hangup())?;
+        tokio::select! {_=term.recv()=>(),_=hup.recv()=>()}
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    std::future::pending().await
 }

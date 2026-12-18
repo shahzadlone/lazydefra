@@ -78,7 +78,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ### 14. Network playground · P1
 
-- Describe disposable clusters in a shareable scenario file: node count, topology, storage, schema, fixtures and seed. Start, partition, reconnect, reset and remove only the scenario's own resources. Export sanitized reproduction steps.
+- **Implemented on `main`:** [Network Playground](usage.md#network-playground) runs seeded Star and Hub scenarios on 2–5 disposable nodes. Inspect the cut, concurrent updates and two-parent merge, reset or remove the cluster, and export a replayable recipe. Isolation is checked through DefraDB's reported routes, not enforced at the OS level.
 - **Acceptance:** replay a five-node hub scenario with concurrent writes during a partition. Compare heads after reconnection, reproduce the scenario from its export and verify cleanup after interruption. A direct disconnect alone does not establish a partition.
 
 ### 15. Security studio · P1
