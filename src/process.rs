@@ -1,7 +1,10 @@
 pub mod backup;
+pub mod encryption;
 pub mod hub;
 pub mod operations;
+pub mod policy;
 pub mod resources;
+pub mod signed;
 
 use std::ffi::OsStr;
 use std::net::SocketAddr;

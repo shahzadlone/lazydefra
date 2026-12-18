@@ -1,7 +1,9 @@
 use super::*;
 use crate::process::{
-    backup,
+    backup, encryption,
     operations::{self, Inspect},
+    policy::{Change, Kind},
+    signed::{self, Matrix},
 };
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 
@@ -119,14 +121,12 @@ exec "$LAZYDEFRA_TEST_BINARY" "$@"
 }
 
 async fn access(binary: &str, node: &Node) -> Result<()> {
-    for alias in ["alice", "bob"] {
-        let root = node.rootdir.as_ref().unwrap().to_str().unwrap();
-        process::checked(
-            binary,
-            &["--rootdir", root, "identity", "new", "--name", alias].map(String::from),
-        )
-        .await?;
-    }
+    let root = node.rootdir.as_ref().unwrap().to_str().unwrap();
+    let new_identity =
+        |alias: &str| ["--rootdir", root, "identity", "new", "--name", alias].map(String::from);
+    process::checked(binary, &new_identity("alice")).await?;
+    let bob: Value = serde_json::from_str(&process::checked(binary, &new_identity("bob")).await?)?;
+    let did = bob["did"].as_str().context("missing public actor DID")?;
     let names = operations::identities(binary, node).await?;
     ensure!(
         ["alice", "bob"]
@@ -135,28 +135,84 @@ async fn access(binary: &str, node: &Node) -> Result<()> {
         "missing named identities"
     );
     let alice = |input: &str| process::command_args(node, Some("alice"), input);
-    let policy = r#"acp document policy add '{"name":"doc","resources":[{"name":"users","relations":[{"name":"reader","types":["actor"]}],"permissions":[{"name":"read","expr":"reader"},{"name":"update"},{"name":"delete"}]}]}'"#;
-    let result = process::checked(binary, &alice(policy)?).await?;
-    let body: Value = serde_json::from_str(&result)?;
-    let id = body["PolicyID"].as_str().context("missing policy ID")?;
+    let policy = r#"{"name":"doc","resources":[{"name":"users","relations":[{"name":"reader","types":["actor"]}],"permissions":[{"name":"read","expr":"reader"},{"name":"update"},{"name":"delete"}]}]}"#;
+    let change = Change::parse(Kind::Policy, policy)?;
+    let result = change.apply(binary, node, "alice").await?;
+    let id = result
+        .lines()
+        .find_map(|line| line.strip_prefix("PolicyID: "))
+        .context("missing policy ID")?;
     let add = format!(
         r#"collection add 'type Users @policy(id: "{id}", resource: "users") {{ name: String }}'"#
     );
     process::checked(binary, &alice(&add)?).await?;
-    process::checked(
+    let result = signed::query(
         binary,
-        &alice(r#"query 'mutation { add_Users(input:{name:"sample"}) { name } }'"#)?,
+        node,
+        "alice",
+        r#"mutation { add_Users(input:{name:"sample"}) { _docID } }"#,
+        &json!({}),
     )
     .await?;
+    let created = query_data(serde_json::from_str(&result)?)?;
+    let doc = created["add_Users"][0]["_docID"]
+        .as_str()
+        .context("missing protected document ID")?;
+    let query = "query Read($n:Int!) { Users(limit:$n) { name } }";
     for (name, expected) in [("alice", json!([{"name":"sample"}])), ("bob", json!([]))] {
         operations::inspect(binary, node, Some(name), Inspect::Node, "").await?;
-        let args = process::command_args(node, Some(name), "query '{ Users { name } }'")?;
-        let result = process::checked(binary, &args).await?;
+        let result = signed::query(binary, node, name, query, &json!({"n":1})).await?;
         ensure!(
             query_data(serde_json::from_str(&result)?)?["Users"] == expected,
             "unexpected visible rows for {name}"
         );
     }
+    ensure!(
+        signed::query(binary, node, "missing", query, &json!({"n":1}))
+            .await
+            .is_err(),
+        "unknown signer succeeded"
+    );
+    let report = Matrix::parse(&format!("alice,bob\nUsers {doc}\nBook"))?
+        .run(binary, node)
+        .await?;
+    ensure!(
+        report.contains("alice: visible")
+            && report.contains("bob: hidden/empty")
+            && report.contains("bob: visible"),
+        "unexpected initial access"
+    );
+    let relation = format!("Users {doc} reader {did}");
+    for (kind, receipt, status) in [
+        (Kind::Grant, "Relationship added", "visible"),
+        (Kind::Revoke, "Relationship removed", "hidden/empty"),
+    ] {
+        let change = Change::parse(kind, &relation)?;
+        ensure!(
+            change.apply(binary, node, "alice").await?.contains(receipt),
+            "missing relationship receipt"
+        );
+        let report = Matrix::parse(&format!("alice,bob\nUsers {doc}"))?
+            .run(binary, node)
+            .await?;
+        ensure!(
+            report.contains("alice: visible") && report.contains(&format!("bob: {status}")),
+            "relationship did not change access as expected"
+        );
+    }
+    process::checked(
+        binary,
+        &alice("encrypted-index new --collection Book --field title")?,
+    )
+    .await?;
+    let report = encryption::inspect(binary, node, "alice", "Book").await?;
+    ensure!(
+        report.contains("title · equality") && report.contains("Document sample: visible"),
+        "missing encrypted index or access evidence"
+    );
+    eprintln!(
+        "Security Studio: signed variables, hidden → visible → hidden, encrypted equality index"
+    );
     let (_, version) = get(&client()?, node, "version").await?;
     if version["httpAPI"] == "v1" {
         ensure!(

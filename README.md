@@ -231,9 +231,16 @@ On `main`, press <kbd>F6</kbd> on a document. Pin one commit with <kbd>Space</kb
 
 Press <kbd>W</kbd> to select profiles and compare collections, run a CLI command or reuse a GraphQL draft. Review every destination before submitting. Read-only profiles are skipped for free-form operations. [Watch the group demo](docs/usage.md#try-a-group) · [Customize groups and keys](docs/usage.md#customize-groups-and-keys)
 
-### Check access and restore documents
+### Who can see this document?
 
-Press <kbd>I</kbd> to select a named CLI identity, compare access, inspect storage or [restore a document backup into a fresh node](docs/usage.md#identity-and-operations). The GraphQL editor and other HTTP views stay unsigned.
+On `main`, open [Security Studio](docs/usage.md#security-studio) with <kbd>I</kbd> then <kbd>m</kbd>. Compare a protected read as `alice` and `bob`, review a reader grant, then run the same comparison again. An empty result is not proof of denial.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/security.png">
+  <img src="docs/assets/security.gif" width="100%" alt="Two identities reading the same document before and after a reviewed reader grant in Security Studio.">
+</picture>
+
+Select a CLI alias with <kbd>I</kbd> then <kbd>i</kbd>. In the GraphQL editor, <kbd>F8</kbd> toggles signing for that profile. Other HTTP views stay unsigned. The same menu lets you inspect encrypted indexes, check storage or [restore a backup](docs/usage.md#restore-into-a-fresh-node).
 
 ### Follow a document across three nodes
 

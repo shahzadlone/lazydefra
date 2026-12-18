@@ -4,30 +4,64 @@ use crate::app::operations::{Dialog, Field};
 pub(super) fn draw(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
     match dialog {
         Dialog::Menu => {
-            let inner = modal(f, area, "Identity & operations · Esc close", 16);
+            let inner = modal(
+                f,
+                area,
+                "Security Studio · Identity & operations · Esc close",
+                16,
+            );
             let lines = vec![
                 field("Node", app.node().name.as_str()),
                 field("Endpoint", app.node().url.as_str()),
                 field("CLI", app.state().cli_identity().fg(GOOD)),
-                Line::from("HTTP views and GraphQL stay unsigned.".fg(WARN)),
-                Line::default(),
                 field("l / i", "List key names / enter or clear CLI alias"),
+                field("m", "Permission matrix · compare signed reads"),
+                field("x", "Encryption · settings, indexes and access"),
                 field("n", "Node access control and public identity"),
-                field("p", "Document policy bindings"),
+                field("p / a", "Policy bindings / add document policy"),
+                field("+ / -", "Grant / revoke a document relationship"),
                 field("s", "Live storage statistics"),
-                Line::default(),
                 field("e", "Export a new backup · JSON or CAR"),
                 field("r", "Review and restore a backup"),
                 Line::default(),
                 Line::from(
                     format!(
-                        "Use {} query '…' for signed GraphQL via the CLI.",
-                        app.workspace.config.bindings.key(':')
+                        "{} then F8 toggles signed GraphQL · HTTP stays unsigned",
+                        app.workspace.config.bindings.key('g')
                     )
-                    .fg(MUTED),
+                    .fg(WARN),
                 ),
             ];
             f.render_widget(Paragraph::new(lines), inner);
+        }
+        Dialog::Security(form) => {
+            if let Some(review) = &form.review {
+                super::documents::report(
+                    f,
+                    area,
+                    form.action.title(),
+                    &review.text,
+                    review.scroll,
+                    " y Submit  n/Esc Edit  j/k Scroll  h/l Pan  Home Reset",
+                );
+                return;
+            }
+            let [body, hint, keys] = Layout::vertical([
+                Constraint::Fill(1),
+                Constraint::Length(2),
+                Constraint::Length(1),
+            ])
+            .areas(area);
+            let block = panel(form.action.title(), true);
+            let inner = block.inner(body);
+            f.render_widget(Clear, area);
+            f.render_widget(block, body);
+            form.editor.draw(f, inner, true);
+            f.render_widget(Paragraph::new(form.action.hint()).fg(MUTED), hint);
+            f.render_widget(
+                " F5 Review  Enter New line  Ctrl-U Clear  Esc Discard".fg(ACCENT),
+                keys,
+            );
         }
         Dialog::Names(names, index) => {
             let inner = modal(

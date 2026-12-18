@@ -132,6 +132,10 @@ query FindBook($name: String!) {
 > [!WARNING]
 > Explicit saves include **plain-text variables and operation text**. Never save credentials or sensitive data. The library is shared by profiles in this workspace, not sent to a node on open. Its filename appends `.lazydefra-queries.json` to the configuration path, for example `config.toml.lazydefra-queries.json`. Keep it out of version control. The library limit is 4 MiB.
 
+**Signed GraphQL on `main`.** Select an alias with `I i`, open `g` and press **F8**. Check **Signed CLI**, the alias, endpoint and variables at review. F5 runs a query or mutation; F6 explains a query. Signing stays on for this profile until you toggle it off or quit. Clearing the alias blocks signed submission. Loading a draft changes neither the alias nor the signing mode. Autocomplete still uses unsigned introspection.
+
+Signed submissions use the configured DefraDB CLI and keyring. There is no unsigned retry, including for missing aliases and unsupported subscriptions. LazyDefra launches the CLI once; the CLI can retry internally. The query and compact variables are each limited to 64 KiB and appear in process arguments. Use only non-sensitive inputs on a trusted machine. Shorter OS command-line limits can apply. A failed or empty mutation result is unconfirmed: check the node before repeating it.
+
 ### Watch changes
 
 Clear both panes and enter `subscription { Book { title } }` in the operation pane. Press <kbd>F5</kbd>, then `y`. Wait for **Subscription · live**, then add a book to that same database from another client. Detail shows the latest event and its sequence number, not a replay of existing rows.
@@ -345,7 +349,49 @@ Press **`I`** on a writable profile. The selection is local to that profile and 
 | `s` | Read storage statistics from the running node, not an offline data directory. |
 | `e` / `r` | Export a backup / review and restore a snapshot. |
 
-**Aliases apply to CLI operations only.** Check the endpoint and identity at confirmation. The CLI resolves the name when it signs; a listed key is only a candidate. To compare access, select `alice`, run `query '{ Users { name } }'` via `:`, select `bob` and recall the command with ↑. Compare the rows under a policy that grants only Alice access. Do not combine a selection with `--identity-name`. HTTP views, patches, `g` and the replication lab stay unsigned. The pinned v0.20.0 CLI lacks the full policy bindings and storage commands; use current DefraDB.rs for those views.
+**Aliases apply to CLI operations only.** The CLI resolves the name when signing; a listed key is only a candidate. Do not combine a selection with `--identity-name`. HTTP views, patches and the replication lab stay unsigned. The [query workspace](#query-workspace) defaults to unsigned HTTP. The pinned v0.20.0 CLI lacks the full policy bindings and storage commands; use current DefraDB.rs for those views.
+
+### Security Studio
+
+On `main`, press **I** or search for **Security Studio** with Ctrl+P. Use a writable profile with a trusted DefraDB CLI, an HTTP IP address or `localhost`, and an unlocked keyring. The two-node tour disables the keyring: use a separate development node with local document ACP and named identities for this exercise. Never export key material.
+
+**Compare signed reads.** Press `m`. On the first line enter two to four distinct aliases separated by commas. On the following lines enter one to six resources, one per line. For example:
+
+```text
+alice,bob
+Users
+Book
+```
+
+For the *same document*, append a space and its exact ID to the collection name. Press **F5** and check the numbered resources and actors before `y`. This uses the listed aliases, not the selected alias. Each cell requests only `_docID`, with a limit of one. The report follows review order and does not print returned IDs or values. The matrix is a sample, not a complete list of permissions or an atomic snapshot.
+
+| Result | What the read established |
+| :--- | :--- |
+| `visible` | One matching row was returned. No write permission is implied. |
+| `hidden/empty` | No rows. The document might be absent or filtered by policy. |
+| `denied` | An explicit authorization error, not just a missing document. |
+| `signing failure` / `transport failure` | The CLI reported an identity problem / failed request. |
+| `unknown failure` | No reliable conclusion. Check the CLI, endpoint and schema. |
+
+**Change access.** Select the acting identity with `I i` first. Each of these actions opens a multiline draft. Press F5 to review, `n` or Esc to edit, Esc again to discard. Scroll with `j`/`k`, pan with `h`/`l`. Check the endpoint, signer and complete change before `y`. Changes are separate writes; inspect uncertain outcomes before retrying.
+
+- `I a` adds a document policy from JSON. Editing creates a new policy, not an in-place replacement. The CLI returns a policy ID. Bind it separately when creating a collection. For example, use this policy with `type Users @policy(id: "POLICY_ID", resource: "users") { name: String }`, substituting the returned ID.
+- `I +` grants a relationship and `I -` revokes it. Enter `Users DOC_ID reader RECIPIENT_DID` with the actual ID and recipient's public `did:key:z…` value. The recipient is not the signer. Repeat the matrix after each change. A receipt is not proof of effective access.
+
+```json
+{
+  "name": "doc",
+  "resources": [{
+    "name": "users",
+    "relations": [{"name": "reader", "types": ["actor"]}],
+    "permissions": [{"name": "read", "expr": "reader"}, {"name": "update"}, {"name": "delete"}]
+  }]
+}
+```
+
+**Inspect encryption.** `I x` takes one collection name. It compares the selected alias's document visibility with the encrypted equality indexes reported by the CLI. Profile switches are startup intentions, not proof of live encryption at rest. A visible ID does not prove a field can be decrypted. No keys are requested or displayed.
+
+[Watch the comparison and grant](assets/security.gif) · [Still image](assets/security.png)
 
 ### Restore into a fresh node
 
@@ -363,7 +409,7 @@ Export and named import use the CLI with `--development` on the **client**; that
 | :--- | :--- |
 | `c` | Compare sorted visible collection names. This generated read includes read-only profiles. |
 | `:` | Enter one client command. Each eligible target uses its own CLI identity, endpoint and configured root. Set aliases in `I` first, not in the batch command. |
-| `g` | Run the current profile's GraphQL draft and variables on the marked nodes, unsigned. Prepare the draft in the editor, then Esc. Subscriptions require a single node. |
+| `g` | Run the current profile's draft and variables via unsigned HTTP. Signed drafts and subscriptions require a single node. Targets in signed mode are skipped. |
 | `b` | Reopen the last results, including pending requests. |
 
 Review **RUN** and **SKIP** lines, target URLs and the operation. Use `j`/`k` to scroll, `h`/`l` to pan, Home to reset, `n` to go back or `y` to submit. CLI and free-form GraphQL can write, so **read-only profiles are excluded**. Busy profiles and repeated endpoints (including HTTP `localhost` vs `127.0.0.1`) are skipped, not queued for later. Different DNS names or proxies may still point to one server. Only group nodes you intend to contact together.
@@ -456,7 +502,7 @@ mouse = true
 | <kbd>x</kbd> | Stop the selected node's live subscription and return to its draft. |
 | <kbd>r</kbd> | Reload the current page in the explorer. Elsewhere refresh all health checks and the selected node's collections and peers. |
 | <kbd>P</kbd> / <kbd>m</kbd> | [Replication lab](#replication-lab) / compare heads for an explorer document. |
-| <kbd>I</kbd> | [Identity and operations](#identity-and-operations): switch CLI identity, inspect ACP and storage, export or restore. |
+| <kbd>I</kbd> | [Security Studio](#security-studio): compare access, review policies and relationships, inspect encryption, switch CLI identity or [manage backups](#restore-into-a-fresh-node). |
 | <kbd>W</kbd> | [Workspace automation](#workspace-automation): choose targets, review an action or inspect results. |
 | <kbd>?</kbd> / <kbd>q</kbd> | Show help / quit. |
 

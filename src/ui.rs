@@ -474,7 +474,15 @@ fn query_workspace(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
                 (
                     operation,
                     &q.operation,
-                    format!("GraphQL · {}", q.schema_status),
+                    if q.signed {
+                        format!(
+                            "GraphQL · Signed CLI: {} · {}",
+                            app.state().identity.as_deref().unwrap_or("alias required"),
+                            q.schema_status
+                        )
+                    } else {
+                        format!("GraphQL · Unsigned HTTP · {}", q.schema_status)
+                    },
                     !q.editing_variables,
                 ),
                 (
@@ -490,7 +498,7 @@ fn query_workspace(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
                 buffer.draw(f, inner, active);
             }
             f.render_widget(
-                " F2 Vars  F3 Open  F4 Save  F5 Run  F6 Explain  F7 History".fg(ACCENT),
+                " F2 Vars F3 Open F4 Save F5 Run F6 Plan F7 History F8 Signing".fg(ACCENT),
                 keys,
             );
         }
@@ -584,7 +592,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                 ("j/k  ↑/↓", "Select or scroll · PgUp/PgDn move 10"),
                 (
                     &key('I').to_string(),
-                    "CLI identity, ACP, storage and backups",
+                    "Security Studio, CLI identity and backups",
                 ),
                 ("Enter", "Inspect selected item · Esc to nodes"),
                 (

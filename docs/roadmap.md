@@ -83,7 +83,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ### 15. Security studio · P1
 
-- Extend named identities to signed GraphQL where supported. Add an identity-by-resource permission matrix, ACP policy and relationship editing, and an encryption inspector that shows configuration and access status without exposing keys.
+- **Implemented on `main`:** [Security Studio](usage.md#security-studio) compares signed reads, reviews document policy creation and relationship grants or revocations, and inspects encrypted indexes and profile settings. F8 in GraphQL selects signed CLI submission. The CLI cannot replace policies in place or attest live storage encryption.
 - **Acceptance:** compare the same protected read as two identities. Distinguish denial, hidden data and transport failure. Review policy changes with the acting identity and destination visible. Never silently downgrade a signed request to unsigned.
 
 ### 16. Advanced query studio · P1

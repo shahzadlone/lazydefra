@@ -13,8 +13,7 @@ pub enum Kind {
     Subscribe,
 }
 
-/// Return the exact document to review and send, without reprinting the AST.
-pub fn prepare(query: &str, explain: bool) -> Result<(Kind, String)> {
+pub(crate) fn operation(query: &str) -> Result<apollo_parser::cst::OperationDefinition> {
     ensure!(query.len() <= MAX_QUERY, "GraphQL query exceeds 256 KiB");
     let tree = Parser::new(query).recursion_limit(64).parse();
     if let Some(error) = tree.errors().next() {
@@ -31,7 +30,12 @@ pub fn prepare(query: &str, explain: bool) -> Result<(Kind, String)> {
             _ => bail!("Expected a GraphQL operation, not a schema definition"),
         }
     }
-    let op = operation.context("Missing GraphQL operation")?;
+    operation.context("Missing GraphQL operation")
+}
+
+/// Return the exact document to review and send, without reprinting the AST.
+pub fn prepare(query: &str, explain: bool) -> Result<(Kind, String)> {
+    let op = operation(query)?;
     let ty = op.operation_type();
     if !explain {
         let kind = if ty.is_some_and(|t| t.subscription_token().is_some()) {

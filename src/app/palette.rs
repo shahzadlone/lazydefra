@@ -50,7 +50,10 @@ const ACTIONS: &[Action] = &[
     action(Char('g'), "GraphQL workspace"),
     action(Char(':'), "DefraDB client command"),
     action(Char('W'), "Workspace groups and batch actions"),
-    action(Char('I'), "Identity, ACP, storage and backups"),
+    action(
+        Char('I'),
+        "Security Studio: identity, ACP, permission matrix, encryption, storage and backups",
+    ),
     action(Char('r'), "Refresh data"),
     action(Char('P'), "Replication lab"),
     lab('i', "Replication: inspect node status"),
@@ -261,7 +264,7 @@ url = "http://localhost:9182"
         )?;
         let (tx, _rx) = mpsc::channel(1);
         let mut app = App::new(Workspace::load(path, false)?, None, tx)?;
-        for search in ["gRqL", "client", "add repl"] {
+        for search in ["gRqL", "client", "add repl", "security studio"] {
             choose(&mut app, search);
             let Mode::Palette(palette) = &app.mode else {
                 panic!("read-only action accepted")

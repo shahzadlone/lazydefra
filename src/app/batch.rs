@@ -245,6 +245,12 @@ impl App {
 
     fn plan(&self, selection: &Selection, action: &Action) -> Result<(Vec<Row>, Vec<Job>, String)> {
         ensure!(!self.batch.pending(), "Batch still running · b results");
+        if matches!(action, Action::Graphql(..)) {
+            ensure!(
+                !self.state().query.signed,
+                "Signed drafts require single-node review in GraphQL"
+            );
+        }
         ensure!(
             selection.marked.iter().filter(|m| **m).count() <= MAX_TARGETS,
             "Choose at most {MAX_TARGETS} profiles"
@@ -277,6 +283,8 @@ impl App {
                 Some("busy")
             } else if node.readonly && !matches!(action, Action::Collections) {
                 Some("read-only")
+            } else if matches!(action, Action::Graphql(..)) && state.query.signed {
+                Some("signed mode")
             } else if !seen.insert(endpoint) {
                 Some("duplicate endpoint")
             } else {
@@ -479,6 +487,14 @@ url="http://localhost:9184"
                 .iter()
                 .all(|job| !job.node.readonly)
         );
+        app.states[4].query.signed = true;
+        let (_, eligible, preview) = app.plan(&selection, &mutation)?;
+        assert!(preview.contains("SKIP (signed mode) two"));
+        assert_eq!(eligible.len(), 1);
+        app.states[0].query.signed = true;
+        app.states[4].query.signed = false;
+        assert!(app.plan(&selection, &mutation).is_err());
+        app.states[0].query.signed = false;
         app.batch.rows = rows;
         app.batch.complete(jobs[1].id, Ok("second".into()));
         assert!(app.plan(&selection, &mutation).is_err());

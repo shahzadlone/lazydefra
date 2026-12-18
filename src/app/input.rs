@@ -48,6 +48,14 @@ impl App {
             Mode::Palette(palette) => &mut palette.input,
             Mode::Monitor(m) if matches!(m.page, monitor::Page::Filter) => &mut m.filter,
             Mode::Batch(batch::Dialog::Command(_, input)) => input,
+            Mode::Operations(operations::Dialog::Security(form)) => {
+                if form.review.is_none()
+                    && let Err(error) = form.editor.paste(text)
+                {
+                    self.notice = error.to_string();
+                }
+                return;
+            }
             Mode::Operations(operations::Dialog::Input(_, input)) => input,
             Mode::Query(query::Dialog::Save(input)) | Mode::Command(input, _) => input,
             Mode::Explorer(ExplorerMode::Search(input) | ExplorerMode::Patch(input)) => input,

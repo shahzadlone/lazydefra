@@ -171,8 +171,7 @@ the list without cancelling the run. Use W then b to reopen results.
 Open identity and operations on a writable node. Use l to select a key name
 or i to enter a CLI alias (empty resets). Use n for node access control,
 p for policy bindings and s for storage statistics. The latter two require
-a current CLI and server. HTTP views and the GraphQL editor remain unsigned.
-For signed queries use the client command prompt.
+a current CLI and server. HTTP views stay unsigned.
 Use e to export to a new absolute file path or r to review and restore
 a snapshot (100 MiB maximum). Protect unencrypted files. Use a fresh
 development node with matching schemas for legacy JSON (IDs can change),
@@ -180,6 +179,21 @@ or an empty node for full zstd CAR including history and access policies.
 CAR requires a matching CLI for local verification and inspection.
 Signatures are not checked. Check the identity and endpoint before y.
 Inspect for partial writes before retrying.
+.TP
+.B I m
+In Security Studio, compare signed reads. Enter two to four aliases separated
+by commas on the first line, then one to six collection names on separate
+lines, each optionally followed by a space and document ID.
+F5 reviews, y submits. An empty sample is not proof of denial.
+.TP
+.B I a / + / \- / x
+Choose a CLI alias first. Use a to draft a new document policy in JSON
+(no replacement or rebinding), + to grant or \- to revoke a relationship.
+Enter the collection, document ID, relation and public recipient DID
+separated by spaces. Use x with a collection name to inspect encrypted
+indexes and sample visibility. Startup flags do not attest live encryption.
+F5 reviews, n edits, Escape from the editor discards. Check the signer
+and endpoint before y. Verify access again after a change.
 .TP
 .B P
 Open the replication lab. Use t for topology, i for replication diagnostics
@@ -222,6 +236,12 @@ n to cancel and Escape to edit.
 Open the GraphQL workspace. Enter inserts a newline. Tab and Shift-Tab
 cycle completions. F2 switches between operation and JSON variables.
 Ctrl-U clears the active pane. Escape keeps the draft in memory.
+In the editor F8 toggles signed CLI submission for this profile and session.
+Choose a keyring alias with I then i. Removing it blocks signed submission.
+Queries, mutations and explain are supported; subscriptions are not.
+The query and compact variables each allow 64 KiB in signed mode and are
+visible in process arguments. Never include secrets. The CLI may retry.
+Signed drafts and targets are excluded from unsigned GraphQL batches.
 .TP
 .B F3 / F4 / F7
 In GraphQL, open a named query, save both panes as plain text, or recall

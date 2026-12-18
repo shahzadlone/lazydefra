@@ -135,6 +135,9 @@ loopback without a keyring. Both storage modes are temporary.
 The CLI identity selected with I is per profile, held only in memory
 and resolved by DefraDB on use. External profiles use the CLI's configured
 keyring. Set up the backend and unlock it outside LazyDefra.
+The GraphQL signing switch is also per profile and session; saved queries
+do not select an identity or transport. Security Studio shows only explicit
+encryption switches from start_args, not effective server configuration.
 Backup export and named import invoke the CLI in development mode, without
 changing server settings. Older CLIs may retry writes internally. Import
 without a selected identity uses one unsigned HTTP request.

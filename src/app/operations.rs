@@ -1,3 +1,5 @@
+pub mod security;
+
 use super::*;
 use crate::process::{
     backup,
@@ -21,6 +23,7 @@ pub enum Prepared {
 }
 pub enum Dialog {
     Menu,
+    Security(Box<security::Form>),
     Names(Vec<String>, usize),
     Input(Field, Input),
     Waiting,
@@ -43,7 +46,9 @@ impl App {
     pub(super) fn operations_key(&mut self, dialog: Dialog, key: KeyEvent) {
         use Dialog::*;
         let next = match dialog {
+            Security(form) => return self.security_key(form, key),
             Menu => match key.code {
+                Char(c @ ('m' | 'a' | '+' | '-' | 'x')) => return self.open_security(c),
                 Esc => return,
                 Char('l') => return self.prepare_ops(None),
                 Char('i') => Input(

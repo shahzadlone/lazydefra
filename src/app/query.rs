@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use crossterm::event::{Event, KeyCode::*, KeyEvent, KeyModifiers};
 use serde_json::Value;
 use tokio::{
@@ -17,6 +17,7 @@ use crate::{
     },
     editor::Editor,
     library::{Draft, Library},
+    process::signed,
 };
 
 #[derive(Default)]
@@ -24,6 +25,7 @@ pub struct Workspace {
     pub operation: Editor,
     pub variables: Editor,
     pub editing_variables: bool,
+    pub signed: bool,
     schema: api::Completions,
     loading: bool,
     pub schema_status: String,
@@ -41,6 +43,7 @@ pub enum Dialog {
     History(usize),
     Review {
         kind: Kind,
+        signer: Option<String>,
         query: String,
         variables: Value,
         text: String,
@@ -98,19 +101,44 @@ impl Workspace {
             task.abort();
         }
     }
+}
 
-    fn review(&self, node: &crate::config::Node, explain: bool) -> Result<Dialog> {
-        let draft = self.draft();
+impl App {
+    fn review_query(&self, explain: bool) -> Result<Dialog> {
+        let state = self.state();
+        let node = self.node();
+        let draft = state.query.draft();
         let variables = draft.variables()?;
         let (kind, query) = query::prepare(&draft.query, explain)?;
+        let signer = if state.query.signed {
+            let alias = state
+                .identity
+                .as_ref()
+                .context("Signed mode · select a CLI alias in Identity first")?;
+            ensure!(
+                kind != Kind::Subscribe,
+                "Signed subscriptions unavailable · no request sent"
+            );
+            signed::validate(&query, &variables)?;
+            Some(alias.clone())
+        } else {
+            None
+        };
+        let transport = match &signer {
+            Some(alias) => format!(
+                "Signed CLI · {alias}\nArguments visible to local processes; CLI may retry."
+            ),
+            None => "Unsigned HTTP".into(),
+        };
         let text = format!(
-            "{} · {}\n\n{query}\n\nVariables\n{}",
+            "{} · {}\n{transport}\n\n{query}\n\nVariables\n{}",
             node.name,
             node.url,
             serde_json::to_string_pretty(&variables)?
         );
         Ok(Dialog::Review {
             kind,
+            signer,
             query,
             variables,
             text,
@@ -173,8 +201,18 @@ impl App {
                     Dialog::Open(library, 0)
                 }
                 (F(4), _) | (Char('s'), true) => Dialog::Save(Input::default()),
-                (F(5), _) | (Char('r'), true) => self.state().query.review(self.node(), false)?,
-                (F(6), _) | (Char('e'), true) => self.state().query.review(self.node(), true)?,
+                (F(5), _) | (Char('r'), true) => self.review_query(false)?,
+                (F(6), _) | (Char('e'), true) => self.review_query(true)?,
+                (F(8), _) => {
+                    self.current().query.signed ^= true;
+                    if self.state().query.signed && self.state().identity.is_none() {
+                        self.notice = format!(
+                            "Signed mode · Esc then {} i to select an alias",
+                            self.workspace.config.bindings.key('I')
+                        );
+                    }
+                    Dialog::Edit
+                }
                 (F(7), _) => {
                     ensure!(
                         !self.state().query.history.is_empty(),
@@ -244,6 +282,7 @@ impl App {
             },
             Dialog::Review {
                 kind,
+                signer,
                 query,
                 variables,
                 text,
@@ -252,7 +291,7 @@ impl App {
                 match key.code {
                     Esc | Char('n') => return Ok(Some(Dialog::Edit)),
                     Char('y') => {
-                        self.submit_query(kind, query, variables);
+                        self.submit_query(kind, signer, query, variables);
                         return Ok(None);
                     }
                     Down | Char('j') | PageDown => {
@@ -271,6 +310,7 @@ impl App {
                 }
                 Dialog::Review {
                     kind,
+                    signer,
                     query,
                     variables,
                     text,
@@ -287,7 +327,13 @@ impl App {
         Ok(Dialog::Edit)
     }
 
-    fn submit_query(&mut self, kind: Kind, query: String, variables: Value) {
+    fn submit_query(
+        &mut self,
+        kind: Kind,
+        signer: Option<String>,
+        query: String,
+        variables: Value,
+    ) {
         let (client, node) = (self.client.clone(), self.node().clone());
         let q = &mut self.current().query;
         let draft = q.draft();
@@ -296,6 +342,13 @@ impl App {
                 q.history.pop_back();
             }
             q.history.push_front(draft);
+        }
+        if let Some(alias) = signer {
+            let binary = self.workspace.config.binary.clone();
+            self.execute(format!("Signed GraphQL · {alias}"), async move {
+                signed::query(&binary, &node, &alias, &query, &variables).await
+            });
+            return;
         }
         if kind != Kind::Subscribe {
             let title = if kind == Kind::Explain {

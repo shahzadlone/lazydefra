@@ -18,7 +18,15 @@ pub fn validate_identity(name: &str) -> Result<()> {
         !name.is_empty()
             && name.trim() == name
             && !name.starts_with('-')
-            && !matches!(name, "." | "..")
+            && !matches!(
+                name,
+                "." | ".."
+                    | "peer-key"
+                    | "node-identity-key"
+                    | "encryption-key"
+                    | "encryption-key-previous"
+                    | "searchable-encryption-key"
+            )
             && !has_key
             && name
                 .chars()
@@ -42,15 +50,7 @@ fn aliases(output: &str) -> Result<Vec<String>> {
         let name = line
             .strip_prefix("- ")
             .context("Unknown keyring entry; enter a keyring alias manually")?;
-        if matches!(
-            name,
-            "peer-key"
-                | "node-identity-key"
-                | "encryption-key"
-                | "encryption-key-previous"
-                | "searchable-encryption-key"
-        ) || validate_identity(name).is_err()
-        {
+        if validate_identity(name).is_err() {
             continue;
         }
         names.push(name.to_owned());
@@ -147,7 +147,20 @@ mod tests {
 
     #[test]
     fn rejects_flags_paths_and_keys_without_echoing_secrets() {
-        for name in ["", " ", ".", "..", "../a", "--url", "-i", "a\nb", "a\0"] {
+        for name in [
+            "",
+            " ",
+            ".",
+            "..",
+            "../a",
+            "--url",
+            "-i",
+            "a\nb",
+            "a\0",
+            "encryption-key",
+            "searchable-encryption-key",
+            "node-identity-key",
+        ] {
             assert!(validate_identity(name).is_err());
         }
         let hex = "a".repeat(64);

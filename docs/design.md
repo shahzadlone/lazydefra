@@ -54,6 +54,10 @@ The editor and input history belong to a profile, but explicit saves belong to t
 
 A subscription holds the node's foreground slot until cancellation, completion or failure. Only its most recent event is displayed. An acknowledgement limits each stream to one event waiting in the UI queue. Cancellation drops the transport and returns to the draft. A generation number prevents a queued event from an earlier stream replacing a newer result on the same node.
 
+## Identity and evidence
+
+[Security Studio](usage.md#security-studio) delegates signing to DefraDB by keyring name. Signing mode is independent of alias selection: clearing an alias blocks submission rather than changing transport. Unsigned batches cannot reuse signed drafts. ACL changes bind the reviewed actor, node and inputs. Matrix cells reflect individual observations, never inferred permissions. No result row, explicit refusal and failed transport have distinct meanings. Profile flags are not live encryption evidence.
+
 ## Replication evidence
 
 A hub is a workspace-owned process, not an HTTP profile. Its validated public loopback address can be substituted only at explicit node startup. Peers and replicators are observed separately: a connection does not prove that data was delivered. The topology labels a peer only when its transport ID maps to one profile. The document comparison samples the selected collection and document on each endpoint and treats missing evidence separately from different heads. No cross-node snapshot is implied.

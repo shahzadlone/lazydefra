@@ -31,6 +31,7 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | Interactive topology, timeline and refresh lifecycle | `src/api/topology.rs`, `src/api/events.rs`, `src/app/topology.rs`, `src/app/topology/timeline.rs`, `src/ui/topology.rs` |
 | Health, capabilities, counters and diagnostics | `src/app/monitor.rs`, `src/ui/monitor.rs`, `src/api/capabilities.rs`, `src/api/metrics.rs`, `src/process/resources.rs` |
 | CLI aliases, ACP, storage, backup snapshots | `src/app/operations.rs`, `src/process/operations.rs`, `src/process/backup.rs`, `src/api/live/operations.rs` |
+| Security Studio, signed queries, permission matrix, policy writes and encryption | `src/app/operations/security.rs`, `src/ui/operations.rs`, `src/process/signed.rs`, `src/process/policy.rs`, `src/process/encryption.rs`, `src/api/live/operations.rs` |
 | CLI targeting, argument checks, child lifecycle | `src/process.rs` |
 | Real server regression contract | `src/api/live.rs`, `scripts/compat.sh`, `.github/workflows/ci.yml` |
 
