@@ -176,9 +176,8 @@ fn stage(path: &Path) -> Result<tempfile::TempDir> {
         .context("Cannot stage a private backup in this directory")
 }
 
-fn open(path: &Path) -> Result<(File, u64)> {
+fn open(path: &Path, options: &mut OpenOptions) -> Result<(File, u64)> {
     check_path(path)?;
-    let mut options = OpenOptions::new();
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -261,7 +260,8 @@ async fn car_summary(binary: &str, file: &Path, path: &Path, bytes: u64) -> Resu
 async fn publish(binary: &str, path: std::path::PathBuf, dir: tempfile::TempDir) -> Result<String> {
     let staged = dir.path().join("backup");
     let (path, staged, dir, bytes, json) = spawn_blocking(move || {
-        let (file, bytes) = open(&staged)?;
+        // FlushFileBuffers (sync_all on Windows) requires write access.
+        let (file, bytes) = open(&staged, OpenOptions::new().write(true))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -303,7 +303,7 @@ pub async fn export(
 pub async fn prepare(binary: &str, path: &Path) -> Result<Restore> {
     let path = path.to_owned();
     let (path, snapshot, bytes, json) = spawn_blocking(move || {
-        let (source, bytes) = open(&path)?;
+        let (source, bytes) = open(&path, &mut OpenOptions::new())?;
         let mut snapshot = NamedTempFile::new()?;
         let copied = std::io::copy(&mut source.take(MAX_BYTES + 1), &mut snapshot)?;
         ensure!(
