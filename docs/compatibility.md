@@ -84,7 +84,7 @@ Compare [capabilities](usage.md#node-monitor) with real `--help` output and intr
 
 ### Identity and backup checks
 
-On Unix the live contract uses an isolated file keyring and local document ACP. A protected row must be visible to its creator and absent for a second alias. Check `commands/client/acp/`, `collection describe` and `storage stats` when changing `src/process/operations.rs`. Current v1 builds also exercise policy bindings and storage. For `src/process/backup.rs`, compare `commands/client/backup.rs` and `handlers/backup.rs`: export documents, prevent overwrites and restore the reviewed snapshot into matching schemas on a second server. Verify field values, not stable IDs. Do not log payloads or use a personal keyring to reproduce failures.
+On Unix the live contract uses an isolated file keyring and local document ACP. A protected row must be visible to its creator and absent for a second alias. Check `commands/client/acp/`, `collection describe` and `storage stats` when changing `src/process/operations.rs`. Current v1 builds also exercise policy bindings and storage. For `src/process/backup.rs`, compare `commands/client/backup.rs` and `handlers/backup.rs`: export privately, prevent overwrites and restore the reviewed bytes on a second server. Verify field values, not stable IDs. For JSON, pre-create matching schemas. Since [6d31cbe](https://github.com/sourcenetwork/defradb.rs/commit/6d31cbe885e38aa6d7c3a4459298649db1c06e2a) the CLI replaces its destination with a zstd CAR. Check `backup verify` and `backup inspect`, reject a truncated file and restore to an empty node with `application/vnd.ipld.car+zstd`. Do not log payloads or use a personal keyring to reproduce failures.
 
 ## Release checkpoint
 

@@ -18,7 +18,8 @@ exec "$LAZYDEFRA_TEST_BINARY" "$@"
     )?;
     fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o700))?;
     let binary = wrapper.to_str().context("invalid CLI path")?;
-    let path = root.join("books.json");
+    let path = root.join("books.backup");
+    let mut car = false;
     for name in ["source", "fresh"] {
         let address = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
         let node = Node {
@@ -48,25 +49,49 @@ exec "$LAZYDEFRA_TEST_BINARY" "$@"
                 })
                 .await?;
                 let cli = |text| process::command_args(&node, None, text);
-                process::checked(
-                    binary,
-                    &cli("collection add 'type Book { title: String }'")?,
-                )
-                .await?;
+                if !car {
+                    process::checked(
+                        binary,
+                        &cli("collection add 'type Book { title: String }'")?,
+                    )
+                    .await?;
+                }
                 if name == "source" {
                     process::checked(
                         binary,
                         &cli(r#"query 'mutation { add_Book(input:{title:"Dune"}) { title } }'"#)?,
                     )
                     .await?;
-                    backup::export(binary, &node, None, &path).await?;
+                    let summary = backup::export(binary, &node, None, &path).await?;
+                    car = summary.contains("CAR + zstd");
+                    ensure!(
+                        fs::metadata(&path)?.permissions().mode() & 0o077 == 0,
+                        "public export"
+                    );
+                    if car {
+                        ensure!(summary.contains("Book: 1 documents"), "Missing CAR count");
+                        let damaged = root.join("truncated");
+                        fs::copy(&path, &damaged)?;
+                        fs::OpenOptions::new()
+                            .write(true)
+                            .open(&damaged)?
+                            .set_len(32)?;
+                        ensure!(
+                            backup::prepare(binary, &damaged).await.is_err(),
+                            "Accepted truncated CAR"
+                        );
+                    }
+                    eprintln!(
+                        "Backup: {}",
+                        if car { "verified CAR + zstd" } else { "JSON" }
+                    );
                     ensure!(
                         backup::export(binary, &node, None, &path).await.is_err(),
                         "export overwrote a backup"
                     );
                     access(binary, &node).await?;
                 } else {
-                    let reviewed = backup::prepare(&path).await?;
+                    let reviewed = backup::prepare(binary, &path).await?;
                     fs::write(&path, "{}")?;
                     backup::restore(binary, &node, None, reviewed).await?;
                     let rows = explore::page(client, &node, "Book", 0, "").await?;

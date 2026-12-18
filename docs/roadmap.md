@@ -36,7 +36,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ## Identity and operations
 
-[Select a CLI identity](usage.md#identity-and-operations), inspect ACP and storage, and review backup exports and restores. Verify the target and alias before submitting. The live contract compares two identities on a protected collection and restores an immutable snapshot into a fresh node with matching schemas.
+[Select a CLI identity](usage.md#identity-and-operations), inspect ACP and storage, and review backup exports and restores. Verify the target and alias before submitting. The live contract compares two identities on a protected collection and restores a reviewed snapshot into a fresh node (matching schemas for JSON, empty for full CAR).
 
 ## Workspace automation
 

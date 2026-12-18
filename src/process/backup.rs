@@ -12,16 +12,18 @@ use tokio::task::spawn_blocking;
 
 use super::*;
 
-// Both supported servers default to this limit for inline imports.
+// Local limit, independent of server-side import limits.
 const MAX_BYTES: u64 = 100 * 1024 * 1024;
 const PREVIEW: usize = 20;
-const CHECK_TARGET: &str = "Some documents may have been created. Inspect the target before retrying; check matching schemas, permissions and development mode.";
+const CHECK_TARGET: &str = "Restore may be partial. Inspect the target before retrying; check format, permissions and development mode.";
+const CAR: &str = "application/vnd.ipld.car+zstd";
 
 #[derive(Debug)]
 pub struct Restore {
     pub summary: String,
     snapshot: NamedTempFile,
     bytes: u64,
+    content_type: &'static str,
 }
 
 // Retain counts, not payloads. Vec<Document> counts these zero-sized elements
@@ -106,7 +108,7 @@ fn describe(path: &Path, file: &File, bytes: u64) -> Result<String> {
         })?;
     ensure!(!counts.is_empty(), "No collections in this backup");
     let mut summary = format!(
-        "{}\n{bytes} bytes · {} collections · {} documents",
+        "{}\nJSON · {bytes} bytes · {} collections · {} documents",
         path.display(),
         counts.len(),
         counts.values().sum::<usize>()
@@ -126,10 +128,10 @@ async fn cli(
     node: &Node,
     identity: Option<&str>,
     action: &str,
-    file: &NamedTempFile,
+    file: &Path,
 ) -> Result<()> {
     // v0.20 requires development mode on the client as well as the node.
-    let path = file.path().to_str().context("Use a UTF-8 temp directory")?;
+    let path = file.to_str().context("Use a UTF-8 temp directory")?;
     let args = scoped_args(
         node,
         identity,
@@ -158,23 +160,130 @@ async fn cli(
     Ok(())
 }
 
-fn stage(path: &Path) -> Result<NamedTempFile> {
+fn stage(path: &Path) -> Result<tempfile::TempDir> {
     check_path(path)?;
     ensure!(!path.try_exists()?, "Choose a new file; backup path exists");
-    // The CLI truncates its argument. Give it only a private sibling file.
-    NamedTempFile::new_in(path.parent().context("Missing backup directory")?)
-        .context("Cannot create a private backup in this directory")
+    // The release truncates FILE; new CLIs write FILE.temp and rename it.
+    // Keep both names private, even when the CLI creates them with mode 0644.
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(std::fs::Permissions::from_mode(0o700));
+    }
+    builder
+        .tempdir_in(path.parent().context("Missing backup directory")?)
+        .context("Cannot stage a private backup in this directory")
 }
 
-fn publish(path: &Path, staged: NamedTempFile) -> Result<String> {
-    check_path(staged.path())?;
-    let file = staged.reopen()?;
-    let summary = describe(path, &file, size(&file)?)?;
-    file.sync_all()?;
-    staged
-        .persist_noclobber(path)
-        .context("Cannot publish backup without overwriting; choose a new writable path")?;
-    Ok(format!("Exported documents to {summary}"))
+fn open(path: &Path) -> Result<(File, u64)> {
+    check_path(path)?;
+    let mut options = OpenOptions::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = options
+        .read(true)
+        .open(path)
+        .context("Cannot open backup")?;
+    let bytes = size(&file)?;
+    Ok((file, bytes))
+}
+
+fn json_summary(path: &Path, mut file: &File, bytes: u64) -> Result<Option<String>> {
+    let mut magic = [0; 4];
+    file.read_exact(&mut magic).context("Incomplete backup")?;
+    file.rewind()?;
+    if magic == 0xfd2f_b528u32.to_le_bytes() {
+        return Ok(None);
+    }
+    let summary = describe(path, file, bytes)?;
+    file.rewind()?;
+    Ok(Some(summary))
+}
+
+async fn car_summary(binary: &str, file: &Path, path: &Path, bytes: u64) -> Result<String> {
+    let file = file.to_str().context("Use a UTF-8 temp directory")?;
+    let command = |action: &str| ["backup".into(), action.into(), file.into()];
+    // Do not echo diagnostics or arbitrary archive header fields.
+    let receipt = checked(binary, &command("verify")).await.map_err(|_| {
+        anyhow!(
+            "CAR verification failed. Use a complete full archive and a CLI with backup verify."
+        )
+    })?;
+    let cid = receipt
+        .trim()
+        .strip_prefix("ok ")
+        .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric()))
+        .context("Unexpected CAR verification receipt")?;
+    let report = checked(binary, &command("inspect"))
+        .await
+        .map_err(|_| anyhow!("Cannot inspect CAR archive with this CLI"))?;
+    ensure!(
+        report.lines().nth(1) == Some("kind: full")
+            && report
+                .lines()
+                .last()
+                .and_then(|s| s.strip_prefix("trailer: "))
+                == Some(cid),
+        "Expected a full CAR archive matching the verified trailer"
+    );
+    let mut summary = format!(
+        "{}\nCAR + zstd · {bytes} bytes · verified blocks (not signatures)\nTrailer: {cid}",
+        path.display()
+    );
+    let mut count = 0;
+    for row in report.lines().filter_map(|s| s.strip_prefix("collection ")) {
+        let (name, rest) = row.split_once(' ').context("Missing CAR collection")?;
+        let (_, totals) = rest.split_once(": ").context("Missing CAR counts")?;
+        let (docs, blocks) = totals
+            .split_once(" documents, ")
+            .context("Invalid CAR counts")?;
+        let docs: u64 = docs.parse()?;
+        let blocks: u64 = blocks
+            .strip_suffix(" blocks")
+            .context("Missing block count")?
+            .parse()?;
+        ensure!(crate::api::identifier(name), "Invalid CAR collection name");
+        count += 1;
+        if count <= PREVIEW {
+            write!(summary, "\n{name:.80}: {docs} documents, {blocks} blocks")?;
+        }
+    }
+    if count > PREVIEW {
+        write!(summary, "\n… {} more collections", count - PREVIEW)?;
+    }
+    Ok(summary)
+}
+
+async fn publish(binary: &str, path: std::path::PathBuf, dir: tempfile::TempDir) -> Result<String> {
+    let staged = dir.path().join("backup");
+    let (path, staged, dir, bytes, json) = spawn_blocking(move || {
+        let (file, bytes) = open(&staged)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        }
+        let json = json_summary(&path, &file, bytes)?;
+        file.sync_all()?;
+        Ok::<_, anyhow::Error>((path, staged, dir, bytes, json))
+    })
+    .await??;
+    let summary = match json {
+        Some(text) => text,
+        None => car_summary(binary, &staged, &path, bytes).await?,
+    };
+    spawn_blocking(move || {
+        let _dir = dir;
+        check_path(&path)?;
+        std::fs::hard_link(staged, path)
+            .context("Cannot publish backup without overwriting; choose a new writable path")
+    })
+    .await??;
+    Ok(format!("Exported backup to {summary}"))
 }
 
 pub async fn export(
@@ -185,39 +294,45 @@ pub async fn export(
 ) -> Result<String> {
     ensure!(!node.readonly, "Backup disabled for read-only nodes");
     let path = path.to_owned();
-    let (path, staged) = spawn_blocking(move || stage(&path).map(|file| (path, file))).await??;
+    let (path, dir) = spawn_blocking(move || stage(&path).map(|dir| (path, dir))).await??;
+    let staged = dir.path().join("backup");
     cli(binary, node, identity, "export", &staged).await?;
-    spawn_blocking(move || publish(&path, staged)).await?
+    publish(binary, path, dir).await
 }
 
-pub async fn prepare(path: &Path) -> Result<Restore> {
+pub async fn prepare(binary: &str, path: &Path) -> Result<Restore> {
     let path = path.to_owned();
-    spawn_blocking(move || {
-        check_path(&path)?;
-        let mut options = OpenOptions::new();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
-        }
-        let source = options.read(true).open(&path).context("Cannot open backup")?;
-        let bytes = size(&source)?;
+    let (path, snapshot, bytes, json) = spawn_blocking(move || {
+        let (source, bytes) = open(&path)?;
         let mut snapshot = NamedTempFile::new()?;
         let copied = std::io::copy(&mut source.take(MAX_BYTES + 1), &mut snapshot)?;
-        ensure!(copied == bytes, "Backup changed while reading; review again");
-        snapshot.rewind()?;
-        let mut summary = describe(&path, snapshot.as_file(), bytes)?;
-        snapshot.rewind()?;
-        summary.push_str(
-            "\nImport this snapshot into matching schemas. IDs can change; failures can leave partial writes.\nWith a named identity the v0.20 CLI may retry internally.",
+        ensure!(
+            copied == bytes,
+            "Backup changed while reading; review again"
         );
-        Ok(Restore {
-            summary,
-            snapshot,
-            bytes,
-        })
+        snapshot.rewind()?;
+        let json = json_summary(&path, snapshot.as_file(), bytes)?;
+        Ok::<_, anyhow::Error>((path, snapshot, bytes, json))
     })
-    .await?
+    .await??;
+    let (mut summary, content_type) = match json {
+        Some(mut text) => {
+            text.push_str("\nCreate matching schemas first. IDs can change.\nWith a named identity the v0.20 CLI may retry internally.");
+            (text, "application/json")
+        }
+        None => {
+            let mut text = car_summary(binary, snapshot.path(), &path, bytes).await?;
+            text.push_str("\nRestores definitions, history, policies and relationships. Use a CAR-capable node.");
+            (text, CAR)
+        }
+    };
+    summary.push_str("\nFailures can leave partial writes.");
+    Ok(Restore {
+        summary,
+        snapshot,
+        bytes,
+        content_type,
+    })
 }
 
 pub async fn restore(
@@ -228,7 +343,7 @@ pub async fn restore(
 ) -> Result<String> {
     ensure!(!node.readonly, "Restore disabled for read-only nodes");
     if identity.is_some() {
-        cli(binary, node, identity, "import", &restore.snapshot).await?;
+        cli(binary, node, identity, "import", restore.snapshot.path()).await?;
     } else {
         // Avoid the release CLI's internal POST retries. Use the very handle
         // reviewed above, never a second open of the user's source path.
@@ -236,7 +351,7 @@ pub async fn restore(
         let response = crate::api::client()?
             .post(format!("{}/api/v1/backup/import", node.url))
             .timeout(CLIENT_TIMEOUT)
-            .header(CONTENT_TYPE, "application/json")
+            .header(CONTENT_TYPE, restore.content_type)
             .header(CONTENT_LENGTH, restore.bytes)
             .body(file)
             .send()
@@ -258,34 +373,20 @@ pub async fn restore(
 mod tests {
     use super::*;
     use std::fs;
-    use std::io::Write;
 
     const DATA: &str = r#"{"Book":[{"_docID":"original","_docIDNew":"alias","title":"private title"},{"title":"second"}],"Paper":[]}"#;
 
-    #[test]
-    fn export_never_clobbers_even_if_destination_appears_during_export() -> Result<()> {
+    #[tokio::test]
+    async fn export_only_publishes_valid_private_data() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let path = dir.path().canonicalize()?.join("new.json");
-        let mut staged = stage(&path)?;
-        staged.write_all(DATA.as_bytes())?;
-        fs::write(&path, "keep me")?;
-        assert!(publish(&path, staged).is_err());
-        assert_eq!(fs::read_to_string(&path)?, "keep me");
-        assert!(stage(&path).is_err());
-        Ok(())
-    }
-
-    #[test]
-    fn export_only_publishes_valid_private_data() -> Result<()> {
-        let dir = tempfile::tempdir()?;
-        let path = dir.path().canonicalize()?.join("new.json");
-        let mut staged = stage(&path)?;
-        staged.write_all(b"not a backup")?;
-        assert!(publish(&path, staged).is_err());
+        let staged = stage(&path)?;
+        fs::write(staged.path().join("backup"), "not a backup")?;
+        assert!(publish("unused", path.clone(), staged).await.is_err());
         assert!(!path.exists());
-        let mut staged = stage(&path)?;
-        staged.write_all(DATA.as_bytes())?;
-        publish(&path, staged)?;
+        let staged = stage(&path)?;
+        fs::write(staged.path().join("backup"), DATA)?;
+        publish("unused", path.clone(), staged).await?;
         assert_eq!(fs::read_to_string(&path)?, DATA);
         #[cfg(unix)]
         {
@@ -296,11 +397,25 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn export_never_clobbers_even_if_destination_appears_during_export() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().canonicalize()?.join("new.json");
+        let dir = stage(&path)?;
+        let staged = dir.path().join("backup");
+        fs::write(&staged, DATA)?;
+        fs::write(&path, "keep me")?;
+        assert!(publish("unused", path.clone(), dir).await.is_err());
+        assert_eq!(fs::read_to_string(&path)?, "keep me");
+        assert!(stage(&path).is_err());
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn review_pins_original_bytes_until_used_or_cancelled() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let path = dir.path().canonicalize()?.join("snapshot source.json");
         fs::write(&path, DATA)?;
-        let restore = prepare(&path).await?;
+        let restore = prepare("unused", &path).await?;
         fs::write(&path, r#"{"Other":[{}]}"#)?;
         assert!(restore.summary.contains(path.to_str().unwrap()));
         assert!(restore.summary.contains("2 collections · 2 documents"));
@@ -331,12 +446,12 @@ mod tests {
             r#"{"Book":[{}]}{}"#,
         ] {
             fs::write(&path, bad)?;
-            let error = prepare(&path).await.unwrap_err();
+            let error = prepare("unused", &path).await.unwrap_err();
             assert!(!format!("{error:#}").contains("private title"));
         }
         File::create(&path)?.set_len(MAX_BYTES + 1)?;
-        assert!(prepare(&path).await.is_err());
-        assert!(prepare(Path::new("relative.json")).await.is_err());
+        assert!(prepare("unused", &path).await.is_err());
+        assert!(prepare("unused", Path::new("relative.json")).await.is_err());
         Ok(())
     }
 
@@ -350,7 +465,7 @@ mod tests {
         std::os::unix::fs::symlink(&file, &link)?;
         assert!(stage(&link).is_err());
         fs::write(file, DATA)?;
-        assert!(prepare(&link).await.is_err());
+        assert!(prepare("unused", &link).await.is_err());
         Ok(())
     }
 }

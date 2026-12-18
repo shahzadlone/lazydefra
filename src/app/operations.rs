@@ -202,7 +202,7 @@ impl App {
         self.mode = Mode::Operations(Dialog::Waiting);
         tokio::spawn(async move {
             let result = match path.as_ref() {
-                Some(path) => backup::prepare(Path::new(path))
+                Some(path) => backup::prepare(&binary, Path::new(path))
                     .await
                     .map(Prepared::Restore),
                 None => operations::identities(&binary, &node)
@@ -250,7 +250,7 @@ impl App {
             (
                 Field::Export,
                 format!(
-                    "Export visible documents as plaintext JSON to a new private file:\n{}",
+                    "Export a private backup (not encrypted):\n{}\nLegacy JSON: visible documents. CAR: also definitions, history, policies and relationships. No key export requested.",
                     input.value()
                 ),
             )

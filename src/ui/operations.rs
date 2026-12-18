@@ -16,8 +16,8 @@ pub(super) fn draw(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
                 field("p", "Document policy bindings"),
                 field("s", "Live storage statistics"),
                 Line::default(),
-                field("e", "Export documents to new JSON file"),
-                field("r", "Review and restore a document backup"),
+                field("e", "Export a new backup · JSON or CAR"),
+                field("r", "Review and restore a backup"),
                 Line::default(),
                 Line::from(
                     format!(
@@ -55,12 +55,12 @@ pub(super) fn draw(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
                     "Collection or policy ID · empty for all visible bindings",
                 ),
                 Field::Export => (
-                    "Export documents",
-                    "New absolute file path · plaintext JSON",
+                    "Export backup",
+                    "New absolute path · JSON or CAR · not encrypted",
                 ),
                 Field::Restore => (
-                    "Restore documents",
-                    "Existing absolute JSON path · fresh target only",
+                    "Restore backup",
+                    "Absolute JSON or CAR path · fresh target only",
                 ),
             };
             let inner = modal(f, area, title, 6);
