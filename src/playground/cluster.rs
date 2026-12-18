@@ -1,8 +1,4 @@
-use std::{
-    net::{TcpListener, UdpSocket},
-    path::PathBuf,
-    time::Duration,
-};
+use std::{net::UdpSocket, path::PathBuf, time::Duration};
 
 use anyhow::{Context, Result, anyhow, ensure};
 use reqwest::Client;
@@ -223,15 +219,10 @@ impl Cluster {
         ]
         .map(String::from)
         .into();
-        if pinc {
-            args.extend(["--pinc-bind-addr=127.0.0.1", "--pinc-bind-port=0"].map(String::from));
-        } else {
-            ensure!(
-                has("--p2paddr"),
-                "DefraDB must support loopback pinc or libp2p"
-            );
-            args.push("--p2paddr=/ip4/127.0.0.1/tcp/0".into());
-        }
+        ensure!(
+            pinc || has("--p2paddr"),
+            "DefraDB must support loopback pinc or libp2p"
+        );
         if has("--workers") && has("--worker-placement") {
             args.extend(["--workers=1", "--worker-placement=unpinned"].map(String::from));
         }
@@ -255,13 +246,14 @@ impl Cluster {
             let name = format!("n{i}");
             let root = self.root.path().join(&name);
             std::fs::create_dir(&root).context("Cannot create a fresh node directory")?;
-            let addr = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
+            let mut start_args = args.clone();
+            let addr = process::loopback_endpoints(pinc, &mut start_args)?;
             let node = Node {
                 rootdir: Some(root),
                 name,
                 url: format!("http://{addr}"),
                 readonly: false,
-                start_args: args.clone(),
+                start_args,
             };
             let child = Child::launch(&self.binary, Service::Node(node.clone()));
             self.children.push(child);

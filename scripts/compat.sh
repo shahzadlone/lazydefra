@@ -97,5 +97,28 @@ case ${1:-} in
 esac
 chmod +x "$work/defradb"
 export LAZYDEFRA_TEST_BINARY="$work/defradb"
-cargo test --locked api::live::defradb_contract -- --ignored --exact --nocapture | tee "$work/test.log"
-grep -q 'test result: ok. 1 passed;' "$work/test.log" || { echo 'Live contract did not run' >&2; exit 1; }
+contract() {
+    # Keep source locations for this crate only. Never expose raw responses,
+    # child logs or command arguments in public check annotations.
+    local log="$work/test.log" status location path line
+    if RUST_BACKTRACE=1 cargo test --locked --bin lazydefra \
+        --config 'profile.test.package.lazydefra.debug="line-tables-only"' \
+        api::live::defradb_contract -- --ignored --exact --nocapture 2>&1 | tee "$log"; then
+        grep -q 'test result: ok. 1 passed;' "$log" || { echo 'Live contract did not run' >&2; return 1; }
+    else
+        status=$?
+        if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+            location=$(awk '
+                $1 == "at" && $2 ~ "^([.]/)?src/[a-zA-Z0-9_/]+[.]rs:[0-9]+:[0-9]+$" {
+                    print substr($2, index($2, "src/"))
+                    exit
+                }' "$log")
+            if [[ -n $location ]]; then
+                IFS=: read -r path line _ <<< "$location"
+                echo "::error file=$path,line=$line::DefraDB.rs $LAZYDEFRA_TEST_COMMIT failed at $location"
+            fi
+        fi
+        return "$status"
+    fi
+}
+contract

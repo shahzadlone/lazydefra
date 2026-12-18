@@ -7,7 +7,7 @@ pub mod resources;
 pub mod signed;
 
 use std::ffi::OsStr;
-use std::net::SocketAddr;
+use std::net::{SocketAddr, TcpListener};
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
@@ -122,6 +122,21 @@ pub fn command_args(node: &Node, identity: Option<&str>, input: &str) -> Result<
         }
     }
     scoped_args(node, identity, args)
+}
+
+/// Select loopback listeners for a disposable node. The release starts libp2p
+/// before HTTP, so a TCP port of zero could claim the planned API port. Hold
+/// the HTTP socket while choosing the second port. Neither is reserved after
+/// return; callers must still verify startup. Pinc uses UDP, not TCP.
+pub(crate) fn loopback_endpoints(pinc: bool, args: &mut Vec<String>) -> io::Result<SocketAddr> {
+    let http = TcpListener::bind("127.0.0.1:0")?;
+    if pinc {
+        args.extend(["--pinc-bind-addr=127.0.0.1", "--pinc-bind-port=0"].map(String::from));
+    } else {
+        let port = TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
+        args.push(format!("--p2paddr=/ip4/127.0.0.1/tcp/{port}"));
+    }
+    http.local_addr()
 }
 
 tokio::task_local! {

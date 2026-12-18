@@ -18,26 +18,19 @@ pub(super) async fn exercise(binary: &str, client: &Client, root: &Path) -> Resu
     let mut nodes = Vec::new();
     let result = async {
         for name in ["alpha", "beta", "gamma"] {
-            let address = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
-            let bind = if pinc {
-                "--pinc-bind-port=0"
-            } else {
-                "--p2paddr=/ip4/127.0.0.1/tcp/0"
-            };
+            let mut start_args = vec![
+                "--no-keyring".into(),
+                "--store=memory".into(),
+                "--development".into(),
+                "--log-level=error".into(),
+            ];
+            let address = process::loopback_endpoints(pinc, &mut start_args)?;
             let node = Node {
                 name: name.into(),
                 url: format!("http://{address}"),
                 rootdir: Some(root.join(name)),
                 readonly: false,
-                start_args: [
-                    bind,
-                    "--no-keyring",
-                    "--store=memory",
-                    "--development",
-                    "--log-level=error",
-                ]
-                .map(String::from)
-                .into(),
+                start_args,
             };
             let (tx, mut events) = mpsc::channel(64);
             let (stop, stopped) = oneshot::channel();

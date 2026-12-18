@@ -46,11 +46,15 @@ For the [timeline](usage.md#trace-replication), check the receiver's `/api/v1/ev
 
 [Network Playground](usage.md#network-playground) runs five additional nodes: direct push on the release, hub topics on pinc. Check `start --help`, the post-bind JSON log and peer ID against `/p2p/info` if readiness changes. Verify both sides of the cut, two distinct edits, the exact merge parents and all fixture heads. In a disposable directory export and replay the scenario, then interrupt a second replay and check that its processes and temporary root are gone.
 
+On v0.20.0, use distinct nonzero TCP ports for HTTP and libp2p. The peer listener starts first and can take the planned HTTP port if given `/tcp/0`. A failed HTTP bind can still produce exit status 0. Pinc uses UDP and can select its own port.
+
 [Advanced Query Studio](usage.md#advanced-query-studio) checks variable-bound plans on two profiles, known COSINE and BM25 ranks, transaction isolation, discard and commit. Check `handlers/graphql/transactions.rs`, `x-defradb-tx`, `identity token`, `FullTextIndexes` and `@explain(type: execute)` when upgrading. On Unix the current CLI also reads a protected document inside a signed transaction. Test a dropped commit reply with a disposable forwarding proxy: expect exactly one POST to `/tx/{id}`, then GET. v0.20.0 returns 405 for GET; never infer rollback from that. Upstream must return `committed` after a landed commit. Do not log authorization headers.
 
 [Import and export](usage.md#import-and-export) runs before peer enrollment. Check a multi-page CSV and JSON round trip, a selected story with a renamed author, and a unique-index failure on row two. Verify that the restored story points to the newly returned author ID and row three was never submitted. Do not infer a rollback from a missing receipt.
 
 [Automation](usage.md#headless-automation) checks a variable-bound GraphQL read against a live node alongside a closed loopback port and a read-only alias. Expect a failed exit, no second step and one row per profile per step. A separate successful run checks CLI output. When changing batch dispatch, also run `cargo test --locked --test automation` for process-level refusal, dry-run isolation and workflow validation. Verify `run --approve-writes replay` with a disposable scenario and no TTY.
+
+If CI reports exit 101, look for a source annotation on the failed job. The runner reports the first LazyDefra source location in the failure backtrace and the tested DefraDB revision, without copying response bodies into the annotation. This identifies where the error surfaced, not necessarily the cause. Reproduce with the recorded revision; do not make a retry count as a pass.
 
 ## Agent checklist for an upstream change
 
