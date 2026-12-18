@@ -2,7 +2,9 @@
 mod documents;
 #[cfg(unix)]
 mod operations;
+mod ranking;
 mod replication;
+mod transaction;
 use super::*;
 use crate::process;
 use serde_json::json;
@@ -236,7 +238,9 @@ async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
         .await
         .context("timed out waiting for a subscription update")??;
     schema_studio(client, node, &readonly).await?;
-    documents::exercise(client, node, &readonly).await
+    documents::exercise(client, node, &readonly).await?;
+    transaction::exercise(client, node, binary).await?;
+    ranking::exercise(client, node, binary).await
 }
 
 async fn schema_studio(client: &Client, node: &Node, readonly: &Node) -> Result<()> {

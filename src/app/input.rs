@@ -37,6 +37,12 @@ impl App {
                 }
                 return;
             }
+            Mode::Advanced(advanced::Dialog::Search(kind)) => {
+                if let Err(error) = self.states[self.selected].advanced.edit(*kind).paste(text) {
+                    self.notice = error.to_string();
+                }
+                return;
+            }
             Mode::Query(query::Dialog::Edit) => {
                 if let Err(e) = self.current().query.active_editor().paste(text) {
                     self.notice = e.to_string();
@@ -107,6 +113,7 @@ impl App {
             Mode::History(dialog) => self.history_key(dialog, key.code),
             Mode::Batch(dialog) => self.batch_key(dialog, key),
             Mode::Query(dialog) => self.query_key(dialog, key),
+            Mode::Advanced(dialog) => self.advanced_key(dialog, key),
             Mode::Lab(dialog) => self.lab_key(dialog, key),
             Mode::Operations(dialog) => self.operations_key(dialog, key),
             Mode::Explorer(dialog) => self.explorer_input(dialog, key),
@@ -220,7 +227,12 @@ impl App {
     }
 
     fn quit(&mut self) -> bool {
-        if self.hub.running() || self.states.iter().any(|s| s.running() || s.busy) {
+        if self.hub.running()
+            || self
+                .states
+                .iter()
+                .any(|s| s.running() || s.busy || s.advanced.transaction.is_some())
+        {
             self.mode = Mode::Confirm(Confirm::Quit);
             false
         } else {
@@ -243,6 +255,12 @@ impl App {
         let state = self.state();
         let node = self.node();
         match key {
+            F(12) if node.readonly => Some("Read-only profile · Query Studio disabled"),
+            Char('s' | 'd')
+                if self.panel == Panel::Nodes && state.advanced.transaction.is_some() =>
+            {
+                Some("Finish the transaction first · F12")
+            }
             Char('I') if node.readonly => Some("Read-only profile · CLI operations disabled"),
             Char(':' | 'g') if node.readonly => {
                 Some("Read-only profile · free-form commands and GraphQL disabled")
@@ -285,7 +303,7 @@ impl App {
             {
                 Some("Start the workspace hub first · see Replication lab")
             }
-            F(4 | 6 | 9)
+            F(4 | 6 | 9 | 12)
             | Enter
             | Char(':' | 'g' | 'I' | 'v' | 'i' | 'e' | 'n' | 'p' | 'c' | '/')
                 if state.busy =>
@@ -318,6 +336,7 @@ impl App {
                 Err(e) => self.notice = e.to_string(),
             },
             F(9) => self.mode = Mode::Studio(studio::Dialog::Menu),
+            F(12) => self.mode = Mode::Advanced(advanced::Dialog::Menu),
             Char('W') => self.open_batch(),
             Char('P') => self.mode = Mode::Lab(lab::Dialog::Menu),
             Char('I') => self.mode = Mode::Operations(operations::Dialog::Menu),

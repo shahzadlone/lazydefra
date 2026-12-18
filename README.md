@@ -207,6 +207,17 @@ On `main`, open the [node monitor](docs/usage.md#node-monitor) with <kbd>F8</kbd
 
 Write a multiline operation, complete fields with <kbd>Tab</kbd> and add JSON variables with <kbd>F2</kbd>. Save with <kbd>F4</kbd>, switch nodes and reopen with <kbd>F3</kbd>. [Inspect a plan or watch live changes →](docs/usage.md#query-workspace)
 
+### Same query, different answer?
+
+On `main`, press <kbd>F12</kbd> in the GraphQL editor, then <kbd>p</kbd>. Choose a second node and review both targets. [Advanced Query Studio](docs/usage.md#advanced-query-studio) shows where the results and plans differ, with separate request timings.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/advanced.png">
+  <img src="docs/assets/advanced.gif" width="100%" alt="Comparing a query on two nodes and inspecting cosine and BM25 rankings on a three-document collection.">
+</picture>
+
+Try the [ranked search fixture](docs/usage.md#ranked-search) or [stage a write](docs/usage.md#explicit-transactions) and read it before deciding whether to commit.
+
 ### Search, inspect and edit
 
 In the explorer, press <kbd>/</kbd> to search across the collection, <kbd>n</kbd> or <kbd>p</kbd> to page, and <kbd>c</kbd> to inspect the selected document's commits. Open a row with <kbd>Enter</kbd> and press <kbd>e</kbd> to [review a JSON patch](docs/usage.md#edit-a-document). LazyDefra shows the proposed changes, then reads the document back after a confirmed write.
@@ -240,7 +251,7 @@ On `main`, open [Security Studio](docs/usage.md#security-studio) with <kbd>I</kb
   <img src="docs/assets/security.gif" width="100%" alt="Two identities reading the same document before and after a reviewed reader grant in Security Studio.">
 </picture>
 
-Select a CLI alias with <kbd>I</kbd> then <kbd>i</kbd>. In the GraphQL editor, <kbd>F8</kbd> toggles signing for that profile. Other HTTP views stay unsigned. The same menu lets you inspect encrypted indexes, check storage or [restore a backup](docs/usage.md#restore-into-a-fresh-node).
+Select a CLI alias with <kbd>I</kbd> then <kbd>i</kbd>. In the GraphQL editor, <kbd>F8</kbd> toggles signing for GraphQL and new transactions on that profile. The same menu lets you inspect encrypted indexes, check storage or [restore a backup](docs/usage.md#restore-into-a-fresh-node).
 
 ### Follow a document across three nodes
 

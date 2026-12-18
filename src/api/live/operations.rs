@@ -92,6 +92,9 @@ exec "$LAZYDEFRA_TEST_BINARY" "$@"
                         "export overwrote a backup"
                     );
                     access(binary, &node).await?;
+                    if car {
+                        super::transaction::signed(client, &node, binary).await?;
+                    }
                 } else {
                     let reviewed = backup::prepare(binary, &path).await?;
                     fs::write(&path, "{}")?;

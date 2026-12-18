@@ -26,7 +26,7 @@ pub(super) fn draw(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
                 Line::default(),
                 Line::from(
                     format!(
-                        "{} then F8 toggles signed GraphQL · HTTP stays unsigned",
+                        "{} then F8 toggles signing for GraphQL and new transactions",
                         app.workspace.config.bindings.key('g')
                     )
                     .fg(WARN),

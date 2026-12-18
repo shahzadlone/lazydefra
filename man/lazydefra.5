@@ -138,6 +138,10 @@ keyring. Set up the backend and unlock it outside LazyDefra.
 The GraphQL signing switch is also per profile and session; saved queries
 do not select an identity or transport. Security Studio shows only explicit
 encryption switches from start_args, not effective server configuration.
+Signed transactions require HTTPS or loopback and CLI identity token
+support. The original authorization stays in memory for the transaction
+and expires after 15 minutes. Selecting a different alias does not change
+an open transaction. The v0.20.0 CLI supports unsigned transactions only.
 Backup export and named import invoke the CLI in development mode, without
 changing server settings. Older CLIs may retry writes internally. Import
 without a selected identity uses one unsigned HTTP request.

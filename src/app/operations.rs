@@ -170,7 +170,7 @@ impl App {
     fn select_identity(&mut self, name: &str) {
         self.current().identity = (!name.is_empty()).then(|| name.to_owned());
         self.notice = format!(
-            "{} · {} · CLI only; HTTP stays unsigned",
+            "{} · {} · existing transactions keep their caller",
             self.node().name,
             self.state().cli_identity()
         );

@@ -243,6 +243,25 @@ The query and compact variables each allow 64 KiB in signed mode and are
 visible in process arguments. Never include secrets. The CLI may retry.
 Signed drafts and targets are excluded from unsigned GraphQL batches.
 .TP
+.B F12
+Open Advanced Query Studio from the workspace or GraphQL editor.
+On writable unsigned profiles use p to compare the draft and variables
+against another profile. Choose with j/k and Enter. Query and explain
+times include transport; reads are independent. Use v for COSINE or t
+for BM25. Enter collection, field and optional limit (1 to 50) on one
+line, then a JSON vector or search text on the next. F5 reviews the
+ranking and separate execution plan read. Confirm with y, cancel with n.
+.TP
+.B F12 b
+Begin a transaction using the current GraphQL signing mode.
+Use g to edit the draft, then F12 and r to review it inside the transaction.
+Use p for pending mutation requests, o for outcome, c to commit or d to
+discard. Check the original caller and target before y.
+Other tools run outside the transaction. Finish before quitting.
+A missing final reply triggers one outcome lookup, not another write.
+The release v0.20.0 lacks this lookup. Verify unresolved writes on the
+node; f forgets local tracking only. Quitting does not discard.
+.TP
 .B F3 / F4 / F7
 In GraphQL, open a named query, save both panes as plain text, or recall
 per-node history. Use j/k and Enter to load without executing.

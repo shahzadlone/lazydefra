@@ -3,6 +3,7 @@ use ratatui::{
     widgets::{Block, BorderType, Clear, List, ListItem, ListState, Paragraph, Wrap},
 };
 use tui_input::Input;
+mod advanced;
 mod batch;
 mod documents;
 mod history;
@@ -251,6 +252,14 @@ fn draw_workspace(f: &mut Frame, app: &App) {
         app.notice.as_str().fg(WARN)
     } else if matches!(app.mode, Mode::Palette(_)) {
         " Type to filter  ↑/↓ Select  Enter Open  Esc Back".fg(ACCENT)
+    } else if matches!(app.mode, Mode::Advanced(_)) {
+        if let Some(tx) = &state.advanced.transaction {
+            tx.label().fg(WARN)
+        } else if state.query.signed {
+            " Signed GraphQL · analysis disabled".fg(WARN)
+        } else {
+            " Unsigned HTTP".fg(MUTED)
+        }
     } else if matches!(
         app.mode,
         Mode::Lab(_) | Mode::Operations(_) | Mode::Batch(_) | Mode::Studio(_) | Mode::Documents(_)
@@ -259,9 +268,11 @@ fn draw_workspace(f: &mut Frame, app: &App) {
     } else if state.query.streaming() {
         " x Cancel and edit  1 Nodes  j/k Scroll  h/l Pan  q Quit".fg(WARN)
     } else if matches!(app.mode, Mode::Query(Dialog::Edit)) {
-        " Enter New line  Tab Complete  Ctrl-U Clear  Esc Back".fg(ACCENT)
+        " F12 Studio  Enter New line  Tab Complete  Ctrl-U Clear  Esc Back".fg(ACCENT)
     } else if matches!(app.mode, Mode::Query(_)) {
         " Esc Back to editor".fg(ACCENT)
+    } else if state.advanced.transaction.is_some() {
+        " F12 Transaction tracked · other tools run outside it".fg(WARN)
     } else if app.panel == Panel::Detail
         && let Some(ex) = &state.explorer
     {
@@ -474,7 +485,9 @@ fn query_workspace(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
                 (
                     operation,
                     &q.operation,
-                    if q.signed {
+                    if let Some(tx) = &app.state().advanced.transaction {
+                        format!("F12 → r · {}", tx.label())
+                    } else if q.signed {
                         format!(
                             "GraphQL · Signed CLI: {} · {}",
                             app.state().identity.as_deref().unwrap_or("alias required"),
@@ -498,7 +511,12 @@ fn query_workspace(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
                 buffer.draw(f, inner, active);
             }
             f.render_widget(
-                " F2 Vars F3 Open F4 Save F5 Run F6 Plan F7 History F8 Signing".fg(ACCENT),
+                if app.state().advanced.transaction.is_some() {
+                    " F2 Vars F3 Open F4 Save F7 History F12 Transaction"
+                } else {
+                    " F2 Vars F3 Open F4 Save F5 Run F6 Plan F7 History F8 Signing"
+                }
+                .fg(ACCENT),
                 keys,
             );
         }
@@ -577,6 +595,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
         Mode::Browse | Mode::Monitor(_) | Mode::History(_) | Mode::Playground(_) => (),
         Mode::Palette(palette) => preferences::palette(f, app, area, palette),
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
+        Mode::Advanced(dialog) => advanced::draw(f, app, area, dialog),
         Mode::Studio(dialog) => studio::draw(f, app, area, dialog),
         Mode::Documents(dialog) => documents::draw(f, app, area, dialog),
         Mode::Batch(dialog) => batch::draw(f, app, area, dialog),
@@ -587,7 +606,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
             let key = |c| app.workspace.config.bindings.key(c);
             let help = [
                 ("Ctrl-P F8 F9", "Actions / Monitor / Schema Studio"),
-                ("F10", "Network Playground · disposable nodes"),
+                ("F10 / F12", "Network Playground / Advanced Query Studio"),
                 ("1–5 / Tab", "Focus a panel · Shift-Tab goes back"),
                 ("j/k  ↑/↓", "Select or scroll · PgUp/PgDn move 10"),
                 (
@@ -698,7 +717,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                 Confirm::Remove => "Forget this profile? No data files will be removed.",
                 Confirm::Stop => "Stop the process LazyDefra started?",
                 Confirm::Quit => {
-                    "Quit and stop all owned nodes? Pending requests may still commit."
+                    "Quit and stop all owned nodes? Pending requests may still commit. Transaction tracking will be lost; no automatic discard."
                 }
                 Confirm::Execute { args, scroll, .. } => {
                     let identity = args

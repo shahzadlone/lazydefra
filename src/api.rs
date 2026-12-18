@@ -9,13 +9,16 @@ pub mod history;
 mod live;
 pub mod metrics;
 pub mod network;
+pub mod profile;
 pub mod query;
+pub mod ranking;
 pub mod record;
 pub mod relations;
 mod schema_change;
 mod schema_view;
 pub mod studio;
 pub mod topology;
+pub mod transaction;
 
 use std::time::Duration;
 

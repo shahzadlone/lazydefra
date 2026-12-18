@@ -46,6 +46,8 @@ For the [timeline](usage.md#trace-replication), check the receiver's `/api/v1/ev
 
 [Network Playground](usage.md#network-playground) runs five additional nodes: direct push on the release, hub topics on pinc. Check `start --help`, the post-bind JSON log and peer ID against `/p2p/info` if readiness changes. Verify both sides of the cut, two distinct edits, the exact merge parents and all fixture heads. In a disposable directory export and replay the scenario, then interrupt a second replay and check that its processes and temporary root are gone.
 
+[Advanced Query Studio](usage.md#advanced-query-studio) checks variable-bound plans on two profiles, known COSINE and BM25 ranks, transaction isolation, discard and commit. Check `handlers/graphql/transactions.rs`, `x-defradb-tx`, `identity token`, `FullTextIndexes` and `@explain(type: execute)` when upgrading. On Unix the current CLI also reads a protected document inside a signed transaction. Test a dropped commit reply with a disposable forwarding proxy: expect exactly one POST to `/tx/{id}`, then GET. v0.20.0 returns 405 for GET; never infer rollback from that. Upstream must return `committed` after a landed commit. Do not log authorization headers.
+
 ## Agent checklist for an upstream change
 
 1. **Classify the failure.** Save the LazyDefra SHA, server SHA, exact command and first failing operation. Check the release job independently. For a successful download followed by an early exit, inspect the startup log and run the matching executable's `--help`, `start --help` and `client --help`.

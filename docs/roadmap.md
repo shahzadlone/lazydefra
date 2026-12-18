@@ -90,6 +90,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 - Profile queries and compare plans, timings and result differences across nodes. Inspect explicit transactions and pending changes; commit or discard on the original node under the original identity.
 - Add a vector search playground for embeddings, similarity scores and index behavior, plus a full-text debugger for BM25 ranking and available scoring details.
+- **Implemented on `main`:** [Advanced Query Studio](usage.md#advanced-query-studio) compares a draft and plan on two profiles, ranks vector and text results and tracks reviewed transactions per node. Signed transactions require `identity token`; v0.20.0 supports unsigned transactions but not outcome lookup.
 - **Acceptance:** compare two query plans under the same inputs, inspect ranked results on a known fixture, discard one transaction and commit another. If a commit response is lost, inspect the transaction outcome rather than resubmitting.
 
 ### 17. Import and export · P1

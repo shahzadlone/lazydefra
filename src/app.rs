@@ -1,3 +1,4 @@
+pub mod advanced;
 pub mod batch;
 pub mod documents;
 mod explorer;
@@ -67,6 +68,7 @@ pub enum Mode {
     Help,
     Command(Input, usize),
     Query(query::Dialog),
+    Advanced(advanced::Dialog),
     Lab(lab::Dialog),
     Operations(operations::Dialog),
     Add {
@@ -91,6 +93,7 @@ pub enum Update {
     Diagnostics(Result<()>),
     Prepared(u64, Option<String>, Result<operations::Prepared>),
     Schema(Result<api::Completions>),
+    Advanced(Box<advanced::Reply>),
     Studio(u64, Result<Box<api::studio::Review>>),
     Documents(u64, Result<Box<documents::Page>>),
     History(u64, Result<Box<history::Page>>),
@@ -155,6 +158,7 @@ pub struct State {
     history: VecDeque<String>,
     pub identity: Option<String>,
     pub query: query::Workspace,
+    pub advanced: advanced::Studio,
     pub drafts: studio::Drafts,
 }
 
@@ -435,6 +439,7 @@ impl App {
             }
             Update::Prepared(token, path, result) => self.prepared(token, path, result),
             Update::Schema(result) => state.query.schema_received(result),
+            Update::Advanced(reply) => self.advanced_received(index, *reply),
             Update::Studio(token, result) => self.studio_received(token, result),
             Update::Documents(token, result) => self.documents_received(token, result),
             Update::History(token, result) => self.history_received(token, result),

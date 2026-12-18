@@ -250,6 +250,10 @@ impl App {
                 !self.state().query.signed,
                 "Signed drafts require single-node review in GraphQL"
             );
+            ensure!(
+                self.state().advanced.transaction.is_none(),
+                "Finish the transaction before batching this draft"
+            );
         }
         ensure!(
             selection.marked.iter().filter(|m| **m).count() <= MAX_TARGETS,
@@ -283,6 +287,9 @@ impl App {
                 Some("busy")
             } else if node.readonly && !matches!(action, Action::Collections) {
                 Some("read-only")
+            } else if matches!(action, Action::Graphql(..)) && state.advanced.transaction.is_some()
+            {
+                Some("transaction")
             } else if matches!(action, Action::Graphql(..)) && state.query.signed {
                 Some("signed mode")
             } else if !seen.insert(endpoint) {

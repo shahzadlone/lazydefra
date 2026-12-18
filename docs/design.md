@@ -54,6 +54,10 @@ The editor and input history belong to a profile, but explicit saves belong to t
 
 A subscription holds the node's foreground slot until cancellation, completion or failure. Only its most recent event is displayed. An acknowledgement limits each stream to one event waiting in the UI queue. Cancellation drops the transport and returns to the draft. A generation number prevents a queued event from an earlier stream replacing a newer result on the same node.
 
+[Advanced Query Studio](usage.md#advanced-query-studio) reserves both foreground slots during a comparison. Results and plans are independent observations. Configured indexes are not proof that a plan used them.
+
+An explicit transaction pins its endpoint, API version and original authorization. A signed begin asks the CLI for one audience-bound, short-lived token. It lives only in memory, never in an argument, saved draft or activity log. Pending entries are the submitted mutations, not a server-side diff. An uncertain mutation prevents commit. Once finalization starts, a missing receipt triggers a status read, never a second write. Neither a racing open response nor an absent record unlocks resubmission.
+
 ## Identity and evidence
 
 [Security Studio](usage.md#security-studio) delegates signing to DefraDB by keyring name. Signing mode is independent of alias selection: clearing an alias blocks submission rather than changing transport. Unsigned batches cannot reuse signed drafts. ACL changes bind the reviewed actor, node and inputs. Matrix cells reflect individual observations, never inferred permissions. No result row, explicit refusal and failed transport have distinct meanings. Profile flags are not live encryption evidence.

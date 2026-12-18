@@ -193,6 +193,57 @@ async fn output(binary: &str, args: &[String]) -> Result<(ExitStatus, Vec<u8>, V
     .context("CLI timed out after 60s; check the node before repeating a write")??)
 }
 
+// Only the configured CLI touches the keyring. Never use the ordinary CLI
+// display/error path for token output or resolve the alias again mid-flight.
+pub(crate) async fn transaction_auth(
+    binary: &str,
+    node: &Node,
+    alias: &str,
+) -> Result<reqwest::header::HeaderValue> {
+    use reqwest::header::HeaderValue;
+    ensure!(!node.readonly, "Transactions disabled on read-only nodes");
+    let url = reqwest::Url::parse(&node.url)?;
+    ensure!(
+        url.scheme() == "https"
+            || matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")),
+        "Signed transactions require HTTPS or loopback"
+    );
+    operations::validate_identity(alias)?;
+    let mut args = Vec::new();
+    if let Some(root) = &node.rootdir {
+        args.extend([
+            "--rootdir".into(),
+            root.to_str().context("Invalid root path")?.into(),
+        ]);
+    }
+    args.extend(
+        [
+            "identity",
+            "token",
+            "--name",
+            alias,
+            "--audience",
+            &node.url,
+            "--token-lifetime",
+            "15m",
+        ]
+        .map(String::from),
+    );
+    let (status, out, _) = output(binary, &args).await?;
+    let token = out.trim_ascii();
+    const ERROR: &str = "Cannot sign transaction · check alias and CLI identity token support";
+    ensure!(
+        status.success()
+            && !token.is_empty()
+            && token.len() <= 16 * 1024
+            && token.iter().all(u8::is_ascii_graphic),
+        ERROR
+    );
+    let mut value = HeaderValue::from_bytes(&[b"Bearer ", token].concat()).context(ERROR)?;
+    value.set_sensitive(true);
+    Ok(value)
+}
+
 // Typed operations must not interpret cropped JSON or a partial key listing.
 pub(super) async fn checked(binary: &str, args: &[String]) -> Result<String> {
     let (status, out, err) = output(binary, args).await?;

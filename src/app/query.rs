@@ -106,6 +106,10 @@ impl Workspace {
 impl App {
     fn review_query(&self, explain: bool) -> Result<Dialog> {
         let state = self.state();
+        ensure!(
+            state.advanced.transaction.is_none(),
+            "Transaction tracked · F12 then r to run inside it"
+        );
         let node = self.node();
         let draft = state.query.draft();
         let variables = draft.variables()?;
@@ -203,7 +207,15 @@ impl App {
                 (F(4), _) | (Char('s'), true) => Dialog::Save(Input::default()),
                 (F(5), _) | (Char('r'), true) => self.review_query(false)?,
                 (F(6), _) | (Char('e'), true) => self.review_query(true)?,
+                (F(12), _) => {
+                    self.mode = Mode::Advanced(super::advanced::Dialog::Menu);
+                    return Ok(None);
+                }
                 (F(8), _) => {
+                    ensure!(
+                        self.state().advanced.transaction.is_none(),
+                        "Finish the transaction before switching signing mode"
+                    );
                     self.current().query.signed ^= true;
                     if self.state().query.signed && self.state().identity.is_none() {
                         self.notice = format!(

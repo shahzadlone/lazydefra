@@ -22,6 +22,7 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | HTTP envelope, API selection, schema compatibility | `src/api.rs` |
 | Schema Studio, comparison and reviewed changes | `src/api/studio.rs`, `src/api/schema_view.rs`, `src/api/schema_change.rs`, `src/app/studio.rs`, `src/ui/studio.rs` |
 | GraphQL operations, explain, subscriptions | `src/api/query.rs`, `src/app/query.rs` |
+| Advanced Query Studio, rankings, transactions and lost replies | `src/app/advanced.rs`, `src/ui/advanced.rs`, `src/api/profile.rs`, `src/api/ranking.rs`, `src/api/transaction.rs`, `src/process.rs`, `src/api/live/` |
 | Multiline editing, completion and saved queries | `src/editor.rs`, `src/library.rs` |
 | Document paging, search, indexes, history and patches | `src/api/explore.rs`, `src/api/edit.rs` |
 | Document Time Travel, Merkle path checks and restoration | `src/api/history.rs`, `src/api/history/`, `src/app/history.rs`, `src/ui/history.rs`, `src/api/live/replication/history.rs` |

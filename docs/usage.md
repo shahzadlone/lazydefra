@@ -142,6 +142,60 @@ Clear both panes and enter `subscription { Book { title } }` in the operation pa
 
 The stream occupies this node's foreground request. You can switch nodes and keep working. Return to the streaming node and press <kbd>x</kbd> to disconnect and reopen the original draft, even while waiting for the first event. A disconnected stream is not retried. Quitting closes all streams.
 
+## Advanced Query Studio
+
+On `main`, press **F12** from the workspace or GraphQL editor, or search for **Advanced Query Studio** with Ctrl+P. Use writable profiles. Check the targets and requests before `y`; `n` or Escape backs out. Scroll with `j`/`k`, pan with `h`/`l`, Home resets the view. Leaving a running request does not cancel it. Results also land in the original profile's Detail panel.
+
+### Compare two profiles
+
+Load [Find book](#find-a-book-on-both-nodes) and its variables on `alpha`, then press **F12 → p**. Select `beta` with `j`/`k`, press Enter and review both endpoints. Both profiles must be idle, without a tracked transaction and in unsigned GraphQL mode. Use `g` then F8 to change signing deliberately. Use a single query without `@explain`.
+
+The nodes run in parallel. Each receives the same query and variables, then a separate `@explain` request. Times measure one client POST each, not engine CPU time. The report compares objects by key and arrays by position; use an explicit order for reproducible results. Inspect the changed paths, values and both plans. Errors or warnings make that comparison unavailable, not equal. Large sections are marked `[truncated]`. There is no shared snapshot.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/advanced.png">
+  <img src="assets/advanced.gif" width="100%" alt="Comparing two Book queries and ranking three stories by vector similarity and full-text score.">
+</picture>
+
+### Ranked search
+
+On a disposable node, use `:` to review and run:
+
+```text
+collection add 'type RankStory { embedding: [Float!] @index(vector: {dimensions: 3}) body: String @fulltext }'
+```
+
+In `g`, clear both panes and submit this once with F5, then `y`:
+
+```graphql
+mutation {
+  add_RankStory(input: [
+    {body: "desert sand", embedding: [1,0,0]},
+    {body: "dune dune dune", embedding: [0,1,0]},
+    {body: "dune and sand", embedding: [0.6,0.8,0]}
+  ]) { _docID body }
+}
+```
+
+In unsigned mode press **F12**, then `v` or `t`. Enter two lines, press **F5** to review, then `y`. Line one is `Collection field [limit]` (1–50, default 10). Input is limited to 60 KiB.
+
+| Key | First line | Second line | Expected result on the fresh fixture |
+| :--- | :--- | :--- | :--- |
+| `v` | `RankStory embedding 2` | `[1,0,0]` | COSINE scores 1 and about 0.6. Use a nonzero numeric array matching the field dimensions. |
+| `t` | `RankStory body 2` | `dune` | Repeated `dune` ranks above `dune and sand`; zero scores are excluded. Requires `@fulltext`. |
+
+Match IDs to the mutation response. Configured indexes appear separately from the execution plan. Look for `vectorIndex` for actual index selection. BM25 reports totals, not per-term contributions; inspect K1, B, language and any `docsScored` counter. Ranking and `@explain(type: execute)` are separate reads; each can scan the collection. The v0.20.0 plan may report zero matches even for positive BM25 hits.
+
+### Explicit transactions
+
+1. Press **F12 → b**, review the endpoint and caller, then `y`. The default is unsigned. For signed transactions first choose `I i` and enable signing with `g` then F8. This needs a CLI supporting `identity token` and HTTPS or loopback. The opening authorization lasts at most 15 minutes; changing the CLI alias does not change the transaction. v0.20.0 lacks that CLI command. There is no unsigned fallback.
+2. From the result press Escape then `g`. Enter `mutation { add_Book(input: {title: "Pending"}) { title } }` with empty variables. Press **F12 → r** and review with `y`. Only `r` runs inside this transaction. Ordinary F5/F6 and GraphQL batches are blocked for the draft. Other tools, including the CLI prompt, operate independently.
+3. Escape returns to the menu. `p` lists submitted mutations and variables (256 KiB total), **not** a server diff. Use `g` to replace the draft with `{ Book { title } }` and **F12 → r** to read pending data. Subscriptions are not supported. If a mutation is uncertain, inspect and discard instead of committing.
+4. Review `d` to discard. Check from outside that the row is absent. Repeat with `c` to commit instead. Confirm once with `y`. Use `o` for a status read while tracking a transaction.
+
+> [!WARNING]
+> Finish before quitting or restarting a server. IDs and pending requests are session-only. Quitting does not automatically discard. If a final reply is lost, LazyDefra checks the outcome once and never resends the write. If unresolved, use `o` again; `open`, `committing`, `unknown`, `indeterminate` or an unavailable lookup are not proof of rollback. v0.20.0 returns HTTP 405 for this lookup. Verify the data independently before further writes. `f` only forgets unresolved local tracking; it cannot undo a commit.
+
 ## Schema Studio
 
 On `main`, use **F9** or search for **Schema Studio** with Ctrl+P. The header is your target. The studio uses unsigned HTTP, not the CLI identity. The map and comparison work on read-only profiles.
@@ -349,7 +403,7 @@ Press **`I`** on a writable profile. The selection is local to that profile and 
 | `s` | Read storage statistics from the running node, not an offline data directory. |
 | `e` / `r` | Export a backup / review and restore a snapshot. |
 
-**Aliases apply to CLI operations only.** The CLI resolves the name when signing; a listed key is only a candidate. Do not combine a selection with `--identity-name`. HTTP views, patches and the replication lab stay unsigned. The [query workspace](#query-workspace) defaults to unsigned HTTP. The pinned v0.20.0 CLI lacks the full policy bindings and storage commands; use current DefraDB.rs for those views.
+**Aliases do not turn on signing.** The CLI resolves the name when signing; a listed key is only a candidate. Do not combine a selection with `--identity-name`. HTTP exploration, patches and the replication lab stay unsigned. The [query workspace](#query-workspace) and [explicit transactions](#explicit-transactions) default to unsigned HTTP. The pinned v0.20.0 CLI lacks the full policy bindings and storage commands; use current DefraDB.rs for those views.
 
 ### Security Studio
 
@@ -488,6 +542,7 @@ mouse = true
 | <kbd>F8</kbd> | [Node monitor](#node-monitor), activity filter, capabilities and sanitized diagnostics. |
 | <kbd>F9</kbd> | [Schema Studio](#schema-studio): relationships, comparison, SDL, migrations and indexes. |
 | <kbd>F10</kbd> | [Network Playground](#network-playground): disposable cluster, partition, concurrent edits and replay. |
+| <kbd>F12</kbd> | [Advanced Query Studio](#advanced-query-studio): compare plans and results, rank vectors or text, manage transactions. |
 | <kbd>F4</kbd> / Space | In the explorer, open [Document Studio](#document-studio) / mark a row for bulk update or deletion. |
 | <kbd>F6</kbd> | In the explorer, [compare history, verify a path or restore a field](#document-time-travel). In the query editor, explain a query. |
 | <kbd>1</kbd> … <kbd>5</kbd> | Focus Nodes, Collections, Peers, Detail or Activity. |

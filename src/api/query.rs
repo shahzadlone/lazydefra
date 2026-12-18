@@ -99,7 +99,7 @@ async fn free_form_route(client: &Client, node: &Node, variables: &Value) -> Res
     route(client, node).await
 }
 
-fn body(query: &str, variables: &Value) -> Result<Vec<u8>> {
+pub(super) fn body(query: &str, variables: &Value) -> Result<Vec<u8>> {
     #[derive(Serialize)]
     struct Request<'a> {
         query: &'a str,
@@ -120,10 +120,19 @@ fn request(
     query: &str,
     variables: &Value,
 ) -> Result<reqwest::RequestBuilder> {
-    Ok(client
+    Ok(encoded_request(client, node, api, body(query, variables)?))
+}
+
+pub(super) fn encoded_request(
+    client: &Client,
+    node: &Node,
+    api: &str,
+    body: Vec<u8>,
+) -> reqwest::RequestBuilder {
+    client
         .post(format!("{}/api/{api}/graphql", node.url))
         .header(CONTENT_TYPE, "application/json")
-        .body(body(query, variables)?))
+        .body(body)
 }
 
 pub(super) async fn post(
