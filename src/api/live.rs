@@ -1,4 +1,5 @@
 //! Opt-in contract suite. This starts its own disposable child, never a configured endpoint.
+mod documents;
 #[cfg(unix)]
 mod operations;
 mod replication;
@@ -234,7 +235,8 @@ async fn exercise(client: &Client, node: &Node, binary: &str) -> Result<()> {
     time::timeout(Duration::from_secs(10), subscription(client, node))
         .await
         .context("timed out waiting for a subscription update")??;
-    schema_studio(client, node, &readonly).await
+    schema_studio(client, node, &readonly).await?;
+    documents::exercise(client, node, &readonly).await
 }
 
 async fn schema_studio(client: &Client, node: &Node, readonly: &Node) -> Result<()> {

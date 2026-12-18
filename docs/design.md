@@ -40,6 +40,10 @@ The [monitor](usage.md#node-monitor) shares the existing health timer and retain
 
 [Schema Studio](usage.md#schema-studio) keeps drafts per profile and operation. Each cancellable preview has a generation number. Only a supported review carries an executable plan. It binds the destination, route and observed definitions to the proposed write. A second read rejects stale plans; it cannot exclude a concurrent write after that check. Comparison reads both catalogs independently and never creates a plan. Lens previews operate on manifest text alone.
 
+## Document reviews
+
+[Document Studio](usage.md#document-studio) keeps navigation above the explorer. Related reads never replace the original collection, filter, offset or marks. Page selections expand into full before-images, while an already open document remains the basis for editing even if the server has changed. Each preview belongs to one profile and one generation. Confirmation consumes it once. A batch is a list of independent document operations, not a transaction. No background refresh resubmits a write.
+
 ## Query isolation
 
 The editor and input history belong to a profile, but explicit saves belong to the workspace. Recalling a saved query never selects a node or runs a request. Explain changes only the reviewed operation. Schema completion uses a generated introspection query, not a scan of documents.

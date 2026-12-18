@@ -1,4 +1,5 @@
 pub mod batch;
+pub mod documents;
 mod explorer;
 use explorer::Output;
 pub use explorer::{Explorer, ExplorerMode, View};
@@ -57,6 +58,7 @@ pub enum Mode {
     Palette(palette::Palette),
     Monitor(Box<monitor::Monitor>),
     Studio(studio::Dialog),
+    Documents(Box<documents::Dialog>),
     Batch(batch::Dialog),
     Explorer(ExplorerMode),
     Help,
@@ -87,6 +89,7 @@ pub enum Update {
     Prepared(u64, Option<String>, Result<operations::Prepared>),
     Schema(Result<api::Completions>),
     Studio(u64, Result<Box<api::studio::Review>>),
+    Documents(u64, Result<Box<documents::Page>>),
     Subscription(u64, query::StreamEvent),
 }
 
@@ -429,6 +432,7 @@ impl App {
             Update::Prepared(token, path, result) => self.prepared(token, path, result),
             Update::Schema(result) => state.query.schema_received(result),
             Update::Studio(token, result) => self.studio_received(token, result),
+            Update::Documents(token, result) => self.documents_received(token, result),
             Update::Subscription(token, event) => state.subscription_event(token, event),
             Update::Process(event) => match event {
                 process::Event::Log(line) => state.log(line),

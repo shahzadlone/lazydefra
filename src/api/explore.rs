@@ -18,7 +18,9 @@ fn page_query(collection: &str, schema: &Value, offset: usize, search: &str) -> 
         let name = field["Name"].as_str()?;
         let kind = field["Kind"].as_u64()?;
         // DefraDB's ScalarKind and ScalarArrayKind share the numeric wire format.
-        let scalar = matches!(kind, 1 | 2 | 4 | 6 | 8 | 10 | 11 | 13..=15 | 23..=29);
+        // Generated relation IDs (kind 1) would sort before the title and
+        // fill a narrow row. They remain available on the full document.
+        let scalar = matches!(kind, 2 | 4 | 6 | 8 | 10 | 11 | 13..=15 | 23..=29);
         (scalar && name != "_docID" && identifier(name)).then_some((name, kind))
     });
     // Search all String and String! fields, not just the eight shown in the page.
@@ -135,6 +137,7 @@ mod tests {
         let schema = json!({"Fields": [
             {"Name": "_docID", "Kind": 1},
             {"Name": "author", "Kind": {"CollectionID": "abc", "Array": false}},
+            {"Name": "_authorID", "Kind": 1},
             {"Name": "x } } mutation { delete_Book { _docID", "Kind": 11},
             {"Name": "tags", "Kind": 21},
             {"Name": "title", "Kind": 11},

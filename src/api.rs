@@ -1,4 +1,5 @@
 pub mod capabilities;
+pub mod documents;
 pub mod edit;
 pub mod events;
 pub mod explore;
@@ -8,6 +9,8 @@ mod live;
 pub mod metrics;
 pub mod network;
 pub mod query;
+pub mod record;
+pub mod relations;
 mod schema_change;
 mod schema_view;
 pub mod studio;
@@ -47,7 +50,11 @@ async fn json(response: Response) -> Result<Value> {
     json_budget(response, &mut remaining).await
 }
 
-async fn json_budget(mut response: Response, remaining: &mut usize) -> Result<Value> {
+async fn json_budget(response: Response, remaining: &mut usize) -> Result<Value> {
+    decode(response.status(), &body(response, remaining).await?)
+}
+
+async fn body(mut response: Response, remaining: &mut usize) -> Result<Vec<u8>> {
     let size = response.content_length().unwrap_or(0);
     ensure!(size <= *remaining as u64, "Response exceeds 2 MiB");
     let mut body = Vec::with_capacity(size as usize);
@@ -59,7 +66,7 @@ async fn json_budget(mut response: Response, remaining: &mut usize) -> Result<Va
         body.extend_from_slice(&chunk);
     }
     *remaining -= body.len();
-    decode(response.status(), &body)
+    Ok(body)
 }
 
 fn decode(status: StatusCode, body: &[u8]) -> Result<Value> {

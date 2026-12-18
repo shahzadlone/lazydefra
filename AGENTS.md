@@ -24,6 +24,7 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | GraphQL operations, explain, subscriptions | `src/api/query.rs`, `src/app/query.rs` |
 | Multiline editing, completion and saved queries | `src/editor.rs`, `src/library.rs` |
 | Document paging, search, indexes, history and patches | `src/api/explore.rs`, `src/api/edit.rs` |
+| Document Studio, typed reads, links and per-ID writes | `src/api/record.rs`, `src/api/relations.rs`, `src/api/documents.rs`, `src/app/documents.rs`, `src/ui/documents.rs`, `src/api/live/documents.rs` |
 | Replication, head comparisons and hub ownership | `src/api/network.rs`, `src/api/heads.rs`, `src/api/topology.rs`, `src/app/lab.rs`, `src/process/hub.rs` |
 | Interactive topology, timeline and refresh lifecycle | `src/api/topology.rs`, `src/api/events.rs`, `src/app/topology.rs`, `src/app/topology/timeline.rs`, `src/ui/topology.rs` |
 | Health, capabilities, counters and diagnostics | `src/app/monitor.rs`, `src/ui/monitor.rs`, `src/api/capabilities.rs`, `src/api/metrics.rs`, `src/process/resources.rs` |

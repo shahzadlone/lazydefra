@@ -91,6 +91,22 @@ Browse the selected collection in Detail, ten documents per page.
 Use j and k to select a row, n and p or Page Down and Page Up to change
 pages, Enter to open a document and Escape to return.
 .TP
+.B F4
+In the document explorer, open Document Studio.
+Use r to read fields, l to list related documents and Enter to follow a link.
+Escape returns one level without replacing the page.
+On writable profiles use a to create, u to update or d to review deletion.
+In the row list, Space marks or unmarks a row. Updates and deletes target
+the marked rows on this page (up to ten), otherwise the selected row.
+An open document targets only itself.
+Use j/k to select a field and Enter to edit and accept its value.
+Use n for null or Backspace to omit a change.
+F2 edits the proposed JSON object; F5 accepts the object.
+F5 in the form reviews the write. Check the target, IDs and values.
+Use y to apply once, n to cancel, Escape to go back.
+Writes are independent, not atomic. Check each result before retrying;
+an unknown outcome may already have committed.
+.TP
 .B /
 In the document explorer, search string fields case-insensitively or match
 an exact document ID. Percent is a wildcard. An empty search clears the filter.

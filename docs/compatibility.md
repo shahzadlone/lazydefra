@@ -61,12 +61,17 @@ For the [timeline](usage.md#trace-replication), check the receiver's `/api/v1/ev
 | GraphQL variables, explain, introspection and SSE | `handlers/graphql/`, `handlers/delivery.rs`, `crates/engine/query` | `src/api/query.rs`, `src/api.rs`, `src/app/query.rs` |
 | Filters, paging, schema kinds, indexes and `_commits` | `crates/engine/query`, HTTP index handlers, upstream integration tests | `src/api/explore.rs` |
 | Single-document reads, patch semantics, CRDTs | `handlers/documents.rs`, `crates/engine/query/src/documents`, `crates/building-blocks/crdt` | `src/api/edit.rs`, `src/app/explorer.rs` |
+| [Document Studio](usage.md#document-studio) | `handlers/documents.rs`, generated `add_` input types, nested GraphQL relation projections | `src/api/documents.rs`, `src/api/record.rs`, `src/api/relations.rs`, `src/api/live/documents.rs` |
 | Replication and document heads | `handlers/p2p/`, the query engine's `_commits`, `commands/hub.rs` | `src/api/network.rs`, `src/api/heads.rs`, `src/api/topology.rs`, `src/process/hub.rs`, `src/api/live/replication.rs` |
 | User interactions and node isolation | Compare live results and error cases | `src/app.rs`, `src/app/input.rs`, `src/ui.rs` |
 
 ### Schema checks
 
 Exercise names plus individual descriptions on v0.20.0 and complete definitions on current `main`. The live contract adds a self-referencing type, checks stale review refusal, adds a field and creates and drops an index. Verify successful empty bodies by reading the result, not by replaying a mutation. Check the Lens manifest shape separately: the studio previews it locally and never registers a transform.
+
+### Document Studio checks
+
+Check both relation directions and the returned ID of a create. The release can acknowledge a REST create without returning an ID; never follow an empty acknowledgement with another create. Verify a two-row edit with a competing writer, then check both IDs after deletion. To simulate lost responses on a disposable node, drop one acknowledgement after forwarding a write. Its outcome must remain unknown and the request count must stay at one.
 
 ### Monitor checks
 

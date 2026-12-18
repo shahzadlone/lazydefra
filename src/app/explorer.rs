@@ -26,12 +26,19 @@ pub struct Explorer {
     pub offset: usize,
     pub page: Page,
     pub selected: usize,
+    pub marked: [bool; PAGE_SIZE],
     pub view: View,
     reload: bool,
 }
 
 impl Explorer {
-    pub(super) fn id(&self) -> Option<&str> {
+    pub(super) fn invalidate(&mut self) {
+        self.reload = true;
+        self.marked.fill(false);
+        self.view = View::Report;
+    }
+
+    pub fn id(&self) -> Option<&str> {
         self.page.rows.get(self.selected)?["_docID"].as_str()
     }
 
@@ -94,6 +101,7 @@ impl App {
                 offset,
                 page,
                 selected: 0,
+                marked: [false; PAGE_SIZE],
                 view: View::Rows,
                 reload: false,
             }))
@@ -133,6 +141,15 @@ impl App {
         let rows = matches!(ex.view, View::Rows);
         match key {
             Esc if rows => self.panel = Panel::Collections,
+            Char(' ') if rows && ex.id().is_some() && !self.node().readonly => {
+                let ex = self.current().explorer.as_mut().unwrap();
+                ex.marked[ex.selected] ^= true;
+            }
+            F(4) if !matches!(ex.view, View::Report) => {
+                let mut dialog = documents::Dialog::default();
+                dialog.pages.push(documents::Page::Menu);
+                self.mode = Mode::Documents(Box::new(dialog));
+            }
             Esc if ex.reload => {
                 let (collection, offset, search) =
                     (ex.collection.clone(), ex.offset, ex.search.clone());
@@ -295,7 +312,7 @@ impl App {
         let View::Document(before) = std::mem::replace(&mut ex.view, View::Report) else {
             return;
         };
-        ex.reload = true;
+        ex.invalidate();
         self.request(format!("Patch · {name} · {id}"), async move {
             let changes = edit::apply(&client, &node, &name, &id, &before, &patch).await?;
             Ok(Output::Text(format!(

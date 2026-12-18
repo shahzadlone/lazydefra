@@ -81,6 +81,46 @@ fn fields(definition: &Value) -> Result<BTreeMap<&str, &Value>> {
     Ok(fields)
 }
 
+pub(super) struct Relation<'a> {
+    pub field: &'a str,
+    pub target: &'a str,
+    pub many: bool,
+}
+
+pub(super) fn relations<'a>(
+    catalog: &'a Catalog,
+    collection: &'a str,
+) -> Result<Vec<Relation<'a>>> {
+    const MAX_FIELDS: usize = 16;
+    let definition = catalog
+        .definitions
+        .get(collection)
+        .context("Collection not found")?;
+    let targets = targets(catalog);
+    let mut relations = Vec::new();
+    for (field, value) in fields(definition)? {
+        let kind = &value["Kind"];
+        if !kind.is_object() {
+            continue;
+        }
+        ensure!(
+            relations.len() < MAX_FIELDS,
+            "Cannot browse more than {MAX_FIELDS} relation fields"
+        );
+        let target = resolve(&targets, collection, definition, kind)
+            .with_context(|| format!("Unresolved relation {collection}.{field}"))?;
+        let many = kind["Array"]
+            .as_bool()
+            .with_context(|| format!("Unknown multiplicity for {collection}.{field}"))?;
+        relations.push(Relation {
+            field,
+            target,
+            many,
+        });
+    }
+    Ok(relations)
+}
+
 pub(super) fn graph(catalog: &Catalog) -> Result<String> {
     if catalog.definitions.is_empty() {
         return Ok("No visible collections".into());
@@ -122,7 +162,6 @@ pub(super) fn graph(catalog: &Catalog) -> Result<String> {
     Ok(out)
 }
 
-// DefraDB ScalarKind and ScalarArrayKind share one numeric wire format.
 fn field_type<'a>(
     targets: &Targets<'a>,
     name: &'a str,
@@ -139,6 +178,11 @@ fn field_type<'a>(
             _ => format!("unresolved {kind}").into(),
         };
     };
+    scalar_type(number)
+}
+
+// DefraDB ScalarKind and ScalarArrayKind share one numeric wire format.
+pub(super) fn scalar_type(number: u64) -> Cow<'static, str> {
     match number {
         1 => "DocID",
         2 => "Boolean",

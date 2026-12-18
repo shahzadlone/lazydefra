@@ -68,7 +68,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ### 12. Document studio · P0
 
-- Add structured create, read, update and delete forms alongside JSON editing. Navigate relations without losing the current page. Review bounded bulk operations with explicit IDs, fields and counts.
+- **Implemented on `main`:** [Document Studio](usage.md#document-studio) adds typed fields and JSON drafts, forward and inverse relation navigation, and reviewed creates, updates and deletes. Select up to ten rows on one page. Results distinguish stale rows, confirmed changes and uncertain writes by ID.
 - **Acceptance:** follow a relation and return, edit a row changed by another writer, and cancel a multi-document deletion. Report partial or unknown outcomes per document without replaying successful writes.
 
 ### 13. Document time travel · P1

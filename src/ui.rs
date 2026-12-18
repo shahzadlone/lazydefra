@@ -4,6 +4,7 @@ use ratatui::{
 };
 use tui_input::Input;
 mod batch;
+mod documents;
 mod lab;
 mod monitor;
 mod operations;
@@ -242,7 +243,7 @@ fn draw_workspace(f: &mut Frame, app: &App) {
         " Type to filter  ↑/↓ Select  Enter Open  Esc Back".fg(ACCENT)
     } else if matches!(
         app.mode,
-        Mode::Lab(_) | Mode::Operations(_) | Mode::Batch(_) | Mode::Studio(_)
+        Mode::Lab(_) | Mode::Operations(_) | Mode::Batch(_) | Mode::Studio(_) | Mode::Documents(_)
     ) {
         " Esc Back  ·  Check the target before submitting".fg(ACCENT)
     } else if state.query.streaming() {
@@ -256,12 +257,13 @@ fn draw_workspace(f: &mut Frame, app: &App) {
     {
         match ex.view {
             View::Rows => {
-                format!(" / Search  n/p Page  Enter Open  m Heads  c Commits  i Indexes  {refresh} Reload  Esc Back").into()
+                let mark = if node.readonly { "" } else { "  Space Mark" };
+                format!(" F4 Studio{mark}  / Search  n/p Page  Enter Open  m Heads  c Commits  i Indexes  {refresh} Reload  Esc Back").into()
             }
             View::Document(_) if node.readonly => {
-                Span::raw(" Read only  c Commits  j/k Scroll  h/l Pan  Esc Back")
+                Span::raw(" F4 Studio  Read only  c Commits  j/k Scroll  h/l Pan  Esc Back")
             }
-            View::Document(_) => " e Edit  c Commits  j/k Scroll  h/l Pan  Esc Back".into(),
+            View::Document(_) => " F4 Studio  e JSON  c Commits  j/k Scroll  h/l Pan  Esc Back".into(),
             View::Report => format!(" Esc Documents  j/k Scroll  h/l Pan  {refresh} Reload").into(),
         }
         .fg(ACCENT)
@@ -298,6 +300,9 @@ fn documents(f: &mut Frame, area: Rect, block: Block<'static>, ex: &Explorer) {
     }
     let items = ex.page.rows.iter().enumerate().map(|(index, doc)| {
         let mut parts = vec![format!("{:>3} ", ex.offset + index + 1).fg(MUTED)];
+        if ex.marked[index] {
+            parts.push("[x] ".fg(GOOD));
+        }
         for (name, value) in doc
             .as_object()
             .unwrap()
@@ -314,10 +319,7 @@ fn documents(f: &mut Frame, area: Rect, block: Block<'static>, ex: &Explorer) {
     });
     list(f, rows, Block::default(), items, ex.selected);
     f.render_widget(
-        Line::from(vec![
-            " ID ".fg(ACCENT),
-            ex.page.rows[ex.selected]["_docID"].as_str().unwrap().into(),
-        ]),
+        Line::from(vec![" ID ".fg(ACCENT), ex.id().unwrap().into()]),
         selected,
     );
 }
@@ -558,6 +560,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
         Mode::Palette(palette) => preferences::palette(f, app, area, palette),
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
         Mode::Studio(dialog) => studio::draw(f, app, area, dialog),
+        Mode::Documents(dialog) => documents::draw(f, app, area, dialog),
         Mode::Batch(dialog) => batch::draw(f, app, area, dialog),
         Mode::Lab(dialog) => lab::draw(f, app, area, dialog),
         Mode::Operations(dialog) => operations::draw(f, app, area, dialog),
@@ -577,9 +580,9 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                     "a / d / s",
                     "Add (F2 read-only), remove or start/stop a node",
                 ),
-                ("v / i", "Browse documents / collection indexes"),
-                ("/  n/p", "Search / next or previous page"),
-                ("Enter c e", "Open row · commits · edit open document"),
+                ("v i / n p", "Browse, indexes, search, next/previous"),
+                ("F4 Space", "Document Studio · mark explorer rows"),
+                ("Enter c e", "Open row · commits · JSON patch"),
                 (&key(':').to_string(), "Run a DefraDB client command"),
                 (
                     &format!("{} / x", key('g')),

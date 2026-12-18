@@ -23,6 +23,14 @@ pub(super) fn scroll_report(key: KeyCode, scroll: &mut (usize, u16)) {
 impl App {
     pub fn paste(&mut self, text: &str) {
         let input = match &mut self.mode {
+            Mode::Documents(dialog) => {
+                if let Some(draft) = &mut dialog.draft
+                    && let Err(e) = draft.editor.paste(text)
+                {
+                    self.notice = e.to_string();
+                }
+                return;
+            }
             Mode::Studio(studio::Dialog::Edit(kind)) => {
                 if let Err(e) = self.states[self.selected].drafts.edit(*kind).paste(text) {
                     self.notice = e.to_string();
@@ -79,6 +87,7 @@ impl App {
             Mode::Palette(palette) => return self.palette_key(palette, key),
             Mode::Monitor(m) => self.monitor_key(m, key),
             Mode::Studio(dialog) => self.studio_key(dialog, key),
+            Mode::Documents(dialog) => self.documents_key(dialog, key),
             Mode::Batch(dialog) => self.batch_key(dialog, key),
             Mode::Query(dialog) => self.query_key(dialog, key),
             Mode::Lab(dialog) => self.lab_key(dialog, key),
@@ -259,7 +268,7 @@ impl App {
             {
                 Some("Start the workspace hub first · see Replication lab")
             }
-            F(9) | Enter | Char(':' | 'g' | 'I' | 'v' | 'i' | 'e' | 'n' | 'p' | 'c' | '/')
+            F(4 | 9) | Enter | Char(':' | 'g' | 'I' | 'v' | 'i' | 'e' | 'n' | 'p' | 'c' | '/')
                 if state.busy =>
             {
                 Some("Wait for the active request")

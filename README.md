@@ -200,6 +200,13 @@ Write a multiline operation, complete fields with <kbd>Tab</kbd> and add JSON va
 
 In the explorer, press <kbd>/</kbd> to search across the collection, <kbd>n</kbd> or <kbd>p</kbd> to page, and <kbd>c</kbd> to inspect the selected document's commits. Open a row with <kbd>Enter</kbd> and press <kbd>e</kbd> to [review a JSON patch](docs/usage.md#edit-a-document). LazyDefra shows the proposed changes, then reads the document back after a confirmed write.
 
+On `main`, press <kbd>F4</kbd> in the explorer for [Document Studio](docs/usage.md#document-studio). Try it with the **Book** collection above: press <kbd>a</kbd>, select `title`, press <kbd>Enter</kbd>, type `Dune Messiah`, then press <kbd>Enter</kbd> and <kbd>F5</kbd>. Check the target before pressing <kbd>y</kbd>. Press <kbd>Esc</kbd> to reload the page.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/documents.png">
+  <img src="docs/assets/documents.gif" width="100%" alt="Following a book to its author, returning to the book list and cancelling a two-document deletion.">
+</picture>
+
 ### Run one operation across a group
 
 Press <kbd>W</kbd> to select profiles and compare collections, run a CLI command or reuse a GraphQL draft. Review every destination before submitting. Read-only profiles are skipped for free-form operations. [Watch the group demo](docs/usage.md#try-a-group) · [Customize groups and keys](docs/usage.md#customize-groups-and-keys)

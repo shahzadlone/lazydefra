@@ -118,6 +118,10 @@ impl Palette {
                         offer(action(Char('p'), "Previous document page"));
                     }
                     if !matches!(ex.view, View::Report) {
+                        offer(action(
+                            F(4),
+                            "Document Studio: fields, relations, create, update, delete",
+                        ));
                         offer(action(Char('c'), "Document commits"));
                     }
                     offer(action(Char('e'), "Edit document"));

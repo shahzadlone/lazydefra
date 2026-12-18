@@ -179,13 +179,37 @@ Press <kbd>2</kbd>, highlight a collection, then press <kbd>v</kbd>. The explore
 | <kbd>r</kbd> | Reload the current page, preserving the filter. |
 | <kbd>Esc</kbd> | Return from a document or report to the page, or from the page to Collections. |
 
-Filtering and ordering run on the server. LazyDefra asks for ten rows plus one lookahead, ordered by `_docID`, and displays up to eight scalar fields per row. Pages are not a snapshot: concurrent inserts or removals can shift offsets. Refresh before relying on a previous position.
+Filtering and ordering run on the server. LazyDefra asks for ten rows plus one lookahead, ordered by `_docID`, and displays up to eight scalar fields per row. On `main`, generated relation IDs appear in the full document instead of taking up space in the list. Pages are not a snapshot: concurrent inserts or removals can shift offsets. Refresh before relying on a previous position.
+
+### Document Studio
+
+On `main`, press **F4** on a page or an open document. You can also search for **Document Studio** with Ctrl+P. The node in the header is the target. All requests use unsigned HTTP, not the selected CLI identity.
+
+[Watch the walkthrough](assets/documents.gif) · [Still image of a deletion review](assets/documents.png)
+
+| Key | In Document Studio |
+| --- | --- |
+| `r` | Read the current row as typed fields. Move with `j` / `k` and press Enter to inspect a value. |
+| `l` | List visible related documents, including inverse links. Select one and press Enter. From its fields, `l` follows another relation. Esc steps back through the same links to the original page, filter, marks and selection. |
+| `a` | Create one document, even on an empty page. Omitted fields use server defaults. |
+| `u` | Update the selected document or marked rows. `(mixed)` means the original values differ. Only staged fields are sent. |
+| `d` | Review deleting entire documents, not individual fields. Nothing is deleted at this step. |
+
+**Try a field edit.** On the `Book` page, press `F4` then `u`. Highlight `title` and press Enter. Press Ctrl+U to clear the old value, type `Dune Messiah` without quotes and press Enter to stage it. Numbers, booleans, arrays and JSON fields take JSON values. `n` stages null on a nullable field. Backspace removes a staged change. Counters, reserved fields and relation objects aren't editable here.
+
+**Prefer JSON?** F2 opens the staged fields as one object. For example, replace the buffer with `{"title":"Dune Messiah"}`. F5 accepts the object into the form; Esc discards this JSON edit. From the form, press **F5** to review. The original `e` shortcut on an open document still works.
+
+**Try a safe bulk cancellation.** On a page with two or more rows, press Space, `j`, Space. Both rows show `[x]`. Press `F4` then `d`, check the count and both IDs, and press **`n`** to cancel. Marks belong to this page only. Changing pages, searching, reloading or submitting clears them. With no marks, update and delete target the selected row. From an open document they always target that document alone. Reads and links ignore marks.
+
+**Before applying**, check the profile, endpoint, count, each ID and the proposed values. Use `j` / `k` to scroll, `h` / `l` to pan and Home to reset. Esc goes back; only **`y`** submits. Creation gets its ID from the server. Updates and deletes re-read each document before writing. This is not an atomic lock or a transaction: another writer can still race the check. Review each result separately. A stale row can be refused while another succeeds. An unknown outcome or failed readback may mean the write committed. Inspect the node before deciding whether to retry; never resubmit an entire batch to fix one row. Esc from results reloads the filtered page.
+
+Read-only profiles allow only reads and links here. Reviews are limited to 256 KiB and 65,535 bytes per line. Links use the visible schema catalog and reject more than 16 relation fields or ten links in one field rather than showing a partial list. Use GraphQL for larger traversals.
 
 ### Edit a document
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/explorer.png">
-  <img src="assets/explorer.gif" width="100%" alt="Searching for Dune, reviewing a title change, confirming the committed result and inspecting document history on alpha.">
+  <img src="assets/explorer.gif" width="100%" alt="Searching for Dune Messiah, reviewing a title change, confirming the committed result and inspecting document history on alpha.">
 </picture>
 
 [Still image of the proposed patch](assets/explorer.png) · [Open the animation](assets/explorer.gif)
@@ -365,6 +389,7 @@ mouse = true
 | <kbd>Ctrl</kbd> + <kbd>P</kbd> | [Find an action](#command-palette) in the focused panel. |
 | <kbd>F8</kbd> | [Node monitor](#node-monitor), activity filter, capabilities and sanitized diagnostics. |
 | <kbd>F9</kbd> | [Schema Studio](#schema-studio): relationships, comparison, SDL, migrations and indexes. |
+| <kbd>F4</kbd> / Space | In the explorer, open [Document Studio](#document-studio) / mark a row for bulk update or deletion. |
 | <kbd>1</kbd> … <kbd>5</kbd> | Focus Nodes, Collections, Peers, Detail or Activity. |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Cycle panels or move between profile fields. |
 | <kbd>j</kbd> / <kbd>k</kbd> or ↓ / ↑ | Move down / up. Page Down and Page Up move ten rows. |
@@ -417,7 +442,7 @@ Only open trusted workspaces: they choose the executable and its arguments. CLI 
 
 ### Read-only profiles
 
-`readonly = true` marks a profile `RO` and disables local process management, schema and index changes, document patches, CLI commands and all free-form GraphQL, including queries. Generated search, paging, document reads, schema comparison, indexes and history still work. This is a UI guard, not a server permission. Enforce access at the node.
+`readonly = true` marks a profile `RO` and disables local process management, schema and index changes, document writes, CLI commands and all free-form GraphQL, including queries. Generated search, paging, document and relation reads, schema comparison, indexes and history still work. This is a UI guard, not a server permission. Enforce access at the node.
 
 ## Troubleshooting
 
