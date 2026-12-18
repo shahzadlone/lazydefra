@@ -13,7 +13,7 @@ use tokio::task::spawn_blocking;
 use super::*;
 
 // Local limit, independent of server-side import limits.
-const MAX_BYTES: u64 = 100 * 1024 * 1024;
+pub(crate) const MAX_BYTES: u64 = 100 * 1024 * 1024;
 const PREVIEW: usize = 20;
 const CHECK_TARGET: &str = "Restore may be partial. Inspect the target before retrying; check format, permissions and development mode.";
 const CAR: &str = "application/vnd.ipld.car+zstd";
@@ -70,7 +70,7 @@ impl<'de> Visitor<'de> for Collections {
     }
 }
 
-fn check_path(path: &Path) -> Result<()> {
+pub(crate) fn check_path(path: &Path) -> Result<()> {
     ensure!(
         path.is_absolute() && path.file_name().is_some(),
         "Enter an absolute backup file path"
@@ -176,7 +176,7 @@ fn stage(path: &Path) -> Result<tempfile::TempDir> {
         .context("Cannot stage a private backup in this directory")
 }
 
-fn open(path: &Path, options: &mut OpenOptions) -> Result<(File, u64)> {
+pub(crate) fn open(path: &Path, options: &mut OpenOptions) -> Result<(File, u64)> {
     check_path(path)?;
     #[cfg(unix)]
     {

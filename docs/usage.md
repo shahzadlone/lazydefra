@@ -298,6 +298,37 @@ Only changed, non-null LWW booleans, numbers, strings and dates under the same s
 > [!IMPORTANT]
 > The pre-write comparison is not an atomic lock. Another writer can still change the document between requests. If the write outcome is unknown, readback fails or the result differs, reload and inspect the document and its commits before deciding whether to retry.
 
+## Import and export
+
+On `main`, press **F7** in the workspace or search for **Import and export** with Ctrl+P. In the GraphQL editor F7 still opens history. All transfers use unsigned HTTP, not your CLI alias. Read-only profiles can export visible data and generate files. Imports and restores require a writable profile with GraphQL signing off and no tracked transaction.
+
+| Key | What moves |
+| --- | --- |
+| `e` | **All** visible documents in one flat collection, not just marks or search results. Ordered pages are not a snapshot; pause other writers. |
+| `g` | A deterministic `.csv` or `.json` fixture file, **not** a node write. Use a collection with String, Int, Boolean, Float or Float32 fields and give a count and unsigned 32-bit seed. Boolean-only schemas allow two rows. |
+| `i` | A flat file into an existing, empty collection. Map source columns to destination fields if needed. |
+| `b` | A selection and its stored dependencies into a new LazyDefra selection `.json` file. |
+| `r` | A selection file into existing, compatible empty collections. Not a flat JSON array or a [whole-node backup](#restore-into-a-fresh-node). |
+
+Use **absolute paths** in a trusted, private directory. Symlinks are refused. Exports are plaintext and never overwrite an existing file. Treat CSV as data, not a spreadsheet: untrusted strings can be formulas. **Tab** changes fields, **Enter** prepares a preview. Check the node, path and counts. Use `j/k` to scroll, `h/l` to pan and `[` / `]` to inspect ten proposed creates at a time. Press **`n`** to edit or **`y`** to apply once. Changing the input file after review does not change the proposed writes.
+
+### Try a seeded CSV
+
+1. On a disposable node, add `type Sample { title: String pages: Int }` with [Schema Studio](#schema-studio). Refresh collections, select `Sample` and press **F7 g**. Enter a new path ending in `sample.csv`, check the collection and use `12 42` for count and seed. Review and save.
+2. Open **F7 i**, enter that path and select `Sample` by name. Leave the mapping blank. Review rows 11 and 12 with `]`, then press `y`. Expect **12/12 verified**. A second import is blocked by the visible documents.
+3. To try mapping instead, create a fresh `type Copy { name: String pages: Int }`. Import the same file into `Copy` with `{"title":"name"}`. Unmapped names pass through. A missing source, duplicate target, unknown field or malformed row blocks the entire preview.
+
+Flat files are UTF-8 with either a JSON array of objects or a CSV header and one record per document. CSV supports quoted commas, doubled quotes and quoted newlines. `\N` is null; an empty text cell is an empty string. Double the leading backslash of literal text starting with `\`. String, date and blob cells are text; other cells use JSON. Generated document IDs are omitted. Use selection backups for stored relation IDs. Only last-write-wins values are supported. Limits: 10,000 rows, 100 MiB input, staged data or output, 256 KiB per source record and 128 KiB per normalized document.
+
+### Restore a selection
+
+Create the same related schema on both nodes, for example `type Scribe { name: String tales: [Tale] } type Tale { title: String pages: Int scribe: Scribe }`. On the source, [browse](#data-explorer) `Tale` with `v`. Mark up to ten rows on one page with Space. No marks means the current row; an open document always selects just itself. Press **F7 b** and review the included IDs. Switch nodes, press **F7 r**, enter the saved path and check the dependencies before confirming. [Watch the walkthrough](assets/transfer.gif) · [Still image](assets/transfer.png)
+
+Stored outgoing links pull in their targets once, before their dependents. Inverse lists do **not** pull in siblings. Unreadable dependencies, cycles, incompatible fields, more than 100 documents including dependencies or a selection file over 2 MiB block the transfer. A restore creates documents, not schemas, permissions or history. **IDs may change.** Check the old → new receipt and open the restored relation in Document Studio.
+
+> [!IMPORTANT]
+> Imports check for visible documents and tombstones before review and again before creating anything. This cannot detect hidden rows or lock out other writers. Use a fresh destination you control. The server still enforces permissions, formats and indexes. Each create is separate. A failure stops the run and reports verified, failed or uncertain and unattempted rows. Quitting can interrupt a run. Inspect the destination before retrying; there is no automatic rollback or replay.
+
 ## Network Playground
 
 On `main`, press **F10** or search for **Network Playground** with Ctrl+P. Unlike the [replication lab](#replication-lab), this experiment never targets your workspace nodes. It uses the workspace's **trusted DefraDB executable** to launch new development nodes on loopback with temporary data and no keyring. Use a trusted machine: other local users may be able to reach those ports.
@@ -543,7 +574,8 @@ mouse = true
 | <kbd>F9</kbd> | [Schema Studio](#schema-studio): relationships, comparison, SDL, migrations and indexes. |
 | <kbd>F10</kbd> | [Network Playground](#network-playground): disposable cluster, partition, concurrent edits and replay. |
 | <kbd>F12</kbd> | [Advanced Query Studio](#advanced-query-studio): compare plans and results, rank vectors or text, manage transactions. |
-| <kbd>F4</kbd> / Space | In the explorer, open [Document Studio](#document-studio) / mark a row for bulk update or deletion. |
+| <kbd>F4</kbd> / Space | In the explorer, open [Document Studio](#document-studio) / mark a row for bulk changes or selection backup. |
+| <kbd>F7</kbd> | [Import and export](#import-and-export): CSV, JSON, fixtures and selections. |
 | <kbd>F6</kbd> | In the explorer, [compare history, verify a path or restore a field](#document-time-travel). In the query editor, explain a query. |
 | <kbd>1</kbd> … <kbd>5</kbd> | Focus Nodes, Collections, Peers, Detail or Activity. |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Cycle panels or move between profile fields. |

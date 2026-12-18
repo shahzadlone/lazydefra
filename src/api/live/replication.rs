@@ -75,6 +75,7 @@ pub(super) async fn exercise(binary: &str, client: &Client, root: &Path) -> Resu
             process::run(binary, &args).await?;
             nodes.push(node);
         }
+        super::transfer::exercise(binary, client, &nodes, root).await?;
         crate::api::profile::exercise(client, &nodes).await?;
         changes(client, &nodes).await
     }

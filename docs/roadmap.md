@@ -95,7 +95,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ### 17. Import and export · P1
 
-- Support streaming CSV and JSON, field mapping, deterministic fixture generation, and selective document backup and restore. Preview validation failures, schema dependencies and destination conflicts before writing.
+- **Implemented on `main`:** [Import and export](usage.md#import-and-export) streams flat CSV and JSON, maps fields, generates seeded fixture files and restores selections with their stored dependencies. Create-only imports require compatible, visibly empty collections.
 - **Acceptance:** round-trip a selection into a fresh compatible node, including nulls, quoted fields and relations. Identify malformed rows, preserve existing files and report partial imports without claiming that document IDs are stable.
 
 ### 18. Automation · P1

@@ -13,6 +13,7 @@ pub mod palette;
 pub mod query;
 pub mod studio;
 pub mod topology;
+pub mod transfer;
 
 use std::{collections::VecDeque, time::Instant};
 
@@ -69,6 +70,7 @@ pub enum Mode {
     Command(Input, usize),
     Query(query::Dialog),
     Advanced(advanced::Dialog),
+    Transfer(Box<transfer::Dialog>),
     Lab(lab::Dialog),
     Operations(operations::Dialog),
     Add {
@@ -94,6 +96,7 @@ pub enum Update {
     Prepared(u64, Option<String>, Result<operations::Prepared>),
     Schema(Result<api::Completions>),
     Advanced(Box<advanced::Reply>),
+    Transfer(u64, Result<Box<api::transfer::Review>>),
     Studio(u64, Result<Box<api::studio::Review>>),
     Documents(u64, Result<Box<documents::Page>>),
     History(u64, Result<Box<history::Page>>),
@@ -440,6 +443,7 @@ impl App {
             Update::Prepared(token, path, result) => self.prepared(token, path, result),
             Update::Schema(result) => state.query.schema_received(result),
             Update::Advanced(reply) => self.advanced_received(index, *reply),
+            Update::Transfer(token, result) => self.transfer_received(index, token, result),
             Update::Studio(token, result) => self.studio_received(token, result),
             Update::Documents(token, result) => self.documents_received(token, result),
             Update::History(token, result) => self.history_received(token, result),

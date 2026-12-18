@@ -16,6 +16,7 @@ mod preferences;
 mod studio;
 pub use pointer::mouse;
 mod topology;
+mod transfer;
 
 use crate::app::{App, Confirm, Explorer, ExplorerMode, Listing, Mode, Panel, View, query::Dialog};
 
@@ -262,7 +263,12 @@ fn draw_workspace(f: &mut Frame, app: &App) {
         }
     } else if matches!(
         app.mode,
-        Mode::Lab(_) | Mode::Operations(_) | Mode::Batch(_) | Mode::Studio(_) | Mode::Documents(_)
+        Mode::Lab(_)
+            | Mode::Operations(_)
+            | Mode::Batch(_)
+            | Mode::Studio(_)
+            | Mode::Documents(_)
+            | Mode::Transfer(_)
     ) {
         " Esc Back  ·  Check the target before submitting".fg(ACCENT)
     } else if state.query.streaming() {
@@ -278,8 +284,7 @@ fn draw_workspace(f: &mut Frame, app: &App) {
     {
         match ex.view {
             View::Rows => {
-                let mark = if node.readonly { "" } else { "  Space Mark" };
-                format!(" F4 Studio  F6 History{mark}  / Search  n/p Page  Enter Open  m Heads  c Commits  i Indexes  {refresh} Reload  Esc Back").into()
+                format!(" F4 Studio  F6 History  F7 Transfer  Space Mark  / Search  n/p Page  Enter Open  m Heads  c Commits  i Indexes  {refresh} Reload  Esc Back").into()
             }
             View::Document(_) if node.readonly => {
                 Span::raw(" F4 Studio  F6 History  Read only  c Commits  j/k Scroll  Esc Back")
@@ -596,6 +601,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
         Mode::Palette(palette) => preferences::palette(f, app, area, palette),
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
         Mode::Advanced(dialog) => advanced::draw(f, app, area, dialog),
+        Mode::Transfer(dialog) => transfer::draw(f, app, area, dialog),
         Mode::Studio(dialog) => studio::draw(f, app, area, dialog),
         Mode::Documents(dialog) => documents::draw(f, app, area, dialog),
         Mode::Batch(dialog) => batch::draw(f, app, area, dialog),
@@ -619,7 +625,10 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                     "Add (F2 read-only), remove or start/stop a node",
                 ),
                 ("v i / n p", "Browse, indexes, search, next/previous"),
-                ("F4 F6 Space", "Document Studio / Time Travel / mark rows"),
+                (
+                    "F4 F6 F7",
+                    "Document Studio / Time Travel / Import & export",
+                ),
                 ("Enter c e", "Open row · commits · JSON patch"),
                 (&key(':').to_string(), "Run a DefraDB client command"),
                 (

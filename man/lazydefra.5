@@ -142,7 +142,10 @@ Signed transactions require HTTPS or loopback and CLI identity token
 support. The original authorization stays in memory for the transaction
 and expires after 15 minutes. Selecting a different alias does not change
 an open transaction. The v0.20.0 CLI supports unsigned transactions only.
-Backup export and named import invoke the CLI in development mode, without
+F7 transfers are unsigned and use plaintext files. Read-only profiles
+allow exports, not imports. Finish any transaction and turn off GraphQL
+signing before importing. Use a trusted private directory.
+The I menu's backup export and named import invoke the CLI in development mode, without
 changing server settings. Older CLIs may retry writes internally. Import
 without a selected identity uses one unsigned HTTP request.
 HTTP exploration does not supply credentials. Processes inherit the calling

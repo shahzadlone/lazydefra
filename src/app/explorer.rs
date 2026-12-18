@@ -42,6 +42,20 @@ impl Explorer {
         self.page.rows.get(self.selected)?["_docID"].as_str()
     }
 
+    pub(super) fn selection(&self) -> Vec<String> {
+        if matches!(self.view, View::Rows) && self.marked.contains(&true) {
+            self.page
+                .rows
+                .iter()
+                .zip(self.marked)
+                .filter(|(_, marked)| *marked)
+                .map(|(row, _)| row["_docID"].as_str().unwrap().to_owned())
+                .collect()
+        } else {
+            self.id().map(str::to_owned).into_iter().collect()
+        }
+    }
+
     fn title(&self) -> String {
         format!(
             "{} · Page {}{}",
@@ -141,7 +155,7 @@ impl App {
         let rows = matches!(ex.view, View::Rows);
         match key {
             Esc if rows => self.panel = Panel::Collections,
-            Char(' ') if rows && ex.id().is_some() && !self.node().readonly => {
+            Char(' ') if rows && ex.id().is_some() => {
                 let ex = self.current().explorer.as_mut().unwrap();
                 ex.marked[ex.selected] ^= true;
             }

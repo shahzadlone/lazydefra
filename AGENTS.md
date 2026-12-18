@@ -20,6 +20,7 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | Workspace validation and persistence | `src/config.rs`, `examples/local.toml` |
 | Groups, bindings, target review and results | `src/config/automation.rs`, `src/app/batch.rs`, `src/ui/batch.rs`, `examples/automation.toml` |
 | HTTP envelope, API selection, schema compatibility | `src/api.rs` |
+| CSV, JSON, fixtures and selection transfers | `src/api/transfer.rs`, `src/api/transfer/`, `src/app/transfer.rs`, `src/ui/transfer.rs`, `src/api/live/transfer.rs` |
 | Schema Studio, comparison and reviewed changes | `src/api/studio.rs`, `src/api/schema_view.rs`, `src/api/schema_change.rs`, `src/app/studio.rs`, `src/ui/studio.rs` |
 | GraphQL operations, explain, subscriptions | `src/api/query.rs`, `src/app/query.rs` |
 | Advanced Query Studio, rankings, transactions and lost replies | `src/app/advanced.rs`, `src/ui/advanced.rs`, `src/api/profile.rs`, `src/api/ranking.rs`, `src/api/transaction.rs`, `src/process.rs`, `src/api/live/` |

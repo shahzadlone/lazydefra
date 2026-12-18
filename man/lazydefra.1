@@ -137,6 +137,20 @@ Show indexes in Collections or the document explorer.
 .B c
 Show up to 50 commits for the selected document, highest first.
 .TP
+.B F7
+From the workspace, open Import and export. Use e for all visible rows
+in a flat collection, g for seeded fixture files (count and seed), i to
+import. Use a new absolute .csv or .json output path. CSV uses a header,
+\\N for null and doubled leading backslashes in text. JSON uses an array
+of objects. Map source names with a JSON object such as {"title":"name"}.
+Limit: 10,000 rows, 100 MiB, 128 KiB per normalized document.
+In the explorer, b backs up marked rows or the current document with
+stored outgoing dependencies (100 documents and 2 MiB maximum).
+Use r to restore a selection JSON file into matching fresh collections.
+Tab changes fields. Enter reviews, [ and ] page through proposed rows,
+n edits and y confirms once. Writes use unsigned HTTP, stop on the first
+failure and may be partial. IDs can change. Inspect before retrying.
+.TP
 .B F6
 In the explorer, open Document Time Travel for the selected document.
 Use j/k to follow the graph, Enter for field links and parent values,

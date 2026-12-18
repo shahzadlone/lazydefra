@@ -19,6 +19,7 @@ mod schema_view;
 pub mod studio;
 pub mod topology;
 pub mod transaction;
+pub mod transfer;
 
 use std::time::Duration;
 

@@ -47,6 +47,10 @@ const ACTIONS: &[Action] = &[
         F(9),
         "Schema Studio: SDL, relationships, compare, migrations, indexes",
     ),
+    action(
+        F(7),
+        "Import and export: CSV, JSON, fixtures, selection backup and restore",
+    ),
     action(Char('g'), "GraphQL workspace"),
     action(
         F(12),

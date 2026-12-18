@@ -225,28 +225,40 @@ impl Review {
     }
 
     async fn create(&self, client: &Client, node: &Node) -> Result<String, Failure> {
-        // Release REST creates return an empty body. A single GraphQL add on
-        // both servers gives us the ID without guessing from matching values.
-        #[derive(Serialize)]
-        struct Add<'a> {
-            query: String,
-            variables: Input<'a>,
-        }
-        #[derive(Serialize)]
-        struct Input<'a> {
-            input: [&'a Value; 1],
-        }
         self.recheck(client, node).await?;
-        let name = &self.collection;
-        let request = client.post(format!("{}/api/{}/graphql", self.url, self.api)).json(&Add {
-            query: format!("mutation Add($input: [{name}MutationInputArg!]!) {{ add_{name}(input: $input) {{ _docID }} }}"),
-            variables: Input { input: [&self.values] },
-        });
-        let response = json(edit::submit(request).await?)
-            .await
-            .map_err(Failure::Unknown)?;
-        created(response, name)
+        add(client, node, self.api, &self.collection, &self.values).await
     }
+}
+
+pub(super) async fn add(
+    client: &Client,
+    node: &Node,
+    api: &str,
+    name: &str,
+    values: &Value,
+) -> Result<String, Failure> {
+    if node.readonly {
+        return Err(Failure::Refused(anyhow::anyhow!("Read-only profile")));
+    }
+    // Release REST creates return an empty body. A single GraphQL add on
+    // both servers gives us the ID without guessing from matching values.
+    #[derive(Serialize)]
+    struct Add<'a> {
+        query: String,
+        variables: Input<'a>,
+    }
+    #[derive(Serialize)]
+    struct Input<'a> {
+        input: [&'a Value; 1],
+    }
+    let request = client.post(format!("{}/api/{api}/graphql", node.url)).json(&Add {
+            query: format!("mutation Add($input: [{name}MutationInputArg!]!) {{ add_{name}(input: $input) {{ _docID }} }}"),
+            variables: Input { input: [values] },
+        });
+    let response = json(edit::submit(request).await?)
+        .await
+        .map_err(Failure::Unknown)?;
+    created(response, name)
 }
 
 fn created(response: Value, collection: &str) -> Result<String, Failure> {

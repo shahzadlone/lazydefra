@@ -186,16 +186,8 @@ impl Dialog {
                     Selection::Page(Vec::new())
                 } else if let View::Document(value) = &ex.view {
                     Selection::Open(value.clone())
-                } else if action.is_some() && ex.marked.iter().any(|&marked| marked) {
-                    Selection::Page(
-                        ex.page
-                            .rows
-                            .iter()
-                            .zip(ex.marked)
-                            .filter(|(_, marked)| *marked)
-                            .map(|(row, _)| row["_docID"].as_str().unwrap().to_owned())
-                            .collect(),
-                    )
+                } else if action.is_some() && ex.id().is_some() {
+                    Selection::Page(ex.selection())
                 } else {
                     Selection::Page(vec![ex.id().context("Select a row first")?.into()])
                 };

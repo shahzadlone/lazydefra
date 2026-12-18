@@ -5,6 +5,7 @@ mod operations;
 mod ranking;
 mod replication;
 mod transaction;
+mod transfer;
 use super::*;
 use crate::process;
 use serde_json::json;

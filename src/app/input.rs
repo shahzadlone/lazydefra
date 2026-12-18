@@ -49,6 +49,10 @@ impl App {
                 }
                 return;
             }
+            Mode::Transfer(dialog) => match dialog.as_mut() {
+                transfer::Dialog::Edit(form) => form.active(),
+                _ => return,
+            },
             Mode::Lab(lab::Dialog::Form(form)) => form.active(),
             Mode::Lab(lab::Dialog::Map(map)) if map.timeline.filtering => &mut map.timeline.filter,
             Mode::Palette(palette) => &mut palette.input,
@@ -114,6 +118,7 @@ impl App {
             Mode::Batch(dialog) => self.batch_key(dialog, key),
             Mode::Query(dialog) => self.query_key(dialog, key),
             Mode::Advanced(dialog) => self.advanced_key(dialog, key),
+            Mode::Transfer(dialog) => self.transfer_key(*dialog, key),
             Mode::Lab(dialog) => self.lab_key(dialog, key),
             Mode::Operations(dialog) => self.operations_key(dialog, key),
             Mode::Explorer(dialog) => self.explorer_input(dialog, key),
@@ -303,7 +308,7 @@ impl App {
             {
                 Some("Start the workspace hub first · see Replication lab")
             }
-            F(4 | 6 | 9 | 12)
+            F(4 | 6 | 7 | 9 | 12)
             | Enter
             | Char(':' | 'g' | 'I' | 'v' | 'i' | 'e' | 'n' | 'p' | 'c' | '/')
                 if state.busy =>
@@ -336,6 +341,7 @@ impl App {
                 Err(e) => self.notice = e.to_string(),
             },
             F(9) => self.mode = Mode::Studio(studio::Dialog::Menu),
+            F(7) => self.mode = Mode::Transfer(Box::new(transfer::Dialog::Menu)),
             F(12) => self.mode = Mode::Advanced(advanced::Dialog::Menu),
             Char('W') => self.open_batch(),
             Char('P') => self.mode = Mode::Lab(lab::Dialog::Menu),

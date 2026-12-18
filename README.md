@@ -229,6 +229,17 @@ On `main`, press <kbd>F4</kbd> in the explorer for [Document Studio](docs/usage.
   <img src="docs/assets/documents.gif" width="100%" alt="Following a book to its author, returning to the book list and cancelling a two-document deletion.">
 </picture>
 
+### Take one story and its author to a fresh node
+
+On `main`, mark stories with <kbd>Space</kbd> in the explorer. Press <kbd>F7</kbd> then <kbd>b</kbd> to see which authors will come along. Switch to a fresh node with the same schema, press <kbd>F7</kbd> then <kbd>r</kbd>, and review the new documents before writing. LazyDefra reconnects each story using the author's **new** ID.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/transfer.png">
+  <img src="docs/assets/transfer.gif" width="100%" alt="Backing up selected stories on alpha, checking their shared author and restoring the selection on beta.">
+</picture>
+
+[Try a seeded CSV, map a column or restore a selection →](docs/usage.md#import-and-export)
+
 ### Which edit survived the merge?
 
 <picture>
