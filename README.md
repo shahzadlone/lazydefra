@@ -207,6 +207,15 @@ On `main`, press <kbd>F4</kbd> in the explorer for [Document Studio](docs/usage.
   <img src="docs/assets/documents.gif" width="100%" alt="Following a book to its author, returning to the book list and cancelling a two-document deletion.">
 </picture>
 
+### Which edit survived the merge?
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/history.png">
+  <img src="docs/assets/history.gif" width="100%" alt="Comparing concurrent book titles, inspecting their merge and reviewing a single-field restore on a real node.">
+</picture>
+
+On `main`, press <kbd>F6</kbd> on a document. Pin one commit with <kbd>Space</kbd>, move to another and press <kbd>d</kbd>. Inspect a merge with <kbd>Enter</kbd> or check its Merkle path with <kbd>p</kbd>. [Document Time Travel](docs/usage.md#document-time-travel) can bring back one eligible value in a new commit without erasing either branch.
+
 ### Run one operation across a group
 
 Press <kbd>W</kbd> to select profiles and compare collections, run a CLI command or reuse a GraphQL draft. Review every destination before submitting. Read-only profiles are skipped for free-form operations. [Watch the group demo](docs/usage.md#try-a-group) · [Customize groups and keys](docs/usage.md#customize-groups-and-keys)

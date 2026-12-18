@@ -117,6 +117,19 @@ Show indexes in Collections or the document explorer.
 .B c
 Show up to 50 commits for the selected document, highest first.
 .TP
+.B F6
+In the explorer, open Document Time Travel for the selected document.
+Use j/k to follow the graph, Enter for field links and parent values,
+Space to pin a commit, d to compare it with the selection and p to check
+a Merkle path from a reported head. Use h/l to pan and Escape to return.
+The path check covers block hashes and links, not signer trust, signature
+validity or historical values. Incomplete history (including more than
+64 composite commits) disables restoration.
+On writable profiles, r selects one last-write-wins scalar field.
+Enter checks the path and previews a new commit, n cancels and y applies once.
+The original commits remain. Rechecks are not a lock; inspect the node
+before retrying any uncertain write.
+.TP
 .B e
 Edit an open document on a writable node. Enter a one-line JSON object,
 for example \fB{"title":"Dune"}\fR. Press Enter to review the changed fields.

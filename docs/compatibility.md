@@ -60,6 +60,7 @@ For the [timeline](usage.md#trace-replication), check the receiver's `/api/v1/ev
 | [Schema Studio](usage.md#schema-studio) | `handlers/schema.rs`, `handlers/index/go_api.rs`, `crates/foundation/lens/src/config.rs`, `crates/engine/query/src/sdl_parse` | `src/api/studio.rs`, `src/api/schema_view.rs`, `src/api/schema_change.rs` |
 | GraphQL variables, explain, introspection and SSE | `handlers/graphql/`, `handlers/delivery.rs`, `crates/engine/query` | `src/api/query.rs`, `src/api.rs`, `src/app/query.rs` |
 | Filters, paging, schema kinds, indexes and `_commits` | `crates/engine/query`, HTTP index handlers, upstream integration tests | `src/api/explore.rs` |
+| [Document Time Travel](usage.md#document-time-travel) | `_commits` heads and links, `cid` reads, `_version`, `handlers/block.rs`, `defra-core/src/block.rs` | `src/api/history.rs`, `src/api/history/`, `src/api/live/replication/history.rs` |
 | Single-document reads, patch semantics, CRDTs | `handlers/documents.rs`, `crates/engine/query/src/documents`, `crates/building-blocks/crdt` | `src/api/edit.rs`, `src/app/explorer.rs` |
 | [Document Studio](usage.md#document-studio) | `handlers/documents.rs`, generated `add_` input types, nested GraphQL relation projections | `src/api/documents.rs`, `src/api/record.rs`, `src/api/relations.rs`, `src/api/live/documents.rs` |
 | Replication and document heads | `handlers/p2p/`, the query engine's `_commits`, `commands/hub.rs` | `src/api/network.rs`, `src/api/heads.rs`, `src/api/topology.rs`, `src/process/hub.rs`, `src/api/live/replication.rs` |
@@ -72,6 +73,10 @@ Exercise names plus individual descriptions on v0.20.0 and complete definitions 
 ### Document Studio checks
 
 Check both relation directions and the returned ID of a create. The release can acknowledge a REST create without returning an ID; never follow an empty acknowledgement with another create. Verify a two-row edit with a competing writer, then check both IDs after deletion. To simulate lost responses on a disposable node, drop one acknowledgement after forwarding a write. Its outcome must remain unknown and the request count must stay at one.
+
+### Time Travel checks
+
+Confirm `_C` parents come from `heads`, direct field links from `links`, and current tips from `depth: 1`, not the maximum height. The live exercise requires two independently edited heads before making a merge. Compare both edits and the merge, then verify the original CIDs and unrelated field after restoration. Some builds return ancestors even with `_version(limit: 1)`; the historical tip must still match the requested CID. Use signed GraphQL edits to exercise `/api/v1/block/signed`. Test a changed byte under the same CID and an unavailable block separately. Do not accept server assertions in place of local hash checks.
 
 ### Monitor checks
 

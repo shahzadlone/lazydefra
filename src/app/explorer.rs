@@ -145,6 +145,13 @@ impl App {
                 let ex = self.current().explorer.as_mut().unwrap();
                 ex.marked[ex.selected] ^= true;
             }
+            F(6) if !matches!(ex.view, View::Report) => {
+                if let Some(id) = ex.id() {
+                    self.open_history(ex.collection.clone(), id.to_owned());
+                } else {
+                    self.notice = "Select a document first".into();
+                }
+            }
             F(4) if !matches!(ex.view, View::Report) => {
                 let mut dialog = documents::Dialog::default();
                 dialog.pages.push(documents::Page::Menu);

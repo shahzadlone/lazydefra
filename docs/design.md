@@ -44,6 +44,10 @@ The [monitor](usage.md#node-monitor) shares the existing health timer and retain
 
 [Document Studio](usage.md#document-studio) keeps navigation above the explorer. Related reads never replace the original collection, filter, offset or marks. Page selections expand into full before-images, while an already open document remains the basis for editing even if the server has changed. Each preview belongs to one profile and one generation. Confirmation consumes it once. A batch is a list of independent document operations, not a transaction. No background refresh resubmits a write.
 
+## History and trust
+
+[Time Travel](usage.md#document-time-travel) reads a bounded composite graph and the current head set independently. Parent edges, not equal heights or response order, determine ancestry. A gap disables concurrency claims. Historical reads must return the requested document and composite tip. A verified path binds raw block bytes and links to one observed head; neither the head itself nor projected field values are independently trusted. A restore uses the ordinary reviewed update path plus a fresh head comparison, never an alternate database or history rewrite.
+
 ## Query isolation
 
 The editor and input history belong to a profile, but explicit saves belong to the workspace. Recalling a saved query never selects a node or runs a request. Explain changes only the reviewed operation. Schema completion uses a generated introspection query, not a scan of documents.

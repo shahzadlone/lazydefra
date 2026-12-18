@@ -3,6 +3,7 @@ pub mod documents;
 mod explorer;
 use explorer::Output;
 pub use explorer::{Explorer, ExplorerMode, View};
+pub mod history;
 mod input;
 pub mod lab;
 pub mod monitor;
@@ -59,6 +60,7 @@ pub enum Mode {
     Monitor(Box<monitor::Monitor>),
     Studio(studio::Dialog),
     Documents(Box<documents::Dialog>),
+    History(Box<history::Dialog>),
     Batch(batch::Dialog),
     Explorer(ExplorerMode),
     Help,
@@ -90,6 +92,7 @@ pub enum Update {
     Schema(Result<api::Completions>),
     Studio(u64, Result<Box<api::studio::Review>>),
     Documents(u64, Result<Box<documents::Page>>),
+    History(u64, Result<Box<history::Page>>),
     Subscription(u64, query::StreamEvent),
 }
 
@@ -433,6 +436,7 @@ impl App {
             Update::Schema(result) => state.query.schema_received(result),
             Update::Studio(token, result) => self.studio_received(token, result),
             Update::Documents(token, result) => self.documents_received(token, result),
+            Update::History(token, result) => self.history_received(token, result),
             Update::Subscription(token, event) => state.subscription_event(token, event),
             Update::Process(event) => match event {
                 process::Event::Log(line) => state.log(line),

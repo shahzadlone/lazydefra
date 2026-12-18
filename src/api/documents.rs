@@ -18,7 +18,7 @@ pub struct Review {
     url: String,
     api: &'static str,
     collection: String,
-    definition: Value,
+    pub(super) definition: Value,
     action: Action,
     rows: Arc<Vec<Value>>,
     values: Value,

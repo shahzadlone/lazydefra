@@ -92,7 +92,14 @@ pub(super) fn draw(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
     }
 }
 
-fn report(f: &mut Frame, area: Rect, title: &str, text: &str, scroll: (usize, u16), hint: &str) {
+pub(super) fn report(
+    f: &mut Frame,
+    area: Rect,
+    title: &str,
+    text: &str,
+    scroll: (usize, u16),
+    hint: &str,
+) {
     let [body, keys] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     let block = panel(title, true);
     let inner = block.inner(body);

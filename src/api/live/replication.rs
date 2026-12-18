@@ -1,3 +1,4 @@
+mod history;
 use super::*;
 use crate::api::network::{self, Action::*};
 use std::path::Path;
@@ -65,8 +66,11 @@ pub(super) async fn exercise(binary: &str, client: &Client, root: &Path) -> Resu
             })
             .await
             .with_context(|| format!("{name} did not announce a P2P address"))?;
-            let args =
-                process::command_args(&node, None, "collection add 'type Note { text: String }'")?;
+            let args = process::command_args(
+                &node,
+                None,
+                "collection add 'type Note { text: String revision: Int }'",
+            )?;
             process::run(binary, &args).await?;
             nodes.push(node);
         }
@@ -255,7 +259,7 @@ async fn changes(client: &Client, nodes: &[Node]) -> Result<()> {
             .starts_with("Inconclusive:"),
         "aliases counted as independent replicas"
     );
-    Ok(())
+    history::fork(client, nodes, id, gamma).await
 }
 
 async fn wait_heads(client: &Client, nodes: &[Node], id: &str, expected: &str) -> Result<()> {

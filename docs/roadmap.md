@@ -73,8 +73,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ### 13. Document time travel · P1
 
-- Render the Merkle DAG with genesis, branches, concurrent updates, merges and current heads. Inspect field-level CRDT changes, compare arbitrary historical states and explain how a value was resolved when evidence permits.
-- Inspect Merkle proofs and distinguish verified provenance from unverified or incomplete history. Restore supported values through a reviewed new commit, never by rewriting history.
+- **Implemented on `main`:** [Document Time Travel](usage.md#document-time-travel) maps up to 64 document commits, compares historical values, shows field links and explains supported LWW merges. Verify Merkle paths from observed heads and review a single-field restore as a new commit. Signer identity and returned snapshot values are not authenticated by the path check.
 - **Acceptance:** compare two concurrent edits with their merge, identify the affected fields, detect a mismatched proof and restore one eligible field while preserving the original commits.
 
 ### 14. Network playground · P1

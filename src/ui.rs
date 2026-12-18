@@ -5,6 +5,7 @@ use ratatui::{
 use tui_input::Input;
 mod batch;
 mod documents;
+mod history;
 mod lab;
 mod monitor;
 mod operations;
@@ -59,6 +60,10 @@ fn draw_workspace(f: &mut Frame, app: &App) {
             Paragraph::new("LazyDefra · resize to 64 × 18 or larger").fg(WARN),
             area,
         );
+        return;
+    }
+    if let Mode::History(dialog) = &app.mode {
+        history::draw(f, app, area, dialog);
         return;
     }
     if let Mode::Monitor(m) = &app.mode {
@@ -258,12 +263,12 @@ fn draw_workspace(f: &mut Frame, app: &App) {
         match ex.view {
             View::Rows => {
                 let mark = if node.readonly { "" } else { "  Space Mark" };
-                format!(" F4 Studio{mark}  / Search  n/p Page  Enter Open  m Heads  c Commits  i Indexes  {refresh} Reload  Esc Back").into()
+                format!(" F4 Studio  F6 History{mark}  / Search  n/p Page  Enter Open  m Heads  c Commits  i Indexes  {refresh} Reload  Esc Back").into()
             }
             View::Document(_) if node.readonly => {
-                Span::raw(" F4 Studio  Read only  c Commits  j/k Scroll  h/l Pan  Esc Back")
+                Span::raw(" F4 Studio  F6 History  Read only  c Commits  j/k Scroll  Esc Back")
             }
-            View::Document(_) => " F4 Studio  e JSON  c Commits  j/k Scroll  h/l Pan  Esc Back".into(),
+            View::Document(_) => " F4 Studio  F6 History  e JSON  c Commits  j/k Scroll  Esc Back".into(),
             View::Report => format!(" Esc Documents  j/k Scroll  h/l Pan  {refresh} Reload").into(),
         }
         .fg(ACCENT)
@@ -556,7 +561,7 @@ fn query_workspace(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
 
 fn overlay(f: &mut Frame, app: &App, area: Rect) {
     match &app.mode {
-        Mode::Browse | Mode::Monitor(_) => (),
+        Mode::Browse | Mode::Monitor(_) | Mode::History(_) => (),
         Mode::Palette(palette) => preferences::palette(f, app, area, palette),
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
         Mode::Studio(dialog) => studio::draw(f, app, area, dialog),
@@ -581,7 +586,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
                     "Add (F2 read-only), remove or start/stop a node",
                 ),
                 ("v i / n p", "Browse, indexes, search, next/previous"),
-                ("F4 Space", "Document Studio · mark explorer rows"),
+                ("F4 F6 Space", "Document Studio / Time Travel / mark rows"),
                 ("Enter c e", "Open row · commits · JSON patch"),
                 (&key(':').to_string(), "Run a DefraDB client command"),
                 (

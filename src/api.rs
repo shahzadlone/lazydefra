@@ -4,6 +4,7 @@ pub mod edit;
 pub mod events;
 pub mod explore;
 pub mod heads;
+pub mod history;
 #[cfg(test)]
 mod live;
 pub mod metrics;

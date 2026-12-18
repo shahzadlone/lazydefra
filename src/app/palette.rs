@@ -123,6 +123,10 @@ impl Palette {
                             "Document Studio: fields, relations, create, update, delete",
                         ));
                         offer(action(Char('c'), "Document commits"));
+                        offer(action(
+                            F(6),
+                            "Document Time Travel: DAG, compare, proof, restore",
+                        ));
                     }
                     offer(action(Char('e'), "Edit document"));
                     offer(action(Char('/'), "Search documents"));
@@ -177,7 +181,7 @@ impl App {
             }
             Char('n') if !state.explorer.as_ref()?.page.more => Some("Last page"),
             Char('p') if state.explorer.as_ref()?.offset == 0 => Some("First page"),
-            Enter | Char('c')
+            Enter | Char('c') | F(6)
                 if self.panel == Panel::Detail && state.explorer.as_ref()?.id().is_none() =>
             {
                 Some("No document selected")

@@ -176,6 +176,7 @@ Press <kbd>2</kbd>, highlight a collection, then press <kbd>v</kbd>. The explore
 | <kbd>/</kbd> | Search all string fields case-insensitively or enter an exact document ID. `%` matches any sequence. Enter applies the filter from page one; submit an empty search to clear it. |
 | <kbd>i</kbd> | Inspect the collection's indexes and execution details. Also works in Collections. |
 | <kbd>c</kbd> | Show up to 50 commit records for the selected or open document, ordered by descending height. |
+| <kbd>F6</kbd> | On `main`, open [Document Time Travel](#document-time-travel) on the selected or open document. |
 | <kbd>r</kbd> | Reload the current page, preserving the filter. |
 | <kbd>Esc</kbd> | Return from a document or report to the page, or from the page to Collections. |
 
@@ -204,6 +205,23 @@ On `main`, press **F4** on a page or an open document. You can also search for *
 **Before applying**, check the profile, endpoint, count, each ID and the proposed values. Use `j` / `k` to scroll, `h` / `l` to pan and Home to reset. Esc goes back; only **`y`** submits. Creation gets its ID from the server. Updates and deletes re-read each document before writing. This is not an atomic lock or a transaction: another writer can still race the check. Review each result separately. A stale row can be refused while another succeeds. An unknown outcome or failed readback may mean the write committed. Inspect the node before deciding whether to retry; never resubmit an entire batch to fix one row. Esc from results reloads the filtered page.
 
 Read-only profiles allow only reads and links here. Reviews are limited to 256 KiB and 65,535 bytes per line. Links use the visible schema catalog and reject more than 16 relation fields or ten links in one field rather than showing a partial list. Use GraphQL for larger traversals.
+
+### Document Time Travel
+
+On `main`, select a document in the explorer and press **F6**, or search for **Time Travel** with Ctrl+P. This is a snapshot of one node's answers, not a live feed. Esc returns to the explorer. Close and reopen to refresh.
+
+[Watch the branch comparison](assets/history.gif) · [Still image](assets/history.png)
+
+1. **Read the graph.** Newest heights come first. Follow the lines down to parents. A head is a current tip, a merge has multiple parents, a branch has multiple children, and genesis is the starting commit. The numbers under the graph identify exact edges even when `…` folds lanes. `j` / `k` move, `h` / `l` pan, Home / End jump to the first / last row.
+2. **Compare edits.** On a `concurrent` row press Space to pin it. Select its sibling and press `d` to see changed stored fields (`-` pinned, `+` selected). Esc, select the merge, and press `d` again. Space on the pinned row unpins it.
+3. **Inspect a merge.** Enter shows the linked fields and their own heights and CIDs. Scroll to see values from both parents and the result. `written here` means a direct field link, not a value inherited from a parent. For a last-write-wins (LWW) register, higher field priority wins; at equal priority the larger canonical byte sequence wins, not necessarily the last value you typed. With more than two parents, compare individual rows.
+4. **Check provenance.** Press `p` to verify a shortest visible path from an observed head to this commit. LazyDefra hashes the returned blocks and detached signatures and checks the parent links, named field links, heights and collection versions. `MISMATCH` means evidence conflicts. `Unverified` means it was unavailable or unsupported; for example, REST edits on v0.20.0 can be unsigned. Neither permits restoration.
+5. **Restore one field.** On a writable profile press `r`, select a field and press Enter. Review the node, document, source CID and old and proposed values. `n` cancels; **`y` submits once**. This is an ordinary update, not a rewind. Check the result and press Esc to reload the page. Reopen F6 to see the new head above the existing commits.
+
+Only changed, non-null LWW booleans, numbers, strings and dates under the same schema version are eligible. No counters, relations, lists or whole-document replacements. Restoration rechecks the path before review and checks the heads, schema and current document before writing. These checks are not a lock. Inspect uncertain results before deciding whether to retry.
+
+> [!IMPORTANT]
+> A verified path is relative to the head **reported by this node**. It does not authenticate the signer, validate the signature or field payloads, or prove a returned value. Historical values are the node's projections through the current schema. Only restore values you trust. Missing links or a cropped window (up to 64 composite commits) disable restoration and concurrency claims. A successful path check does not establish complete history.
 
 ### Edit a document
 
@@ -390,6 +408,7 @@ mouse = true
 | <kbd>F8</kbd> | [Node monitor](#node-monitor), activity filter, capabilities and sanitized diagnostics. |
 | <kbd>F9</kbd> | [Schema Studio](#schema-studio): relationships, comparison, SDL, migrations and indexes. |
 | <kbd>F4</kbd> / Space | In the explorer, open [Document Studio](#document-studio) / mark a row for bulk update or deletion. |
+| <kbd>F6</kbd> | In the explorer, [compare history, verify a path or restore a field](#document-time-travel). In the query editor, explain a query. |
 | <kbd>1</kbd> … <kbd>5</kbd> | Focus Nodes, Collections, Peers, Detail or Activity. |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Cycle panels or move between profile fields. |
 | <kbd>j</kbd> / <kbd>k</kbd> or ↓ / ↑ | Move down / up. Page Down and Page Up move ten rows. |

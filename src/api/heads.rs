@@ -41,7 +41,7 @@ fn reason(error: anyhow::Error) -> String {
 
 // DefraDB blocks use CIDv1, DAG-CBOR and SHA2-256. The header occupies
 // six base32 digits and two bits; the last digit has two zero padding bits.
-fn take_cid(value: &mut Value) -> Option<String> {
+pub(super) fn take_cid(value: &mut Value) -> Option<String> {
     let Value::String(cid) = value.take() else {
         return None;
     };
@@ -56,7 +56,7 @@ fn take_cid(value: &mut Value) -> Option<String> {
     .then_some(cid)
 }
 
-fn heads(
+pub(super) fn heads(
     response: Value,
     collection: &str,
     id: &str,
@@ -93,6 +93,17 @@ fn heads(
         ensure!(cids.insert(cid), "Duplicate head CID");
     }
     Ok(cids)
+}
+
+// Depth one starts at every live tip without walking parents. _C is
+// the document composite, not a field tip. Never compare a cropped set.
+pub(super) fn head_query(collection: &str, id: &str) -> String {
+    format!(
+        "query {{ {collection}(docID: \"{id}\", limit: 2) {{ _docID }} \
+         _commits(docID: \"{id}\", depth: 1, filter: {{fieldName: {{_eq: \"_C\"}}}}, limit: {}) \
+         {{ cid docID collectionID fieldName }} }}",
+        MAX_HEADS + 1
+    )
 }
 
 async fn identity(client: &Client, node: &Node) -> Result<String> {
@@ -240,21 +251,9 @@ pub async fn compare(
     input: &str,
 ) -> Result<String> {
     let ids = sample(collection, input)?;
-    // Depth one starts at every live tip without walking parents. _C is
-    // the document composite, not a field tip. Never compare a cropped set.
     let queries = ids
         .iter()
-        .map(|&id| {
-            (
-                id,
-                format!(
-                    "query {{ {collection}(docID: \"{id}\", limit: 2) {{ _docID }} \
-         _commits(docID: \"{id}\", depth: 1, filter: {{fieldName: {{_eq: \"_C\"}}}}, limit: {}) \
-         {{ cid docID collectionID fieldName }} }}",
-                    MAX_HEADS + 1
-                ),
-            )
-        })
+        .map(|&id| (id, head_query(collection, id)))
         .collect::<Vec<_>>();
     let queries = queries.as_slice();
     let rows = stream::iter(0..nodes.len())

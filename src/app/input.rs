@@ -88,6 +88,7 @@ impl App {
             Mode::Monitor(m) => self.monitor_key(m, key),
             Mode::Studio(dialog) => self.studio_key(dialog, key),
             Mode::Documents(dialog) => self.documents_key(dialog, key),
+            Mode::History(dialog) => self.history_key(dialog, key.code),
             Mode::Batch(dialog) => self.batch_key(dialog, key),
             Mode::Query(dialog) => self.query_key(dialog, key),
             Mode::Lab(dialog) => self.lab_key(dialog, key),
@@ -268,7 +269,9 @@ impl App {
             {
                 Some("Start the workspace hub first · see Replication lab")
             }
-            F(4 | 9) | Enter | Char(':' | 'g' | 'I' | 'v' | 'i' | 'e' | 'n' | 'p' | 'c' | '/')
+            F(4 | 6 | 9)
+            | Enter
+            | Char(':' | 'g' | 'I' | 'v' | 'i' | 'e' | 'n' | 'p' | 'c' | '/')
                 if state.busy =>
             {
                 Some("Wait for the active request")
