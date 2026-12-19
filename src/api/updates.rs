@@ -1,11 +1,29 @@
 //! User-requested release metadata only. No workspace, CLI, credentials or asset downloads.
 use super::{MAX_BODY, StatusCode, body, client_builder};
 use anyhow::{Context, Result, ensure};
+use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use semver::Version;
 use serde::Deserialize;
-use std::time::Duration;
+use std::{net::ToSocketAddrs, sync::Arc, thread, time::Duration};
+use tokio::sync::oneshot;
 
 const LATEST: &str = "https://api.github.com/repos/sourcenetwork/lazydefra/releases/latest";
+
+// Tokio waits for blocking getaddrinfo calls at shutdown, even after a request
+// timeout. This one-shot lookup may outlive the check but must never hold up exit.
+struct ReleaseResolver;
+
+impl Resolve for ReleaseResolver {
+    fn resolve(&self, name: Name) -> Resolving {
+        Box::pin(async move {
+            let (tx, rx) = oneshot::channel();
+            thread::Builder::new().spawn(move || {
+                let _ = tx.send((name.as_str(), 0).to_socket_addrs());
+            })?;
+            Ok(Box::new(rx.await??) as Addrs)
+        })
+    }
+}
 
 #[derive(Deserialize)]
 struct Release<'a> {
@@ -40,6 +58,7 @@ fn summary(bytes: &[u8], installed: &str) -> Result<String> {
 
 pub(crate) async fn check() -> Result<String> {
     let response = client_builder()
+        .dns_resolver(Arc::new(ReleaseResolver))
         .timeout(Duration::from_secs(5))
         .user_agent("LazyDefra")
         .build()?
