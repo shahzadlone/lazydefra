@@ -78,7 +78,18 @@ fi
 
 "${installer[@]}" "${install_args[@]}"
 "$prefix/bin/$binary" --check
-# Exercise the managed upgrade path with this same build and a missing manual.
+cmp "$work/$binary" "$prefix/bin/$binary"
+# A failed upgrade must leave a working installation, its receipt and settings intact.
+mv "$work/SHA256SUMS" "$work/good"
+printf '%064d  %s\n' 0 "$archive" > "$work/SHA256SUMS"
+if "${installer[@]}" "${install_args[@]}"; then
+    echo 'Upgrade accepted a bad checksum' >&2
+    exit 1
+fi
+cmp "$work/$binary" "$prefix/bin/$binary"
+cmp "$config" "$work/original.toml"
+mv "$work/good" "$work/SHA256SUMS"
+# Repair with this same build and a missing manual.
 rm "$prefix/share/man/man5/lazydefra.5"
 "${installer[@]}" "${install_args[@]}"
 "$prefix/bin/$binary" --check

@@ -110,8 +110,8 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ### 20. Distribution · P0
 
-- **In progress:** [Install v0.1.0](../README.md#install) from the Linux archive or the Cargo tag. `main` adds [native installers](usage.md#native-installers) and CI packaging for Linux x86-64, Apple silicon macOS and Windows x86-64. The first multi-platform release still needs verification on each system.
-- Add Homebrew and AUR packages and optional update notifications without automatic installation.
+- **Implemented on `main`:** [native installers](usage.md#native-installers) and CI packaging for Linux x86-64, Apple silicon macOS and Windows x86-64. [Homebrew and Arch recipes](usage.md#package-managers) pin the published v0.1.0 source and Linux binary respectively. [Release notifications](usage.md#release-notifications) are opt-in and never install updates.
+- **Publication gate:** v0.1.0 is still the Linux-only binary release. Verify downloaded artifacts from the first multi-platform release on their native systems. Agree on licensing and contribution guidelines before external package submissions.
 - **Acceptance:** install, verify, upgrade and uninstall on clean systems. Reject a mismatched checksum, preserve existing configuration and allow offline startup without an update check.
 
 ## Delivery order

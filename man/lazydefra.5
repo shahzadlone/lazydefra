@@ -7,6 +7,10 @@ A workspace contains global settings followed by one or more
 tables. Unknown fields are errors. Only open trusted files: the workspace
 selects a local executable and arguments. Changes made in the TUI are saved
 immediately. Restart after editing externally.
+.PP
+Workspaces cannot enable release checks. Use \fB\-\-notify\-updates\fR
+for one interactive session or \fB\-\-check\-update\fR on its own.
+Neither option changes the workspace or installs software.
 .SH LOCATION
 Use \fBlazydefra \-c FILE\fR to select a workspace. The default is
 .I $XDG_CONFIG_HOME/lazydefra/config.toml

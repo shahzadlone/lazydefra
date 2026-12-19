@@ -16,7 +16,8 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | Per-node state and asynchronous dispatch | `src/app.rs`, `src/app/input.rs`, `src/app/explorer.rs` |
 | Layout, hints, dialogs and shortcuts | `src/ui.rs` and the corresponding input handlers |
 | Command palette, themes and mouse | `src/app/palette.rs`, `src/ui/preferences.rs`, `src/ui/pointer.rs`, `src/app/input.rs` |
-| Native packages and user installers | `scripts/package.sh`, `scripts/install.sh`, `scripts/install.ps1`, [release checks](docs/compatibility.md#release-checkpoint) |
+| Native packages and user installers | `scripts/package.sh`, `scripts/check-upgrade.sh`, `scripts/install.sh`, `scripts/install.ps1`, [release checks](docs/compatibility.md#release-checkpoint) |
+| Stable packages and opt-in release checks | `Formula/lazydefra.rb`, `packaging/aur/`, `src/api/updates.rs`, `src/main.rs` |
 | Workspace validation and persistence | `src/config.rs`, `examples/local.toml` |
 | Groups, bindings, target review and results | `src/config/automation.rs`, `src/app/batch.rs`, `src/ui/batch.rs`, `examples/automation.toml` |
 | Headless commands, JSON Lines, workflow files and shared batch guards | `src/automation.rs`, `src/app/batch/plan.rs`, `tests/automation.rs`, `src/automation/live.rs`, `examples/workflows/` |
@@ -45,6 +46,7 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 - Show the exact target and proposed changes before a write. Never retry an ambiguous mutation or fall back to another route after submitting it. Distinguish a rejected write from failed readback. Do not claim an optimistic comparison is an atomic lock.
 - Invoke the CLI with argument vectors, not a shell. Preserve endpoint and root-directory ownership, input restrictions, output limits, timeouts and cleanup. Stop only processes LazyDefra started. Use temporary loopback nodes, not a user's workspace, for testing.
 - Extensions are separate trusted programs, not sandboxed plugins. Preserve opt-in loading, per-profile approval, an empty child environment and the v1 request allowlist. Never serialize a workspace or node into a request. A failed extension must not replace the user's last result or disable built-in actions.
+- Never poll for releases on ordinary startup, validation or automation. Keep update checks independent of workspace settings and node credentials. Packages must pin published inputs from the same repository as their checksums.
 
 ## Checks and delivery
 

@@ -60,6 +60,29 @@ Cargo installs the binary only, normally in `~/.cargo/bin`. There are no macOS o
 
 </details>
 
+<details>
+<summary><strong>Homebrew or Arch Linux</strong> · v0.1.0 with both manuals</summary>
+
+**Homebrew** builds the pinned release from source. Review the [formula](Formula/lazydefra.rb) before trusting it.
+
+```sh
+brew tap sourcenetwork/lazydefra https://github.com/sourcenetwork/lazydefra
+brew trust --formula sourcenetwork/lazydefra/lazydefra
+brew install sourcenetwork/lazydefra/lazydefra
+brew test sourcenetwork/lazydefra/lazydefra
+```
+
+**Arch x86-64** uses the released Linux binary. From a checkout, review the [PKGBUILD](packaging/aur/PKGBUILD) and run as a regular user with `base-devel`:
+
+```sh
+(cd packaging/aur && makepkg -si)
+lazydefra --version
+```
+
+These recipes live here, not in Homebrew Core or the AUR. [Upgrades, removal and checksums](docs/usage.md#package-managers).
+
+</details>
+
 **Already running DefraDB?** Open LazyDefra in your terminal:
 
 ```sh
@@ -157,6 +180,8 @@ lazydefra-preview -c ~/.local/share/lazydefra/sandbox/local.toml
 ```
 
 Start the nodes with the same keys as above. Press <kbd>F9</kbd> for [Schema Studio](docs/usage.md#schema-studio), <kbd>F8</kbd> for the [node monitor](docs/usage.md#node-monitor) or <kbd>Ctrl</kbd> + <kbd>P</kbd> to search for an action.
+
+**Check for releases only when you want to.** Run `lazydefra-preview --check-update` once, or add `--notify-updates` when opening the workspace. [Release checks](docs/usage.md#release-notifications) are off by default and never install software.
 
 ### Split a five-node network
 

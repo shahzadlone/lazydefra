@@ -51,6 +51,12 @@ struct Cli {
     /// Validate configuration and exit without contacting nodes
     #[arg(long)]
     check: bool,
+    /// Compare with the latest stable GitHub release and exit without installing
+    #[arg(long, exclusive = true)]
+    check_update: bool,
+    /// Check GitHub once in the background for this interactive session
+    #[arg(long, conflicts_with_all = ["init", "check", "playground"])]
+    notify_updates: bool,
 }
 
 #[derive(clap::Subcommand)]
@@ -64,6 +70,14 @@ async fn main() -> Result<ExitCode> {
     let mut cli = Cli::parse();
     if let Some(Command::Run(options)) = cli.command.take() {
         return options.run(cli).await;
+    }
+    if cli.check_update {
+        let summary = api::updates::check().await?;
+        println!(
+            "Installed v{}\n{summary}\nhttps://github.com/sourcenetwork/lazydefra/releases/latest",
+            env!("CARGO_PKG_VERSION")
+        );
+        return Ok(ExitCode::SUCCESS);
     }
     interactive(cli).await?;
     Ok(ExitCode::SUCCESS)
@@ -123,7 +137,7 @@ async fn interactive(cli: Cli) -> Result<()> {
         "interactive terminal required; try --help"
     );
     let mut terminal = ratatui::try_init()?;
-    let result = run(&mut terminal, &mut app, rx).await;
+    let result = run(&mut terminal, &mut app, rx, cli.notify_updates).await;
     if app.workspace.config.mouse {
         let _ = crossterm::execute!(io::stdout(), DisableMouseCapture);
     }
@@ -140,6 +154,7 @@ async fn run(
     terminal: &mut ratatui::DefaultTerminal,
     app: &mut App,
     mut rx: mpsc::Receiver<app::Message>,
+    mut notify_updates: bool,
 ) -> Result<()> {
     crossterm::execute!(io::stdout(), EnableBracketedPaste)?;
     let mouse = app.workspace.config.mouse;
@@ -161,6 +176,12 @@ async fn run(
     }
     let terminate = termination();
     tokio::pin!(terminate);
+    // Never poll the request without explicit consent. Drop it immediately on exit.
+    let update = api::updates::check();
+    tokio::pin!(update);
+    if notify_updates {
+        app.release = Some("Checking GitHub…".into());
+    }
     loop {
         if standalone && !matches!(app.mode, app::Mode::Playground(_)) {
             break;
@@ -170,6 +191,10 @@ async fn run(
             result=playground::completed(&mut app.mode)=>result?,
             result=app.extensions.completed()=>app.extension_finished(result),
             result=&mut terminate=>{result?;break;}
+            result = &mut update, if notify_updates => {
+                notify_updates = false;
+                app.release = Some(result.unwrap_or_else(|_| "Release check unavailable".into()));
+            }
             _ = frame.tick(), if dirty => {
                 area = terminal.draw(|f| ui::draw(f, app))?.area;
                 dirty = false;

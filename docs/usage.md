@@ -24,6 +24,37 @@ bash install.sh v0.1.0 --archive-dir .
 
 For development builds from a trusted checkout, use `cargo run --locked`. The checkout also includes [Unix](../scripts/install.sh) and [Windows](../scripts/install.ps1) installers for testing native packages; they require a matching archive. v0.1.0 has no macOS or Windows archive.
 
+### Package managers
+
+Use one installation method per binary. Run `command -v lazydefra` to check which copy wins on `PATH`. Both recipes install the v0.1.0 client and manuals, not DefraDB or features marked **on `main`**. They pin different inputs: Homebrew verifies the source archive, Arch verifies the prebuilt Linux archive. Neither is a submission to an external registry.
+
+**Homebrew:** review the [formula](../Formula/lazydefra.rb) and use the [tap commands](../README.md#install). The tap points at this repository, not Homebrew Core. It uses Rust at build time and the release's `Cargo.lock`. To upgrade after a formula change:
+
+```sh
+brew update
+brew upgrade sourcenetwork/lazydefra/lazydefra
+brew test sourcenetwork/lazydefra/lazydefra
+```
+
+To remove it, run `brew uninstall sourcenetwork/lazydefra/lazydefra` then `brew untap sourcenetwork/lazydefra`.
+
+**Arch Linux x86-64:** install `base-devel` and review the [AUR-format recipe](../packaging/aur/PKGBUILD) from a trusted checkout. As a regular user in `packaging/aur`, run `makepkg --verifysource` then `makepkg -si`. For upgrades use a fresh copy of the updated recipe. Remove with `sudo pacman -R lazydefra-bin`. There is no need to run the native installer as well.
+
+Never bypass a checksum failure. Verify the tag, repository and download, then start with a clean build directory. The two GitHub repositories build independently: matching filenames do not imply matching bytes. These recipes use **sourcenetwork**.
+
+### Release notifications
+
+On `main`, use the [preview](../README.md#try-the-preview). Ordinary startup never checks for releases. It still probes your configured nodes.
+
+```sh
+lazydefra-preview --check-update
+lazydefra-preview --notify-updates -c ~/.local/share/lazydefra/sandbox/local.toml
+```
+
+- `--check-update` works alone without a terminal, workspace or DefraDB. It prints the installed package version, the latest stable version and the release page. Exit zero means the comparison succeeded, even if a newer version is available. It compares versions, not Git commits.
+- `--notify-updates` checks once in the background for that interactive session. See **Node overview** or press `?` from the workspace. A failed check displays **Release check unavailable**; keep working offline. Omit the flag next time to disable it. The option cannot be set by a workspace or workflow.
+- Both use the public [Source Network release endpoint](https://api.github.com/repos/sourcenetwork/lazydefra/releases/latest) with a five-second timeout. GitHub sees the request and IP address, not your node list, aliases or queries. No assets are downloaded, no state is saved and no upgrade runs automatically. Use your original installation method to upgrade.
+
 ## Connect to a running node
 
 After [installing LazyDefra](../README.md#install), run `lazydefra`. The starter profile checks `http://127.0.0.1:9181`. LazyDefra does not start a server automatically.

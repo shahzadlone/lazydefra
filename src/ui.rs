@@ -171,7 +171,10 @@ fn draw_workspace(f: &mut Frame, app: &App) {
         };
         let mut lines = vec![
             Line::from(status),
-            Line::default(),
+            app.release
+                .as_deref()
+                .map(|text| Line::from(text.fg(ACCENT)))
+                .unwrap_or_default(),
             field(
                 "Process",
                 if state.running() {
@@ -252,6 +255,11 @@ fn draw_workspace(f: &mut Frame, app: &App) {
     let refresh = bindings.key('r');
     let hint = if !app.notice.is_empty() {
         app.notice.as_str().fg(WARN)
+    } else if matches!(app.mode, Mode::Help) {
+        app.release
+            .as_deref()
+            .unwrap_or(" --notify-updates checks GitHub once · off by default")
+            .fg(ACCENT)
     } else if matches!(app.mode, Mode::Palette(_)) {
         " Type to filter  ↑/↓ Select  Enter Open  Esc Back".fg(ACCENT)
     } else if matches!(app.mode, Mode::Extensions(_)) {

@@ -6,7 +6,9 @@ lazydefra \- manage DefraDB nodes in a keyboard-driven terminal
 .RB [ \-c " file" ]
 .RB [ \-n " name" ]
 .RB [ \-\-extensions " file" ]
-.RB [ \-\-check ]
+.RB [ \-\-check " | " \-\-notify\-updates ]
+.br
+.B lazydefra \-\-check\-update
 .br
 .B lazydefra
 .RB [ \-c " file" ]
@@ -53,6 +55,19 @@ run, \-\-init or \-\-playground. See lazydefra(5).
 .B \-\-check
 Validate the workspace, selection, extension manifest or scenario and exit without
 contacting any nodes or running the configured executable.
+.TP
+.B \-\-check\-update
+Use alone to compare the installed package version with the latest stable
+sourcenetwork/lazydefra release on GitHub. Print the result and release
+page, then exit. No workspace or terminal is required. Exit zero for a
+successful comparison, nonzero if the check failed.
+.TP
+.B \-\-notify\-updates
+Check once in the background for this interactive session. See Node
+overview or press ? for status. Cannot be combined with run, \-\-check,
+\-\-init or \-\-playground. Failure does not interrupt the session.
+Both update options use a five-second timeout, send no workspace data
+and never download or install a release. Checks are off by default.
 .TP
 .BR \-h ", " \-\-help
 Display help and exit.

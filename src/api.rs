@@ -20,6 +20,7 @@ pub mod studio;
 pub mod topology;
 pub mod transaction;
 pub mod transfer;
+pub mod updates;
 
 use std::time::Duration;
 

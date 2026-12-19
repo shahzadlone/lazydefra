@@ -55,6 +55,50 @@ jobs:
       - name: Smoke-test native archive, examples, installation, upgrade and removal
         if: github.event_name == 'push'
         run: bash scripts/package.sh
+      - name: Upgrade from the published Linux archive and check saved queries
+        if: runner.os == 'Linux' && github.event_name == 'push'
+        run: bash scripts/check-upgrade.sh
+      - name: Install and test the release formula in a local tap
+        if: runner.os == 'macOS' && github.event_name == 'push'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          brew tap-new --no-git local/lazydefra
+          cp Formula/lazydefra.rb "$(brew --repository local/lazydefra)/Formula/"
+          formula=local/lazydefra/lazydefra
+          brew trust --formula "$formula"
+          brew install --build-from-source "$formula"
+          brew test "$formula"
+          brew uninstall "$formula"
+          brew untap local/lazydefra
+
+  arch:
+    name: Arch Linux / release package
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: archlinux:base-devel@sha256:77c25013573c376b92eb96021aa0e2920d7430c0cb81c44dcfe98838d4b05b4a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify metadata, build as a regular user, install and remove
+        shell: bash
+        run: |
+          useradd -m builder
+          cp packaging/aur/{PKGBUILD,.SRCINFO} /home/builder/
+          cd /home/builder
+          runuser -u builder -- makepkg --printsrcinfo | diff -u .SRCINFO -
+          runuser -u builder -- makepkg --clean
+          pacman -U --noconfirm ./lazydefra-bin-*.pkg.tar.zst
+          runuser -u builder -- lazydefra -c /home/builder/workspace.toml --init
+          runuser -u builder -- lazydefra -c /home/builder/workspace.toml --check
+          cp workspace.toml original
+          for n in 1 5; do test -s "/usr/share/man/man$n/lazydefra.$n"*; done
+          pacman -R --noconfirm lazydefra-bin
+          test ! -e /usr/bin/lazydefra
+          cmp workspace.toml original
 
   audit:
     name: RustSec dependency audit
