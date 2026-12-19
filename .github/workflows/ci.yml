@@ -83,7 +83,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify metadata, build as a regular user, install and remove
+      - name: Verify metadata and build as a regular user
         shell: bash
         run: |
           useradd -m builder
@@ -91,12 +91,20 @@ jobs:
           cd /home/builder
           runuser -u builder -- makepkg --printsrcinfo | diff -u .SRCINFO -
           runuser -u builder -- makepkg --clean
-          pacman -U --noconfirm ./lazydefra-bin-*.pkg.tar.zst
+      - name: Install the client and both manuals, then remove without deleting profiles
+        shell: bash
+        run: |
+          cd /home/builder
+          # The minimal Arch image excludes usr/share/man/* by default.
+          config=$(mktemp)
+          cp /etc/pacman.conf "$config"
+          printf '\n[options]\nNoExtract = !usr/share/man/man1/lazydefra.1* !usr/share/man/man5/lazydefra.5*\n' >> "$config"
+          pacman --config "$config" -U --noconfirm ./lazydefra-bin-*.pkg.tar.zst
           runuser -u builder -- lazydefra -c /home/builder/workspace.toml --init
           runuser -u builder -- lazydefra -c /home/builder/workspace.toml --check
           cp workspace.toml original
           for n in 1 5; do test -s "/usr/share/man/man$n/lazydefra.$n"*; done
-          pacman -R --noconfirm lazydefra-bin
+          pacman --config "$config" -R --noconfirm lazydefra-bin
           test ! -e /usr/bin/lazydefra
           cmp workspace.toml original
 
