@@ -250,11 +250,12 @@ impl Options {
             ensure!(
                 !cli.check
                     && !cli.init
+                    && !cli.migrate_config
                     && cli.playground.is_none()
                     && cli.extensions.is_none()
                     && !cli.notify_updates
                     && !cli.check_update,
-                "Do not combine run with --check, --init, --playground, --extensions or update checks"
+                "Do not combine run with --check, --init, --migrate-config, --playground, --extensions or update checks"
             );
             let implicit = cli.config.is_none();
             let path = match cli.config {

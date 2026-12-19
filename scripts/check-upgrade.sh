@@ -29,10 +29,18 @@ version=$("$candidate" --version)
 bash scripts/install.sh "v${version#lazydefra }" --archive-dir target/dist
 cmp "$candidate" "$bin"
 "$bin" --check -n observer
+cmp "$config" "$work/config"
+"$bin" --migrate-config
+cmp "$config.v0.bak" "$work/config"
+{ printf 'format_version = 1\n'; cat "$work/config"; } > "$work/migrated"
+cmp "$config" "$work/migrated"
+"$bin" --migrate-config
+"$bin" --check -n observer
 "$bin" run --all --dry-run query saved | jq -se '
     length == 2 and .[0].status == "planned" and
     .[1].name == "observer" and .[1].status == "skipped" and .[1].reason == "read-only"'
 bash scripts/install.sh --uninstall
 [[ ! -e $bin ]]
-cmp "$config" "$work/config"
+cmp "$config.v0.bak" "$work/config"
+cmp "$config" "$work/migrated"
 cmp "$queries" "$work/queries"

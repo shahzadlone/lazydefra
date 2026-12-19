@@ -1,0 +1,32 @@
+ NETWORK PLAYGROUND   Disposable · loopback only
+5 nodes · Star · Memory · seed 42 · 3 Notes
+ s Seed  p Partition  w Fork  c Reconnect
+Review the scenario before starting
+╭ Replay all four steps ─────────────────────────────────────────────────────────────────────────────────────╮
+│New private loopback nodes · development · no keyring                                                       │
+│No workspace endpoints or data directories.                                                                 │
+│CLI: defradb                                                                                                │
+│type Note { text: String revision: Int }                                                                    │
+│Seed n1 · revision 0 · note-42-0 through note-42-2                                                          │
+│Direct star · push Note from n1 to each peer                                                                │
+│                                                                                                            │
+│p  Cut routes to n5; halt replication and check links.                                                      │
+│w  First Note: n1 text = west, n5 text = east.                                                              │
+│c  Replay n5 to n1; merge revision = 1; push to all.                                                        │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+│                                                                                                            │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ y Confirm once    n / Esc Cancel
+ j/k Scroll   h/l Pan   Home Reset view

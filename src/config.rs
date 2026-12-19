@@ -12,6 +12,7 @@ use serde::Deserialize;
 use toml_edit::{ArrayOfTables, DocumentMut, Table, value};
 
 const TEMPLATE: &str = r#"# LazyDefra workspace. See lazydefra(5).
+format_version = 1
 binary = "defradb"
 refresh_seconds = 5
 
@@ -53,6 +54,7 @@ pub enum Theme {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    format_version: Option<u64>,
     #[serde(default = "default_binary")]
     pub binary: String,
     #[serde(default = "default_refresh")]
@@ -108,6 +110,12 @@ fn expand_root(root: &mut PathBuf) -> Result<()> {
 
 fn parse(text: &str) -> Result<Config> {
     let mut config: Config = toml::from_str(text)?;
+    if let Some(version) = config.format_version {
+        ensure!(
+            version == 1,
+            "unsupported workspace format {version}; expected 1 or an unversioned workspace"
+        );
+    }
     ensure!(!config.binary.trim().is_empty(), "binary cannot be empty");
     ensure!(
         (1..=3600).contains(&config.refresh_seconds),
@@ -219,6 +227,29 @@ impl Workspace {
         Ok(())
     }
 
+    /// Only explicit migration opts a legacy file out of v0.1.0 compatibility.
+    pub fn migrate(path: PathBuf) -> Result<Option<PathBuf>> {
+        let workspace = Self::load(path, false)?;
+        if workspace.config.format_version.is_some() {
+            return Ok(None);
+        }
+        let original = workspace
+            .source
+            .as_deref()
+            .expect("required existing workspace");
+        let (bom, body) = original.split_at(if original.starts_with('\u{feff}') {
+            3
+        } else {
+            0
+        });
+        let newline = if body.contains("\r\n") { "\r\n" } else { "\n" };
+        let text = format!("{bom}format_version = 1{newline}{body}");
+        parse(&text)?;
+        let backup = workspace.path.with_added_extension("v0.bak");
+        workspace.persist(&text, Some(&backup))?;
+        Ok(Some(backup))
+    }
+
     pub fn add(&mut self, name: &str, url: &str, rootdir: &str, readonly: bool) -> Result<()> {
         let mut table = Table::new();
         table["name"] = value(name.trim());
@@ -244,6 +275,13 @@ impl Workspace {
             .context("use [[nodes]] tables for editing")?);
         let text = doc.to_string();
         let config = parse(&text)?;
+        self.persist(&text, None)?;
+        self.source = Some(text);
+        self.config = config;
+        Ok(())
+    }
+
+    fn persist(&self, text: &str, backup: Option<&Path>) -> Result<()> {
         let dir = self
             .path
             .parent()
@@ -253,16 +291,27 @@ impl Workspace {
         let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
         tmp.write_all(text.as_bytes())?;
         if let Some(original) = &self.source {
-            ensure!(
-                !self.path.is_symlink() && fs::read_to_string(&self.path)? == *original,
-                "config changed or symlinked; edit manually and restart"
-            );
+            let unchanged = || -> Result<()> {
+                ensure!(
+                    !self.path.is_symlink() && fs::read_to_string(&self.path)? == *original,
+                    "config changed or symlinked; edit manually and restart"
+                );
+                Ok(())
+            };
+            unchanged()?;
+            if let Some(path) = backup {
+                let mut copy = tempfile::NamedTempFile::new_in(dir)?;
+                copy.write_all(original.as_bytes())?;
+                copy.as_file().sync_all()?;
+                copy.persist_noclobber(path).with_context(|| {
+                    format!("cannot create {} (will not overwrite)", path.display())
+                })?;
+                unchanged()?;
+            }
             tmp.persist(&self.path)?;
         } else {
             tmp.persist_noclobber(&self.path)?;
         }
-        self.source = Some(text);
-        self.config = config;
         Ok(())
     }
 }

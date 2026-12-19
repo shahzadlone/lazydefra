@@ -123,6 +123,10 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ## Release engineering
 
+**Hardening on `main`:** [workspace format 1](usage.md#workspace-upgrades) has an explicit backed-up migration. [Release checks](compatibility.md#release-engineering-checks) drive native terminals, compare minimum and wide Playground screens, bound large-workspace workloads and check locked license metadata. The release workflow requires signed artifact provenance before publication. This is not a new production sign-off.
+
+**Remaining evidence:** verify the first multi-platform downloads and their attestations on native hosts, extend repeatable captures beyond replay, and resolve project licensing, attribution and contribution terms before external packaging. Keep the following gates for each candidate.
+
 - **Portability:** run Linux, macOS and Windows CI. Exercise terminal restoration, resizing, key input, path handling and process shutdown on each supported OS. Keep live server support distinct from client build support.
 - **Visual regressions:** capture deterministic terminal screenshots at minimum and wide sizes. Make the GIFs reproducible from disposable fixtures and actual keyboard sessions, with reduced-motion stills.
 - **Upgrades:** version configuration changes, test migration from older workspaces, preserve user settings and refuse unsupported newer formats without overwriting them.

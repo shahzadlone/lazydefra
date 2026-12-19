@@ -26,7 +26,7 @@ To replay a particular `main` failure, copy the full 40-character commit from th
 bash scripts/compat.sh sha 53ebe6958da0b630383e7eed04f9bcdccd706681
 ```
 
-[The runner](../scripts/compat.sh) checks the release archive against a pinned SHA-256. For `main`, it reads `refs/heads/main` once with `git ls-remote`, then resolves a push run of the upstream [Artifacts workflow](https://github.com/sourcenetwork/defradb.rs/actions/workflows/artifacts.yml) for that SHA. CI uses the job's read-only GitHub token for API metadata only. Local runs require no credentials. The runner retrieves the public ZIP via `nightly.link` and verifies it against **GitHub's** artifact digest before extracting the CLI. A missing digest, mismatched hash or missing artifact fails the job. It never silently substitutes an older build.
+[The runner](../scripts/compat.sh) checks the release archive against a pinned SHA-256. For `main`, it reads `refs/heads/main` once with `git ls-remote`, then resolves a push run of the upstream [Artifacts workflow](https://github.com/sourcenetwork/defradb.rs/actions/workflows/artifacts.yml) for that SHA. CI requests the [artifact download redirect](https://docs.github.com/en/rest/actions/artifacts#download-an-artifact) using the job's read-only token on `api.github.com` only. It discards the token before fetching the ZIP. If cross-repository access is denied (403/404), or on a local run without a token, the public `nightly.link` URL supplies the bytes for that same run. In either case the runner verifies **GitHub's** artifact digest before extracting the CLI. A missing digest, mismatched hash or missing artifact fails the job. It never silently substitutes an older build.
 
 GitHub Actions waits up to 45 minutes for that exact run, including time queued before any jobs exist. Once its Linux job completes, the runner checks for the artifact one last time without waiting for macOS. Local runs fail fast. If a build failed or an artifact expired, inspect the linked upstream run. A rate limit, missing artifact or hash mismatch is a **provisioning failure**, not evidence that a request changed. Never substitute an older revision, skip verification or mark the lane successful without a live run. To use a trusted local build instead, check out that exact SHA in a separate DefraDB.rs checkout, follow its build prerequisites and build `cargo build --locked -p cli`. From LazyDefra:
 
@@ -111,6 +111,51 @@ On Unix the live contract uses an isolated file keyring and local document ACP. 
 2. Run `cargo audit --deny warnings` against the current RustSec database and the locked dependency graph. CI also runs this check daily. Resolve findings before tagging. Never skip the live contract because an upstream artifact was cancelled: test a newly resolved head and record the SHA that actually ran.
 3. Require successful push CI on the same LazyDefra commit on both repositories. Create an annotated version tag on that commit with the exact pinned and upstream DefraDB.rs commit IDs, test scope, installation link and known limits. Push the same tag to both destinations without moving an existing tag.
 4. The [release workflow](../.github/workflows/release.yml) requires successful `main` push CI for the tagged commit and all three native packages before it publishes the annotated tag notes, archives and `SHA256SUMS`. Check each repository's release independently and verify each downloaded archive before announcing it. The existing v0.1.0 release remains Linux-only.
+
+### Release engineering checks
+
+Use Rust from [rust-toolchain.toml](../rust-toolchain.toml) and Python 3.12. From a clean checkout:
+
+```sh
+cargo test --locked --test workspace --test automation
+cargo build --locked --bin lazydefra
+python3 -m venv .venv
+.venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/terminal-requirements.txt
+.venv/bin/python scripts/check-terminal.py target/debug/lazydefra
+bash scripts/check-supply-chain.sh > target/dependency-licenses.tsv
+```
+
+**Terminal:** on Windows use `.venv/Scripts/python.exe` and `target/debug/lazydefra.exe`. The harness opens a disposable PTY or ConPTY, shrinks below the minimum and recovers, cancels a replay, exports a recipe twice and checks that the second attempt preserves the file. It switches profiles, exercises read-only refusal, cancels quit, then confirms quit and observes the managed test process disconnecting. Check the inherited input mode on all hosts, plus alternate-screen and bracketed-paste restoration on Unix. Unix compares the visible text with [reviewed screens](../tests/screens); ConPTY reflows output, so Windows checks visible states instead.
+
+**Recording:** only for an intentional UI change, install `Pillow==13.0.0` in that environment and DejaVu Sans Mono (regular and bold) on Linux. Run the terminal command with `--record` to replace both text snapshots, the [two stills and GIF](usage.md#replay-a-scenario) from the actual Star session. Inspect both sizes and every caption before committing, then rerun without `--record`. Never use an operator workspace or publish paths, tokens or document data.
+
+**Performance:** after `bash scripts/package.sh` on Linux x86-64, run `python3 scripts/check-performance.py target/x86_64-unknown-linux-gnu/release/lazydefra`. The isolated workload uses 32 loopback profiles, a 50,000-collection catalog, 20 selection changes in a 140 × 44 PTY and three ten-row pages with one lookahead each. A separate batch measures overlapping CLI work. No real database is required.
+
+| Measurement | Previous Linux preview | Maximum |
+| --- | ---: | ---: |
+| Key to highlighted name, p95 / worst | 35.4 / 35.5 ms | 125 / 500 ms |
+| TUI peak resident memory | 57.2 MiB | 100 MiB |
+| HTTP requests | 74 | 72 |
+| Simultaneous probe requests | 32 | 8 |
+| Concurrent CLI commands | 4 | 4 |
+
+The previous build fetched both lists twice. Expect one health/version pair per profile, one catalog and peer list, and up to two requests per page at offsets 0, 10 and 20. Compare the Linux push summary with the same workload, not a debug build or a live network. Investigate regressions before changing the limits.
+
+**Release inputs:** Linux CI records the sorted all-target dependency inventory. Review new license expressions and checksums before changing the allowlist; missing metadata, unpinned sources or toolchain drift fail the check. This is separate from RustSec, project licensing, compatibility of license terms and required notices.
+
+**Provenance:** the release job signs and verifies the three archives and `SHA256SUMS` against the tag and commit before publishing. For each repository, download all four files into a separate empty directory. Set `repo` to the corresponding `owner/lazydefra`, `tag` to the version tag and `commit` to the full reviewed commit SHA. Use a current [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) and GNU coreutils:
+
+```sh
+set -e
+for file in SHA256SUMS lazydefra-"$tag"-{x86_64-unknown-linux-gnu,aarch64-apple-darwin,x86_64-pc-windows-msvc}.tar.gz; do
+  gh attestation verify "$file" --repo "$repo" \
+    --signer-workflow "$repo/.github/workflows/release.yml" \
+    --source-ref "refs/tags/$tag" --source-digest "$commit" --deny-self-hosted-runners
+done
+sha256sum --check --strict SHA256SUMS
+```
+
+Stop on a missing or unverifiable file. The original Linux-only v0.1.0 predates attestations; use its [pinned install instructions](../README.md#install).
 
 ### Distribution checks
 

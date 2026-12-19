@@ -32,11 +32,29 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Check locked inputs and dependency license metadata
+        if: runner.os == 'Linux'
+        run: bash scripts/check-supply-chain.sh > dependency-licenses.tsv
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          path: dependency-licenses.tsv
+          archive: false
+          if-no-files-found: error
       - if: runner.os == 'Linux'
         run: cargo fmt --check
       - if: runner.os == 'Linux'
         run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - name: Exercise keyboard, resize, terminal restoration and managed shutdown
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r scripts/terminal-requirements.txt
+          binary=target/debug/lazydefra
+          if [[ $RUNNER_OS == Windows ]]; then binary+=.exe; fi
+          python scripts/check-terminal.py "$binary"
       - name: Validate example workspaces
         if: runner.os == 'Linux' && github.event_name != 'push'
         run: |
@@ -55,6 +73,9 @@ jobs:
       - name: Smoke-test native archive, examples, installation, upgrade and removal
         if: github.event_name == 'push'
         run: bash scripts/package.sh
+      - name: Measure input, memory, paging and concurrency budgets
+        if: runner.os == 'Linux' && github.event_name == 'push'
+        run: python3 scripts/check-performance.py target/x86_64-unknown-linux-gnu/release/lazydefra | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upgrade from the published Linux archive and check saved queries
         if: runner.os == 'Linux' && github.event_name == 'push'
         run: bash scripts/check-upgrade.sh

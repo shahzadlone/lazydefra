@@ -399,6 +399,12 @@ fn panel(title: &str, active: bool) -> Block<'static> {
         )
 }
 
+// One-line rows scroll just enough to keep the selection visible. Pointer
+// hit-testing uses the same origin; avoid constructing offscreen list items.
+fn first_row(area: Rect, index: usize) -> usize {
+    (index + 1).saturating_sub(area.height.into())
+}
+
 fn list<'a>(
     f: &mut Frame,
     area: Rect,
@@ -406,14 +412,20 @@ fn list<'a>(
     rows: impl Iterator<Item = ListItem<'a>>,
     index: usize,
 ) {
-    let widget = List::new(rows)
+    let inner = block.inner(area);
+    if inner.is_empty() {
+        f.render_widget(block, area);
+        return;
+    }
+    let start = first_row(inner, index);
+    let widget = List::new(rows.skip(start).take(inner.height.into()))
         .block(block)
         .highlight_symbol("▸ ")
         .highlight_style(Style::new().bg(Color::Rgb(35, 54, 71)).bold());
     f.render_stateful_widget(
         widget,
         area,
-        &mut ListState::default().with_selected(Some(index)),
+        &mut ListState::default().with_selected(Some(index - start)),
     );
 }
 

@@ -5,13 +5,11 @@ use crossterm::event::{
     KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 
-// All main lists contain one-line items. Selection starts at offset zero on
-// each draw and scrolls just enough to keep the selected item visible.
 fn clicked(area: Rect, selected: usize, row: u16) -> Option<usize> {
     if row < area.y || row >= area.bottom() {
         return None;
     }
-    Some((selected + 1).saturating_sub(area.height.into()) + usize::from(row - area.y))
+    Some(first_row(area, selected) + usize::from(row - area.y))
 }
 
 pub fn mouse(app: &mut App, area: Rect, event: MouseEvent) {
@@ -93,5 +91,34 @@ pub fn mouse(app: &mut App, area: Rect, event: MouseEvent) {
             }
         }
         _ => (), // A click must never answer a confirmation or edit a draft.
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ratatui::{Terminal, backend::TestBackend};
+
+    #[test]
+    fn scrolled_list_clicks_select_the_rendered_row_after_resize() {
+        for height in [5, 14] {
+            let mut terminal = Terminal::new(TestBackend::new(24, height)).unwrap();
+            let frame = terminal
+                .draw(|f| {
+                    let rows = (0..10_000).map(|n| ListItem::new(format!("row {n}")));
+                    list(f, f.area(), panel("Selection", true), rows, 9_998);
+                })
+                .unwrap();
+            let inner = frame.area.inner(Margin::new(1, 1));
+            for y in inner.y..inner.bottom() {
+                let index = clicked(inner, 9_998, y).unwrap();
+                let text: String = (inner.x..inner.right())
+                    .map(|x| frame.buffer[(x, y)].symbol())
+                    .collect();
+                assert_eq!(text.trim_start_matches('▸').trim(), format!("row {index}"));
+                assert_eq!(text.starts_with('▸'), index == 9_998);
+            }
+            assert_eq!(clicked(inner, 9_998, inner.bottom() - 1), Some(9_998));
+        }
     }
 }

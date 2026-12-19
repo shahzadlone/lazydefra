@@ -6,16 +6,16 @@ repo=sourcenetwork/defradb.rs
 api="https://api.github.com/repos/$repo"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-fetch() { curl --fail --silent --show-error --location --max-time 120 "$@"; }
-# Use the CI job's read-only allowance for metadata, never for downloads or
-# the server under test. Local public API requests need no credentials.
+fetch() { curl -q --fail --silent --show-error --location --proto '=https' --max-time 120 "$@"; }
+# Only api.github.com receives the read-only job token. Never send it to a
+# download host or the server under test. Local public requests need no token.
 metadata() {
     local path=$1
     local -a headers=()
     if [[ -n ${LAZYDEFRA_API_TOKEN:-} ]]; then
         headers=(--header "Authorization: Bearer $LAZYDEFRA_API_TOKEN")
     fi
-    curl --fail --silent --show-error --max-time 120 "${headers[@]}" "$api/$path" || {
+    curl -q --fail --silent --show-error --max-time 120 "${headers[@]}" "$api/$path" || {
         echo "Could not read GitHub metadata: $path" >&2
         return 1
     }
@@ -28,13 +28,13 @@ report() {
 
 # An upstream run can be queued behind another build with no jobs yet.
 # Once the Linux job finishes, never wait for macOS or another revision.
-linux_digest() {
-    local run=$1 artifact=$2 jobs status digest deadline=$((SECONDS + 2700))
+linux_artifact() {
+    local run=$1 artifact=$2 jobs status entry deadline=$((SECONDS + 2700))
     while :; do
-        digest=$(metadata "actions/runs/$run/artifacts" |
-            jq -r --arg name "$artifact" '.artifacts[] | select(.name == $name and .expired == false) | .digest') || return 1
-        if [[ -n $digest ]]; then
-            printf '%s\n' "$digest"
+        entry=$(metadata "actions/runs/$run/artifacts" |
+            jq -r --arg name "$artifact" '.artifacts[] | select(.name == $name and .expired == false) | [.id, .digest] | @tsv') || return 1
+        if [[ -n $entry ]]; then
+            printf '%s\n' "$entry"
             return
         fi
         if [[ ${GITHUB_ACTIONS:-} != true || $SECONDS -ge $deadline ]]; then
@@ -59,6 +59,7 @@ linux_digest() {
 
 case ${1:-} in
     release)
+        unset LAZYDEFRA_API_TOKEN
         tag=v0.20.0
         export LAZYDEFRA_TEST_COMMIT=27342659b06960e3a3f86c2c8117aa86755e0198
         report "DefraDB.rs [$tag](https://github.com/$repo/releases/tag/$tag) · $LAZYDEFRA_TEST_COMMIT"
@@ -85,11 +86,28 @@ case ${1:-} in
         }
         report "[Upstream Artifacts run $run](https://github.com/$repo/actions/runs/$run)"
         artifact=defra-x86_64-unknown-linux-gnu
-        # Public mirror for the bytes only. Trust the digest from GitHub, not the mirror.
-        digest=$(linux_digest "$run" "$artifact")
-        unset LAZYDEFRA_API_TOKEN
-        [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'Missing GitHub SHA-256 digest' >&2; exit 1; }
-        fetch "https://nightly.link/$repo/actions/runs/$run/$artifact.zip" -o "$work/main.zip"
+        entry=$(linux_artifact "$run" "$artifact")
+        [[ $entry =~ ^([0-9]+)[[:blank:]](sha256:[0-9a-f]{64})$ ]] || {
+            echo 'Expected one GitHub artifact ID and SHA-256 digest' >&2; exit 1;
+        }
+        id=${BASH_REMATCH[1]}
+        digest=${BASH_REMATCH[2]}
+        url="https://nightly.link/$repo/actions/runs/$run/$artifact.zip"
+        if [[ -n ${LAZYDEFRA_API_TOKEN:-} ]]; then
+            # Request the one-minute redirect separately. Do not forward credentials.
+            reply=$(curl -q -sS --max-time 30 --output /dev/null --write-out '%{http_code} %{redirect_url}' \
+                --header "Authorization: Bearer $LAZYDEFRA_API_TOKEN" "$api/actions/artifacts/$id/zip")
+            case $reply in
+                '302 https://'*)
+                    url=${reply#* }
+                    echo "Downloading upstream artifact $id from GitHub" ;;
+                '403 '*|'404 '*)
+                    echo "Job token cannot download upstream artifact $id; using public mirror" ;;
+                *) echo "Unexpected GitHub artifact response: HTTP ${reply%% *}" >&2; exit 1 ;;
+            esac
+            unset reply LAZYDEFRA_API_TOKEN
+        fi
+        fetch "$url" -o "$work/main.zip"
         verify "${digest#sha256:}" "$work/main.zip"
         unzip -p "$work/main.zip" defradb > "$work/defradb"
         ;;

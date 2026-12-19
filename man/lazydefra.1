@@ -12,7 +12,7 @@ lazydefra \- manage DefraDB nodes in a keyboard-driven terminal
 .br
 .B lazydefra
 .RB [ \-c " file" ]
-.B \-\-init
+.BR \-\-init " | " \-\-migrate\-config
 .br
 .B lazydefra
 .RB [ \-c " file" ]
@@ -41,6 +41,13 @@ Select the named node instead of the first. Names are case-sensitive.
 .TP
 .B \-\-init
 Create a starter configuration and exit. Never overwrite an existing file.
+.TP
+.B \-\-migrate\-config
+Validate an existing unversioned workspace, save its original bytes to
+\fIFILE.v0.bak\fR without overwriting a backup, and upgrade FILE to format 1.
+Use alone or with \fB\-c FILE\fR. Close other sessions first.
+Already current files are unchanged. No node or CLI is contacted.
+Keep the old format for use with v0.1.0. See lazydefra(5).
 .TP
 .B \-\-playground FILE
 Open a Network Playground scenario without contacting workspace nodes.

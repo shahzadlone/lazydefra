@@ -4,3 +4,6 @@
 /packaging/aur/*.pkg.tar.*
 /packaging/aur/*.tar.gz
 *.lazydefra-queries.json
+*.v0.bak
+__pycache__/
+/.venv/

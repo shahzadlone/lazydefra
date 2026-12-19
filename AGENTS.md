@@ -18,7 +18,9 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | Command palette, themes and mouse | `src/app/palette.rs`, `src/ui/preferences.rs`, `src/ui/pointer.rs`, `src/app/input.rs` |
 | Native packages and user installers | `scripts/package.sh`, `scripts/check-upgrade.sh`, `scripts/install.sh`, `scripts/install.ps1`, [release checks](docs/compatibility.md#release-checkpoint) |
 | Stable packages and opt-in release checks | `Formula/lazydefra.rb`, `packaging/aur/`, `src/api/updates.rs`, `src/main.rs` |
-| Workspace validation and persistence | `src/config.rs`, `examples/local.toml` |
+| Workspace validation, migration and persistence | `src/config.rs`, `tests/workspace.rs`, `scripts/check-upgrade.sh`, `examples/local.toml` |
+| Native terminals, replay snapshots and performance budgets | `scripts/check-terminal.py`, `scripts/render_terminal.py`, `tests/screens/`, `scripts/check-performance.py` |
+| Toolchain, locked licenses and provenance | `rust-toolchain.toml`, `scripts/check-supply-chain.sh`, `.github/workflows/release.yml` |
 | Groups, bindings, target review and results | `src/config/automation.rs`, `src/app/batch.rs`, `src/ui/batch.rs`, `examples/automation.toml` |
 | Headless commands, JSON Lines, workflow files and shared batch guards | `src/automation.rs`, `src/app/batch/plan.rs`, `tests/automation.rs`, `src/automation/live.rs`, `examples/workflows/` |
 | Opt-in executable panels and commands | `src/extensions.rs`, `src/app/extensions.rs`, `src/ui/extensions.rs`, `examples/extensions/`, `examples/node_tools.rs` |
@@ -50,7 +52,7 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 
 ## Checks and delivery
 
-Use stable Rust with `Cargo.lock`. Run the relevant checks after the final edit:
+Use the pinned stable Rust toolchain with `Cargo.lock`. Follow the [release engineering checks](docs/compatibility.md#release-engineering-checks) for terminal, performance or supply-chain changes. Don't regenerate snapshots to silence a regression, raise budgets without measurements or opt a legacy workspace into a newer format during ordinary edits. Run the relevant checks after the final edit:
 
 ```sh
 cargo fmt --check

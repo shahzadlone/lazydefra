@@ -48,6 +48,9 @@ struct Cli {
     /// Create a starter workspace without overwriting an existing file
     #[arg(long, conflicts_with = "check")]
     init: bool,
+    /// Back up and upgrade an existing unversioned workspace in place, offline
+    #[arg(long, conflicts_with_all = ["init", "check", "node", "extensions", "playground", "notify_updates"])]
+    migrate_config: bool,
     /// Validate configuration and exit without contacting nodes
     #[arg(long)]
     check: bool,
@@ -92,6 +95,16 @@ async fn interactive(cli: Cli) -> Result<()> {
     if cli.init {
         Workspace::init(&path)?;
         println!("Created {}", path.display());
+        return Ok(());
+    }
+    if cli.migrate_config {
+        match Workspace::migrate(path)? {
+            Some(backup) => println!(
+                "Migrated to workspace format 1. Original: {}",
+                backup.display()
+            ),
+            None => println!("Already workspace format 1; unchanged."),
+        }
         return Ok(());
     }
     let workspace = Workspace::load(

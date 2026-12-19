@@ -21,6 +21,14 @@ If the implicit file is absent, interactive use starts with a single external
 profile named local at http://127.0.0.1:9181.
 .SH GLOBAL SETTINGS
 .TP
+.B format_version
+Integer 1 for new files. Unversioned workspaces remain supported and are
+not automatically upgraded. Other versions are rejected.
+Use \fBlazydefra \-c FILE \-\-migrate\-config\fR for an offline upgrade.
+The backup \fIFILE.v0.bak\fR is private and must not already exist.
+To roll back, close the client, preserve newer edits separately and
+restore the backup to FILE. The v0.1.0 client rejects the version key.
+.TP
 .B binary
 String. Executable name on PATH or path to the DefraDB CLI.
 Default: \fBdefradb\fR. Use \fBdefra\fR for releases with that name.
@@ -30,6 +38,8 @@ Not a shell command. Use an absolute path rather than a tilde.
 Integer from 1 to 3600. Health probe interval; default 5 seconds.
 Also controls focused sync and child sampling on the F8 summary.
 Samples older than twice this interval are marked stale.
+At most eight profiles undergo health checks concurrently. Slow checks
+can delay later samples. Pausing drops queued probes.
 .TP
 .B theme
 String: "default" for terminal colors, "light" for a light background

@@ -200,6 +200,8 @@ pub struct App {
     pub batch: batch::Batch,
     pub extensions: extensions::Extensions,
     resolution: u64,
+    pending_probes: VecDeque<usize>,
+    active_probes: usize,
     tx: mpsc::Sender<Message>,
     client: reqwest::Client,
 }
@@ -238,6 +240,8 @@ impl App {
             batch: batch::Batch::default(),
             extensions: extensions::Extensions::default(),
             resolution: 0,
+            pending_probes: VecDeque::new(),
+            active_probes: 0,
             tx,
             client: api::client()?,
         })
@@ -254,13 +258,33 @@ impl App {
     }
 
     pub fn probe(&mut self) {
-        for (state, node) in self.states.iter_mut().zip(&self.workspace.config.nodes) {
-            if state.probing {
-                continue;
+        // A slow sweep can span several ticks. Coalesce queued and active work.
+        for state in &mut self.states {
+            if !state.probing {
+                state.probing = true;
+                self.pending_probes.push_back(state.id);
             }
-            state.probing = true;
-            let (tx, client, node, id) =
-                (self.tx.clone(), self.client.clone(), node.clone(), state.id);
+        }
+        self.dispatch_probes();
+    }
+
+    // Profiles are appended with increasing IDs. Removal never reorders survivors.
+    fn profile_index(&self, id: usize) -> Option<usize> {
+        self.states.binary_search_by_key(&id, |s| s.id).ok()
+    }
+
+    fn dispatch_probes(&mut self) {
+        while self.active_probes < 8 {
+            let Some(id) = self.pending_probes.pop_front() else {
+                break;
+            };
+            let Some(index) = self.profile_index(id) else {
+                continue;
+            };
+            self.active_probes += 1;
+            let tx = self.tx.clone();
+            let client = self.client.clone();
+            let node = self.workspace.config.nodes[index].clone();
             tokio::spawn(async move {
                 let start = Instant::now();
                 let result = api::health(&client, &node).await;
@@ -359,13 +383,24 @@ impl App {
                 .receive(event, self.workspace.config.hub.as_ref().unwrap().port);
             return;
         }
-        let Some(index) = self.states.iter().position(|s| s.id == id) else {
+        // Even deleted profiles must release their slot.
+        if matches!(update, Update::Health(..)) {
+            self.active_probes -= 1;
+            self.dispatch_probes();
+        }
+        let Some(index) = self.profile_index(id) else {
             return;
         };
         let state = &mut self.states[index];
         match update {
             Update::Health(result, ms) => {
-                let recovered = !matches!(state.health, Some(Ok(_))) && result.is_ok();
+                // Initial selection already requested both lists. Don't issue a second
+                // pair just because a successful metadata read won the startup race.
+                let recovered = result.is_ok()
+                    && match &state.health {
+                        Some(previous) => previous.is_err(),
+                        None => state.collections.error.is_some() || state.peers.error.is_some(),
+                    };
                 state.probing = false;
                 if state.probes.len() == monitor::WINDOW {
                     state.probes.pop_front();

@@ -32,7 +32,13 @@ flowchart LR
 - `api` uses structured HTTP for reads and GraphQL, including different collection response shapes. It probes for the GraphQL route before submitting a user operation. A failed POST is not replayed against another API version.
 - `process` invokes the configured executable directly with argument vectors. A managed process has a private stop channel and child handle. No PID lookup, port-based termination or remote process control. Exiting asks all owned children to stop before the runtime closes.
 
+## Workspace compatibility
+
+Unversioned workspaces remain editable for the original client. Only [explicit migration](usage.md#workspace-upgrades) adds the format marker. Validate both representations, preserve the original bytes in a new sibling backup, and recheck the source before replacing it. This check is optimistic, not a filesystem lock. Leave saved-query paths and node directories alone.
+
 ## Monitoring
+
+Health sweeps queue profile IDs, not cloned configurations. Eight slots cover health and version together. A queued or active profile cannot be enqueued twice. Release a slot even if the profile was forgotten, and discard removed IDs before launch. Display only visible one-line rows, sharing the scroll origin with mouse hit testing.
 
 The [monitor](usage.md#node-monitor) shares the existing health timer and retains 24 outcomes per profile. Its independent focus never changes the command target. Only the focused summary polls sync status and samples an owned Linux child via a procfs handle bound at launch. Closing, pausing or changing focus cancels the active sample. Capability inspection is explicit and bounded. Diagnostic JSON is assembled from numeric observations and fixed labels rather than redacting a dump of application state.
 

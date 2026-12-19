@@ -183,6 +183,8 @@ Start the nodes with the same keys as above. Press <kbd>F9</kbd> for [Schema Stu
 
 **Check for releases only when you want to.** Run `lazydefra-preview --check-update` once, or add `--notify-updates` when opening the workspace. [Release checks](docs/usage.md#release-notifications) are off by default and never install software.
 
+**Sharing a workspace with v0.1.0?** Keep it unversioned. The preview reads it as-is. When you're ready to switch, [migrate with a backup](docs/usage.md#workspace-upgrades) without contacting any nodes.
+
 ### Split a five-node network
 
 On `main`, press <kbd>F10</kbd> for [Network Playground](docs/usage.md#network-playground). You don't need to start `alpha` or `beta`. The sandbox CLI supports the default **Star**. With a current pinc build, press <kbd>t</kbd> for **Hub** before starting.
@@ -363,6 +365,7 @@ cargo run --locked -- -c examples/local.toml
 ```
 
 Use the [two-node tour](docs/usage.md#two-node-tour) for a live CLI and HTTP smoke test.
+See [release checks](docs/compatibility.md#release-engineering-checks) for the pinned toolchain, native terminal recordings, performance budgets, dependency inventory and artifact verification.
 
 </details>
 

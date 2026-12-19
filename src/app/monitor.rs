@@ -211,6 +211,11 @@ impl App {
                 m.paused = !m.paused;
                 if m.paused {
                     m.cancel();
+                    while let Some(id) = self.pending_probes.pop_front() {
+                        if let Some(index) = self.profile_index(id) {
+                            self.states[index].probing = false;
+                        }
+                    }
                 } else {
                     self.probe();
                     refresh = true;
@@ -279,6 +284,39 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn removing_active_and_queued_profiles_keeps_the_rest_observable() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("profiles.toml");
+        let offline = tokio::net::TcpSocket::new_v4()?;
+        offline.bind(([127, 0, 0, 1], 0).into())?;
+        let url = offline.local_addr()?;
+        let profiles: String = (0..12)
+            .map(|i| format!("[[nodes]]\nname='n{i}'\nurl='http://{url}'\n"))
+            .collect();
+        std::fs::write(&path, profiles)?;
+        let (tx, mut rx) = mpsc::channel(32);
+        let mut app = App::new(Workspace::load(path, false)?, None, tx)?;
+        app.probe();
+        app.probe();
+        for key in [Char('d'), Char('y'), PageDown, Char('d'), Char('y')] {
+            app.key(key.into());
+        }
+        tokio::time::timeout(std::time::Duration::from_secs(6), async {
+            while app.states.iter().any(|s| s.health.is_none()) {
+                app.receive(rx.recv().await.unwrap());
+            }
+        })
+        .await?;
+        assert_eq!(app.node().name, "n10");
+        assert!(
+            app.states
+                .iter()
+                .all(|s| s.probes.len() == 1 && matches!(s.health, Some(Err(_))))
+        );
+        Ok(())
+    }
+
     #[test]
     fn bundle_excludes_free_text_and_never_overwrites() -> Result<()> {
         let mut state = State {

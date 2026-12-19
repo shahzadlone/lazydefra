@@ -381,6 +381,13 @@ Review each action with **y** to proceed or **n** to cancel. Wait for the status
 
 ### Replay a scenario
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/replay.png">
+  <img src="assets/replay.gif" width="100%" alt="Reviewing the five-node Star, cancelling the run and exporting the scenario without starting any nodes">
+</picture>
+
+[Minimum terminal](assets/replay-small.png) · [Wide replay review](assets/replay.png) · [Record this session](compatibility.md#release-engineering-checks)
+
 Press **e** then **y** to create `lazydefra-replay.toml` in the current directory without overwriting a file. The export contains the validated recipe and replay instructions, not workspace settings, comments from the input, logs, endpoints, identities or database contents. The seed controls fixture text, not keys, ports or commit IDs.
 
 From the same directory, using the [sandbox](../README.md#try-two-local-nodes) for a Star replay:
@@ -667,6 +674,7 @@ The six configurable browse shortcuts are `query` (`g`), `command` (`:`), `refre
 On `main`, press **F8** or use **Ctrl+P** → `monitor`. Move with ↑ / ↓ or Tab / Shift+Tab. The monitor header names the profile under inspection, **not a new command target**. Esc returns to the previous panel and node.
 
 - **Health:** the last 24 completed health probes per profile, oldest first. `+` means the health check succeeded; `x` means it failed. Latency includes the optional version lookup. Offline means the probe failed, not necessarily that the process stopped. Age greater than twice `refresh_seconds` is marked stale.
+  LazyDefra checks up to eight profiles at once. A slow sweep can span several refresh intervals; repeated ticks don't queue extra copies. Latency excludes time waiting for a slot. Pausing drops queued probes, not those already in flight.
 - **Sync:** the focused node's `/api/v1/p2p/sync/status` supplies pending DAGs, active and queued push jobs and the cumulative push failure count. `?` means unavailable, never zero. The status and health reads are independent. No counter proves delivery. Use [head comparison](#replication-lab) for a specific document.
 - **Resources:** Linux shows resident memory in KiB and cumulative user + system CPU time for the process LazyDefra started, not a percentage. External processes, other platforms and unavailable procfs readings have no resource sample.
 - **Pause:** `p` suspends periodic health and monitor sampling while the monitor is open. In-flight health checks can finish; child events and logs continue. Use `r` for one sample or `p` to resume. Only the summary automatically reads sync counters.
@@ -749,6 +757,22 @@ lazydefra --config team.toml --node staging
 ```
 
 `--check` validates the file and optional selection. It does not run the CLI, check credentials, test ports or validate version-specific DefraDB flags.
+
+### Workspace upgrades
+
+On `main`, `--init` creates **format 1**. Existing workspaces without a version remain usable. Opening, checking, running a workflow or adding a node does not opt an old file into the new format. **Keep the file unversioned if you also use v0.1.0**: that client rejects the new key.
+
+To switch, close other editors and LazyDefra sessions first:
+
+```sh
+lazydefra-preview -c team.toml --check
+lazydefra-preview -c team.toml --migrate-config
+lazydefra-preview -c team.toml --check
+```
+
+The offline migration creates `team.toml.v0.bak` beside the original, then adds only the top-level `format_version = 1`. Keep the backup private. No saved queries or node directories move. Repeating the command on format 1 makes no changes. Invalid files, unsupported versions, a symlinked migration target or a pre-existing backup block replacement. Don't delete a backup to bypass an error; inspect both files.
+
+To go back, close LazyDefra, keep a separate copy of any newer edits, then restore the backup at the original path and check it with your old client. Don't simply lower a newer workspace's version number.
 
 ### Managed processes
 
