@@ -24,6 +24,52 @@ bash install.sh v0.1.0 --archive-dir .
 
 For development builds from a trusted checkout, use `cargo run --locked`. The checkout also includes [Unix](../scripts/install.sh) and [Windows](../scripts/install.ps1) installers for testing native packages; they require a matching archive. v0.1.0 has no macOS or Windows archive.
 
+### Release candidate
+
+[**v0.2.0-rc.1**](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.1) is for testing, not a stable upgrade. The archives include the client, both manuals, example workspaces and the optional extension tools. They do not install DefraDB. Live server compatibility is tested on Linux; the other platforms are client builds.
+
+In a **new empty directory**, download `provenance.json` and the archive for your system from that release. Use a current [GitHub CLI](https://cli.github.com/) to verify the signed archive **before** extracting it. The bundle avoids a GitHub login; verification can still need network access for trust material. Stop if verification fails. For a full check against the release commit, see [provenance verification](compatibility.md#release-engineering-checks).
+
+**Linux x86-64 (glibc) or Apple silicon macOS** — run in Bash:
+
+```bash
+(
+  set -e
+  tag=v0.2.0-rc.1
+  case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
+    Darwin-arm64) target=aarch64-apple-darwin ;;
+    *) echo 'No matching Unix archive'; exit 1 ;;
+  esac
+  file=lazydefra-$tag-$target.tar.gz
+  gh attestation verify "$file" --bundle provenance.json --repo sourcenetwork/lazydefra \
+    --signer-workflow sourcenetwork/lazydefra/.github/workflows/release.yml \
+    --source-ref "refs/tags/$tag" --deny-self-hosted-runners
+  tar -xzf "$file"
+  mv lazydefra lazydefra-preview
+  ./lazydefra-preview --version
+  ./lazydefra-preview --playground examples/scenarios/star.toml
+)
+```
+
+**Windows x86-64** — run in PowerShell:
+
+```powershell
+$tag = 'v0.2.0-rc.1'
+$file = "lazydefra-$tag-x86_64-pc-windows-msvc.tar.gz"
+gh attestation verify $file --bundle provenance.json --repo sourcenetwork/lazydefra `
+  --signer-workflow sourcenetwork/lazydefra/.github/workflows/release.yml `
+  --source-ref "refs/tags/$tag" --deny-self-hosted-runners
+if ($LASTEXITCODE) { throw 'Release verification failed' }
+tar.exe -xzf $file
+if ($LASTEXITCODE) { throw 'Extraction failed' }
+Rename-Item lazydefra.exe lazydefra-preview.exe -ErrorAction Stop
+.\lazydefra-preview.exe --version
+.\lazydefra-preview.exe --playground examples/scenarios/star.toml
+```
+
+Press **a** to review, **n** to cancel and **q** to quit. No server or DefraDB executable is needed for this review. To run the experiment, [configure a trusted DefraDB CLI](#replay-a-scenario) first. To use the rest of the guide, run `./lazydefra-preview` (Windows: `.\lazydefra-preview.exe`) from the extracted directory. Keep shared workspaces [unversioned](#workspace-upgrades) while using v0.1.0. Delete the extracted directory when finished, after saving any files you created there.
+
 ### Package managers
 
 Use one installation method per binary. Run `command -v lazydefra` to check which copy wins on `PATH`. Both recipes install the v0.1.0 client and manuals, not DefraDB or features marked **on `main`**. They pin different inputs: Homebrew verifies the source archive, Arch verifies the prebuilt Linux archive. Neither is a submission to an external registry.
@@ -369,7 +415,7 @@ Start with **Star** for DefraDB.rs v0.20.0 or current `main`. Before starting, *
 | Key | What to look for |
 | :--- | :--- |
 | `s` | Seed three Notes on `n1`. All five nodes must show matching heads. Star uses direct pushes; Hub uses topic subscriptions. |
-| `p` | Unsubscribe from the topic-only hub or remove the star pushes. For up to five seconds, disconnect peers found on either side of the cut until two checks 250 ms apart show the last node isolated. The hub stays up but does not relay peer connections. |
+| `p` | Unsubscribe from the topic-only hub or remove the star pushes. Disconnect the last node and check both sides for up to five seconds. Two snapshots must show isolation, 750 ms apart on v0.20.0 or 250 ms on pinc. The hub stays up but does not relay peer connections. |
 | `w` | Write `west` and `east` concurrently to the first Note on opposite sides. Look for distinct new heads on `n1` and `n5`. |
 | `c` | Replay the eastern branch to `n1`. After observing both tips, write `revision: 1` to create a merge and push it to all peers. Both parent IDs and every fixture head must match the expected result. Hub mode then restores subscriptions. |
 

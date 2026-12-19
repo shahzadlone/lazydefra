@@ -48,7 +48,7 @@ For the [timeline](usage.md#trace-replication), check the receiver's `/api/v1/ev
 
 On v0.20.0, use distinct nonzero TCP ports for HTTP and libp2p. The peer listener starts first and can take the planned HTTP port if given `/tcp/0`. A failed HTTP bind can still produce exit status 0. Pinc uses UDP and can select its own port.
 
-To exercise late libp2p discovery on a disposable Star, connect `n2` to `n5` during partition setup after the first empty peer list on `n5`. Setup must close the new link and observe two clean snapshots at least 250 ms apart within five seconds. Repeat **after** isolation is reported: `w` must now refuse to write, not silently restore the partition. Never count missing topology data as a clean snapshot.
+On v0.20.0, a remote hangup clears active peers but not the local Kademlia route. Disconnect each crossing pair from **both** ends, even if already inactive. Do not apply that rule to pinc: the disconnecting side must explicitly redial. To exercise delayed libp2p discovery on a disposable Star, connect `n2` to `n5` about 500 ms after the first empty peer list on `n5`. Setup must close the new link and observe two clean snapshots at least 750 ms apart within five seconds. Repeat **after** isolation is reported: `w` must refuse to write, not silently restore the partition. Never count missing topology data as a clean snapshot.
 
 [Advanced Query Studio](usage.md#advanced-query-studio) checks variable-bound plans on two profiles, known COSINE and BM25 ranks, transaction isolation, discard and commit. Check `handlers/graphql/transactions.rs`, `x-defradb-tx`, `identity token`, `FullTextIndexes` and `@explain(type: execute)` when upgrading. On Unix the current CLI also reads a protected document inside a signed transaction. Test a dropped commit reply with a disposable forwarding proxy: expect exactly one POST to `/tx/{id}`, then GET. v0.20.0 returns 405 for GET; never infer rollback from that. Upstream must return `committed` after a landed commit. Do not log authorization headers.
 
@@ -112,7 +112,8 @@ On Unix the live contract uses an isolated file keyring and local document ACP. 
 1. Update the package version, manual headers and [install commands](../README.md#install) together. Run `bash scripts/package.sh` on each native host (Linux x86-64, Apple silicon macOS, Windows x86-64 with Git Bash and PowerShell). Push CI checks the extracted binary, starter workspace, examples, checksum rejection, install, repair and uninstall. Separately test upgrading from a previous release when available, exercise the installed TUI and render both manuals. Client checks on macOS and Windows do not imply live DefraDB support there.
 2. Run `cargo audit --deny warnings` against the current RustSec database and the locked dependency graph. CI also runs this check daily. Resolve findings before tagging. Never skip the live contract because an upstream artifact was cancelled: test a newly resolved head and record the SHA that actually ran.
 3. Require successful push CI on the same LazyDefra commit on both repositories. Create an annotated version tag on that commit with the exact pinned and upstream DefraDB.rs commit IDs, test scope, installation link and known limits. Push the same tag to both destinations without moving an existing tag.
-4. The [release workflow](../.github/workflows/release.yml) requires successful `main` push CI for the tagged commit and all three native packages before it publishes the annotated tag notes, archives and `SHA256SUMS`. Check each repository's release independently and verify each downloaded archive before announcing it. The existing v0.1.0 release remains Linux-only.
+4. Use `vX.Y.Z-rc.N` for a candidate, never `vX.Y.Z`. The [release workflow](../.github/workflows/release.yml) checks both repositories' `main` runs, then builds three native packages per repository. Candidate tags publish as prereleases with **Latest** disabled. Keep the stable install, formula and Arch pins unchanged. The two compatibility jobs annotate successful runs with the tested DefraDB.rs commits; compare them with the tag notes.
+5. Wait for **Verify published download** on all three native runners in both repositories. Each uses that repository's release assets and checks the release channel, signed archive, signed manifest, native installer, installed terminal, repair and removal. These checks run **after** publication. A failed or missing check blocks sign-off even if a release page exists. Never move a tag to fix a candidate; use the next RC number.
 
 ### Release engineering checks
 
@@ -145,19 +146,19 @@ The previous build fetched both lists twice. Expect one health/version pair per 
 
 **Release inputs:** Linux CI records the sorted all-target dependency inventory. Review new license expressions and checksums before changing the allowlist; missing metadata, unpinned sources or toolchain drift fail the check. This is separate from RustSec, project licensing, compatibility of license terms and required notices.
 
-**Provenance:** the release job signs and verifies the three archives and `SHA256SUMS` against the tag and commit before publishing. For each repository, download all four files into a separate empty directory. Set `repo` to the corresponding `owner/lazydefra`, `tag` to the version tag and `commit` to the full reviewed commit SHA. Use a current [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) and GNU coreutils:
+**Provenance:** the release job signs and verifies the three archives and `SHA256SUMS` against the tag and commit before publishing. For each repository, download those four files and the signature bundle `provenance.json` into a separate empty directory. Set `repo` to the corresponding `owner/lazydefra`, `tag` to the version tag and `commit` to the full reviewed commit SHA. Use Bash, a current [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify) and GNU coreutils:
 
 ```sh
 set -e
 for file in SHA256SUMS lazydefra-"$tag"-{x86_64-unknown-linux-gnu,aarch64-apple-darwin,x86_64-pc-windows-msvc}.tar.gz; do
-  gh attestation verify "$file" --repo "$repo" \
+  gh attestation verify "$file" --repo "$repo" --bundle provenance.json \
     --signer-workflow "$repo/.github/workflows/release.yml" \
     --source-ref "refs/tags/$tag" --source-digest "$commit" --deny-self-hosted-runners
 done
 sha256sum --check --strict SHA256SUMS
 ```
 
-Stop on a missing or unverifiable file. The original Linux-only v0.1.0 predates attestations; use its [pinned install instructions](../README.md#install).
+Stop on a missing or unverifiable file. To additionally check GitHub's current repository association, sign in and repeat without `--bundle provenance.json`. From a trusted checkout of the same tag with the terminal dependencies active, run `bash scripts/package.sh "$tag" --archive-dir /absolute/path/to/verified/files` on the matching host. This executes the downloaded code, not a rebuild. The original Linux-only v0.1.0 predates attestations; use its [pinned install instructions](../README.md#install).
 
 ### Distribution checks
 
@@ -165,7 +166,7 @@ Run `bash scripts/check-upgrade.sh` on Linux x86-64 after `bash scripts/package.
 
 For the shutdown check, use a numeric loopback profile and a DNS server that receives requests but never responds in an isolated network namespace. Expect no DNS traffic by default. With `--notify-updates`, quit while GitHub resolution is pending: check **process exit**, not just terminal restoration. Neither quitting nor a timed-out `--check-update` should wait for the system resolver's longer timeout.
 
-After verifying a new release, update the [formula](../Formula/lazydefra.rb) and [Arch recipe](../packaging/aur/PKGBUILD) in a **separate** change. Pin the GitHub source tarball digest for Homebrew (verify its commit against the annotated tag), and the Source Network Linux asset digest for Arch (compare `SHA256SUMS` and the GitHub asset digest). Reset `pkgrel` to 1 on a version bump. Regenerate metadata with `(cd packaging/aur && makepkg --printsrcinfo > .SRCINFO)`. Push CI builds the formula in a local macOS tap and uses an isolated Arch environment to check `.SRCINFO`, install the package and remove it. Never substitute a mirror archive or skip verification. Resolve licensing and contribution terms before external submissions.
+After verifying a new stable release, update the [formula](../Formula/lazydefra.rb) and [Arch recipe](../packaging/aur/PKGBUILD) in a **separate** change. Pin the GitHub source tarball digest for Homebrew (verify its commit against the annotated tag), and the Source Network Linux asset digest for Arch (compare `SHA256SUMS` and the GitHub asset digest). Reset `pkgrel` to 1 on a version bump. Regenerate metadata with `(cd packaging/aur && makepkg --printsrcinfo > .SRCINFO)`. Push CI builds the formula in a local macOS tap and uses an isolated Arch environment to check `.SRCINFO`, install the package and remove it. Never substitute a mirror archive or skip verification. Resolve licensing and contribution terms before external submissions.
 
 ## Maintaining the baseline
 

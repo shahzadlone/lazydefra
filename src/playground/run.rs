@@ -231,26 +231,36 @@ impl Run {
                 self.link(0, RemoveReplicator, peer).await?;
             }
         }
-        // libp2p discovery can dial another peer after the first disconnect.
-        // Restart the quiet interval on any crossing. Never repair a cut once
-        // declared isolated, or retry a request whose outcome is unknown.
+        // v0.20.0 removes Kademlia routes only on explicit local disconnect,
+        // even for peers no longer active. Clear both ends of every possible
+        // crossing, then observe past libp2p-kad's 500 ms automatic bootstrap.
+        // Pinc disconnects are sticky: only the side that will redial may block.
+        let libp2p = self.cluster.addresses[last].starts_with("/ip4/");
+        let quiet = Duration::from_millis(if libp2p { 750 } else { 250 });
         timeout(Duration::from_secs(5), async {
+            let mut purge_routes = libp2p;
             let mut clear = false;
             loop {
                 let peers = self.crossing_peers().await?;
-                if peers.is_empty() {
+                if !purge_routes && peers.is_empty() {
                     if clear {
                         return Ok::<_, anyhow::Error>(());
                     }
                     clear = true;
-                    sleep(Duration::from_millis(250)).await;
-                } else {
-                    clear = false;
-                    for peer in peers {
-                        self.link(peer, Disconnect, last).await?;
-                    }
-                    sleep(Duration::from_millis(100)).await;
+                    sleep(quiet).await;
+                    continue;
                 }
+                for peer in 0..last {
+                    if purge_routes || peers.contains(&peer) {
+                        self.link(peer, Disconnect, last).await?;
+                        if libp2p {
+                            self.link(last, Disconnect, peer).await?;
+                        }
+                    }
+                }
+                purge_routes = false;
+                clear = false;
+                sleep(Duration::from_millis(100)).await;
             }
         })
         .await

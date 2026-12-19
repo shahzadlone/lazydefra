@@ -140,3 +140,6 @@ contract() {
     fi
 }
 contract
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    echo "::notice::Verified DefraDB.rs $LAZYDEFRA_TEST_COMMIT"
+fi
