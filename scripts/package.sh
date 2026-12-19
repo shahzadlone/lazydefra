@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Build locally, or exercise already attested release files without rebuilding.
 set -euo pipefail
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    trap 'echo "::error file=scripts/package.sh,line=$LINENO::Native package check failed"' ERR
+fi
 cd "$(dirname "$0")/.."
 version=$(cargo metadata --locked --no-deps --format-version 1 | jq -erj '.packages[] | select(.name == "lazydefra") | .version')
 tag=${1-v$version}
@@ -38,8 +41,16 @@ fi
 # for the installer, including during the repair test.
 (
     cd "$work"
-    entry=$("${sha[@]}" "$archive")
-    [[ $(grep -Fxc "$entry" SHA256SUMS) == 1 ]] || { echo "Bad checksum for $archive" >&2; exit 1; }
+    # Linux publishes two spaces; Git Bash can emit a binary '*' marker instead.
+    expected=$(awk -v file="$archive" '
+        { sub(/\r$/, "") }
+        $0 == $1 "  " file || $0 == $1 " *" file { print tolower($1) }
+    ' SHA256SUMS)
+    actual=$("${sha[@]}" "$archive")
+    [[ $expected =~ ^[0-9a-f]{64}$ && $expected == "${actual%% *}" ]] || {
+        echo "Bad checksum for $archive" >&2
+        exit 1
+    }
 )
 
 # Native Windows programs need drive-qualified absolute paths, not Git Bash's /c/...

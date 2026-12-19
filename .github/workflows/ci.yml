@@ -73,6 +73,17 @@ jobs:
       - name: Smoke-test native archive, examples, installation, upgrade and removal
         if: github.event_name == 'push'
         run: bash scripts/package.sh
+      - name: Exercise the installed terminal with a release-style checksum manifest
+        if: github.event_name == 'push'
+        run: |
+          tag=v$(cargo metadata --locked --no-deps --format-version 1 | jq -erj '.packages[] | select(.name == "lazydefra") | .version')
+          mkdir downloads
+          cp target/dist/*.tar.gz downloads/
+          # Exercise both GNU checksum formats, including Linux -> Git Bash.
+          marker=' '
+          if [[ $RUNNER_OS == Linux ]]; then marker='*'; fi
+          awk -v marker="$marker" '{print $1 " " marker substr($0, 67)}' target/dist/SHA256SUMS > downloads/SHA256SUMS
+          bash scripts/package.sh "$tag" --archive-dir downloads
       - name: Measure input, memory, paging and concurrency budgets
         if: runner.os == 'Linux' && github.event_name == 'push'
         run: python3 scripts/check-performance.py target/x86_64-unknown-linux-gnu/release/lazydefra | tee -a "$GITHUB_STEP_SUMMARY"

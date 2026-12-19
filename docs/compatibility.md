@@ -115,6 +115,8 @@ On Unix the live contract uses an isolated file keyring and local document ACP. 
 4. Use `vX.Y.Z-rc.N` for a candidate, never `vX.Y.Z`. The [release workflow](../.github/workflows/release.yml) checks both repositories' `main` runs, then builds three native packages per repository. Candidate tags publish as prereleases with **Latest** disabled. Keep the stable install, formula and Arch pins unchanged. The two compatibility jobs annotate successful runs with the tested DefraDB.rs commits; compare them with the tag notes.
 5. Wait for **Verify published download** on all three native runners in both repositories. Each uses that repository's release assets and checks the release channel, signed archive, signed manifest, native installer, installed terminal, repair and removal. These checks run **after** publication. A failed or missing check blocks sign-off even if a release page exists. Never move a tag to fix a candidate; use the next RC number.
 
+For a checksum failure, check the exact archive name and digest. GNU manifests can use two spaces or a space and `*` before the name. Push CI exercises the archive-directory path with the installed client before tagging, including a Linux-style manifest on Windows. Missing, duplicate or mismatched entries for the native archive must fail before extraction.
+
 ### Release engineering checks
 
 Use Rust from [rust-toolchain.toml](../rust-toolchain.toml) and Python 3.12. From a clean checkout:

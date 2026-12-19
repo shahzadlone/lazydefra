@@ -26,7 +26,7 @@ For development builds from a trusted checkout, use `cargo run --locked`. The ch
 
 ### Release candidate
 
-[**v0.2.0-rc.1**](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.1) is for testing, not a stable upgrade. The archives include the client, both manuals, example workspaces and the optional extension tools. They do not install DefraDB. Live server compatibility is tested on Linux; the other platforms are client builds.
+[**v0.2.0-rc.2**](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.2) is for testing, not a stable upgrade. The archives include the client, both manuals, example workspaces and the optional extension tools. They do not install DefraDB. Live server compatibility is tested on Linux; the other platforms are client builds.
 
 In a **new empty directory**, download `provenance.json` and the archive for your system from that release. Use a current [GitHub CLI](https://cli.github.com/) to verify the signed archive **before** extracting it. The bundle avoids a GitHub login; verification can still need network access for trust material. Stop if verification fails. For a full check against the release commit, see [provenance verification](compatibility.md#release-engineering-checks).
 
@@ -35,7 +35,7 @@ In a **new empty directory**, download `provenance.json` and the archive for you
 ```bash
 (
   set -e
-  tag=v0.2.0-rc.1
+  tag=v0.2.0-rc.2
   case "$(uname -s)-$(uname -m)" in
     Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
     Darwin-arm64) target=aarch64-apple-darwin ;;
@@ -55,7 +55,7 @@ In a **new empty directory**, download `provenance.json` and the archive for you
 **Windows x86-64** — run in PowerShell:
 
 ```powershell
-$tag = 'v0.2.0-rc.1'
+$tag = 'v0.2.0-rc.2'
 $file = "lazydefra-$tag-x86_64-pc-windows-msvc.tar.gz"
 gh attestation verify $file --bundle provenance.json --repo sourcenetwork/lazydefra `
   --signer-workflow sourcenetwork/lazydefra/.github/workflows/release.yml `

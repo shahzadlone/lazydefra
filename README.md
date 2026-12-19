@@ -47,7 +47,7 @@ The [pinned installer](https://github.com/sourcenetwork/lazydefra/blob/237df92f3
 
 [**v0.1.0 usage guide**](https://github.com/sourcenetwork/lazydefra/blob/v0.1.0/docs/usage.md) · [Downloads and checksums](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) · [Offline install, upgrades and removal](docs/usage.md#native-installers)
 
-**Looking for macOS, Windows or the new tools?** [Try v0.2.0-rc.1 alongside stable](docs/usage.md#release-candidate). The prerelease includes Linux x86-64, Apple silicon and Windows x86-64 binaries, both manuals and runnable examples.
+**Looking for macOS, Windows or the new tools?** [Try v0.2.0-rc.2 alongside stable](docs/usage.md#release-candidate). The prerelease includes Linux x86-64, Apple silicon and Windows x86-64 binaries, both manuals and runnable examples.
 
 <details>
 <summary>Build the same release with Cargo</summary>
@@ -161,7 +161,7 @@ Press <kbd>F5</kbd> to review, then <kbd>y</kbd> to submit. Look for `Dune` and 
 
 ## Try the preview
 
-[**Download v0.2.0-rc.1**](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.1) · [Verify and run without replacing stable](docs/usage.md#release-candidate) · [Release checks](docs/compatibility.md#release-checkpoint)
+[**Download v0.2.0-rc.2**](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.2) · [Verify and run without replacing stable](docs/usage.md#release-candidate) · [Release checks](docs/compatibility.md#release-checkpoint)
 
 Features marked **on `main`** aren't in v0.1.0. Quit the release before opening the same sandbox in the preview. The commands below use `lazydefra-preview` for the preview executable.
 
