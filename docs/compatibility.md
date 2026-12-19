@@ -48,6 +48,8 @@ For the [timeline](usage.md#trace-replication), check the receiver's `/api/v1/ev
 
 On v0.20.0, use distinct nonzero TCP ports for HTTP and libp2p. The peer listener starts first and can take the planned HTTP port if given `/tcp/0`. A failed HTTP bind can still produce exit status 0. Pinc uses UDP and can select its own port.
 
+To exercise late libp2p discovery on a disposable Star, connect `n2` to `n5` during partition setup after the first empty peer list on `n5`. Setup must close the new link and observe two clean snapshots at least 250 ms apart within five seconds. Repeat **after** isolation is reported: `w` must now refuse to write, not silently restore the partition. Never count missing topology data as a clean snapshot.
+
 [Advanced Query Studio](usage.md#advanced-query-studio) checks variable-bound plans on two profiles, known COSINE and BM25 ranks, transaction isolation, discard and commit. Check `handlers/graphql/transactions.rs`, `x-defradb-tx`, `identity token`, `FullTextIndexes` and `@explain(type: execute)` when upgrading. On Unix the current CLI also reads a protected document inside a signed transaction. Test a dropped commit reply with a disposable forwarding proxy: expect exactly one POST to `/tx/{id}`, then GET. v0.20.0 returns 405 for GET; never infer rollback from that. Upstream must return `committed` after a landed commit. Do not log authorization headers.
 
 [Import and export](usage.md#import-and-export) runs before peer enrollment. Check a multi-page CSV and JSON round trip, a selected story with a renamed author, and a unique-index failure on row two. Verify that the restored story points to the newly returned author ID and row three was never submitted. Do not infer a rollback from a missing receipt.

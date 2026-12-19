@@ -33,6 +33,35 @@ pub struct Run {
     pub branches: Option<[String; 2]>,
 }
 
+// A snapshot is not atomic: either endpoint can be first to report a new
+// connection. Only return owned peers, always on the side that will redial.
+fn crossing(rows: &[topology::Profile], addresses: &[String]) -> Result<Vec<usize>> {
+    let last = rows.len() - 1;
+    for (i, row) in rows.iter().enumerate() {
+        ensure!(
+            row.active_error.is_none()
+                && row.push_error.is_none()
+                && row.addresses.as_ref().is_ok_and(|v| v == &addresses[i..=i])
+                && row.collections.as_ref().is_ok_and(Vec::is_empty)
+                && row.documents.as_ref().is_ok_and(Vec::is_empty)
+                && row.links.iter().all(|link| {
+                    !link.push && matches!(link.owner, Owner::Profile(j) if j != i)
+                }),
+            "Partition unconfirmed at n{}: unexpected routes or missing evidence",
+            i + 1
+        );
+    }
+    let sees = |i: usize, j| {
+        rows[i]
+            .links
+            .iter()
+            .any(|link| link.active && link.owner == Owner::Profile(j))
+    };
+    Ok((0..last)
+        .filter(|&i| sees(i, last) || sees(last, i))
+        .collect())
+}
+
 impl Run {
     pub fn new(binary: &str) -> Result<Self> {
         let client = api::client_builder()
@@ -174,29 +203,18 @@ impl Run {
         Ok(())
     }
 
-    // The last node must be isolated on both sides, including any links
-    // formed during gossip. Missing evidence never counts as an empty list.
-    async fn cut_verified(&self) -> Result<()> {
+    async fn crossing_peers(&self) -> Result<Vec<usize>> {
         self.check()?;
         let rows = topology::snapshot(&self.client, self.nodes()).await;
-        let last = rows.len() - 1;
-        for (i, row) in rows.iter().enumerate() {
-            ensure!(
-                row.active_error.is_none()
-                    && row.push_error.is_none()
-                    && row
-                        .addresses
-                        .as_ref()
-                        .is_ok_and(|v| v.contains(&self.cluster.addresses[i]))
-                    && row.collections.as_ref().is_ok_and(Vec::is_empty)
-                    && row.documents.as_ref().is_ok_and(Vec::is_empty)
-                    && row.links.iter().all(|link| !link.push
-                        && i != last
-                        && matches!(link.owner,Owner::Profile(j) if j!=last)),
-                "Partition unconfirmed at n{}: routes or missing evidence",
-                i + 1
-            );
-        }
+        self.check()?;
+        crossing(&rows, &self.cluster.addresses)
+    }
+
+    async fn cut_verified(&self) -> Result<()> {
+        ensure!(
+            self.crossing_peers().await?.is_empty(),
+            "Partition lost: a peer reconnected"
+        );
         Ok(())
     }
 
@@ -213,28 +231,30 @@ impl Run {
                 self.link(0, RemoveReplicator, peer).await?;
             }
         }
-        let rows = topology::snapshot(&self.client, self.nodes()).await;
-        for (i, row) in rows[..last].iter().enumerate() {
-            if row
-                .links
-                .iter()
-                .any(|l| l.active && l.owner == Owner::Profile(last))
-            {
-                self.link(i, Disconnect, last).await?;
-            }
-        }
+        // libp2p discovery can dial another peer after the first disconnect.
+        // Restart the quiet interval on any crossing. Never repair a cut once
+        // declared isolated, or retry a request whose outcome is unknown.
         timeout(Duration::from_secs(5), async {
+            let mut clear = false;
             loop {
-                if self.cut_verified().await.is_ok() {
-                    break;
+                let peers = self.crossing_peers().await?;
+                if peers.is_empty() {
+                    if clear {
+                        return Ok::<_, anyhow::Error>(());
+                    }
+                    clear = true;
+                    sleep(Duration::from_millis(250)).await;
+                } else {
+                    clear = false;
+                    for peer in peers {
+                        self.link(peer, Disconnect, last).await?;
+                    }
+                    sleep(Duration::from_millis(100)).await;
                 }
-                sleep(Duration::from_millis(100)).await;
             }
         })
         .await
-        .context("Partition not observed; no writes sent")?;
-        sleep(Duration::from_millis(250)).await;
-        self.cut_verified().await?;
+        .context("Partition not observed; no writes sent")??;
         ensure!(
             self.sample().await? == self.tips,
             "Fixture changed before partition"
@@ -368,5 +388,47 @@ impl Run {
         self.tips = tips;
         self.phase = Phase::Merged;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use topology::{Link, Profile};
+
+    #[test]
+    fn partition_tracks_asymmetric_links_but_never_targets_unknown_peers() {
+        let addresses = ["a", "b", "c"].map(String::from);
+        let mut rows = addresses.each_ref().map(|address| Profile {
+            addresses: Ok(vec![address.clone()]),
+            active_error: None,
+            push_error: None,
+            collections: Ok(vec![]),
+            documents: Ok(vec![]),
+            links: vec![],
+        });
+        let peer = |i: usize| Link {
+            id: addresses[i].clone(),
+            owner: Owner::Profile(i),
+            active: true,
+            push: false,
+            collections: None,
+            observers: 1,
+        };
+        rows[0].links.push(peer(1));
+        assert!(crossing(&rows, &addresses).unwrap().is_empty());
+        rows[2].links.push(peer(1));
+        assert_eq!(crossing(&rows, &addresses).unwrap(), [1]);
+        rows[0].links.push(peer(2));
+        rows[1].links.push(peer(2));
+        assert_eq!(crossing(&rows, &addresses).unwrap(), [0, 1]);
+        rows[2].links[0].owner = Owner::External;
+        assert!(crossing(&rows, &addresses).is_err());
+        rows[2].links.clear();
+        rows[1].active_error = Some("unavailable".into());
+        assert!(crossing(&rows, &addresses).is_err());
+        rows[1].active_error = None;
+        rows[0].links[0].push = true;
+        assert!(crossing(&rows, &addresses).is_err());
     }
 }

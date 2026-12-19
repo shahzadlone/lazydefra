@@ -369,7 +369,7 @@ Start with **Star** for DefraDB.rs v0.20.0 or current `main`. Before starting, *
 | Key | What to look for |
 | :--- | :--- |
 | `s` | Seed three Notes on `n1`. All five nodes must show matching heads. Star uses direct pushes; Hub uses topic subscriptions. |
-| `p` | Unsubscribe every node from the topic-only hub, or remove the star pushes. Disconnect the last node from every peer and check both sides for crossing links. The hub stays up but does not relay peer connections. |
+| `p` | Unsubscribe from the topic-only hub or remove the star pushes. For up to five seconds, disconnect peers found on either side of the cut until two checks 250 ms apart show the last node isolated. The hub stays up but does not relay peer connections. |
 | `w` | Write `west` and `east` concurrently to the first Note on opposite sides. Look for distinct new heads on `n1` and `n5`. |
 | `c` | Replay the eastern branch to `n1`. After observing both tips, write `revision: 1` to create a merge and push it to all peers. Both parent IDs and every fixture head must match the expected result. Hub mode then restores subscriptions. |
 
