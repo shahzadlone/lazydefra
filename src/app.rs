@@ -2,6 +2,7 @@ pub mod advanced;
 pub mod batch;
 pub mod documents;
 mod explorer;
+pub mod extensions;
 use explorer::Output;
 pub use explorer::{Explorer, ExplorerMode, View};
 pub mod history;
@@ -71,6 +72,7 @@ pub enum Mode {
     Query(query::Dialog),
     Advanced(advanced::Dialog),
     Transfer(Box<transfer::Dialog>),
+    Extensions(extensions::Dialog),
     Lab(lab::Dialog),
     Operations(operations::Dialog),
     Add {
@@ -195,6 +197,7 @@ pub struct App {
     pub notice: String,
     pub hub: lab::Hub,
     pub batch: batch::Batch,
+    pub extensions: extensions::Extensions,
     resolution: u64,
     tx: mpsc::Sender<Message>,
     client: reqwest::Client,
@@ -231,6 +234,7 @@ impl App {
             notice: String::new(),
             hub: lab::Hub::default(),
             batch: batch::Batch::default(),
+            extensions: extensions::Extensions::default(),
             resolution: 0,
             tx,
             client: api::client()?,
@@ -325,6 +329,7 @@ impl App {
     }
 
     pub async fn shutdown(&mut self) {
+        self.extensions.shutdown().await;
         for state in &mut self.states {
             state.query.stop();
         }

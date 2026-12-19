@@ -248,8 +248,8 @@ impl Options {
     async fn execute(self, cli: Cli, out: &mut impl Write) -> io::Result<ExitCode> {
         let load = || -> Result<_> {
             ensure!(
-                !cli.check && !cli.init && cli.playground.is_none(),
-                "Do not combine run with --check, --init or --playground"
+                !cli.check && !cli.init && cli.playground.is_none() && cli.extensions.is_none(),
+                "Do not combine run with --check, --init, --playground or --extensions"
             );
             let implicit = cli.config.is_none();
             let path = match cli.config {

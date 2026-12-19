@@ -105,7 +105,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ### 19. Extensions · P2
 
-- Define versioned interfaces for opt-in custom commands, panels and configurable integrations. Show the executable and requested access before enabling an integration. Keep built-in workflows independent of extensions.
+- **Implemented on `main`:** [Extensions](usage.md#extensions) loads a separate v1 manifest on request. F11 reviews executable paths, arguments and data access for each profile. Read-only panels refresh manually; commands need separate approval on every run. Failures disable the affected integration, not the workspace.
 - **Acceptance:** load a read-only panel and a custom command, reject an incompatible interface and disable a failing extension without losing the workspace. Never pass credentials or document data implicitly.
 
 ### 20. Distribution · P0

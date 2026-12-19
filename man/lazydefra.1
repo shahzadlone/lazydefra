@@ -5,6 +5,7 @@ lazydefra \- manage DefraDB nodes in a keyboard-driven terminal
 .B lazydefra
 .RB [ \-c " file" ]
 .RB [ \-n " name" ]
+.RB [ \-\-extensions " file" ]
 .RB [ \-\-check ]
 .br
 .B lazydefra
@@ -44,8 +45,13 @@ Open a Network Playground scenario without contacting workspace nodes.
 Use the configured DefraDB executable or defradb if the default workspace
 is absent. Cannot be combined with \-\-node or \-\-init.
 .TP
+.B \-\-extensions FILE
+Load a separate v1 manifest for F11. No programs are enabled at startup.
+An invalid file leaves built-in actions available. Cannot be used with
+run, \-\-init or \-\-playground. See lazydefra(5).
+.TP
 .B \-\-check
-Validate the workspace, selection or scenario and exit without
+Validate the workspace, selection, extension manifest or scenario and exit without
 contacting any nodes or running the configured executable.
 .TP
 .BR \-h ", " \-\-help
@@ -114,6 +120,15 @@ and c for unsigned read probes and local CLI help (CLI skipped on read-only
 profiles). A question mark means unavailable, not zero.
 Use d to preview sanitized diagnostics for one profile, y to save a new JSON
 file beside the workspace, or Escape to cancel. Logs and paths are excluded.
+.TP
+.B F11
+Open Extensions. Select with j/k and press Enter to review executable,
+arguments and requested data. Press y to enable for this profile and
+session, replacing any prior grant. Enter opens a panel or reviews one
+command. Press r to refresh a panel, y to run a reviewed command once,
+or d in the list to disable. Read-only profiles block commands.
+Escape or Ctrl+C during execution cancels and disables the entry.
+Failures do not roll back changes. Only run trusted programs: no sandbox.
 .TP
 .B F10
 Open Network Playground on disposable development nodes.

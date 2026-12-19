@@ -56,6 +56,7 @@ const ACTIONS: &[Action] = &[
         F(12),
         "Advanced Query Studio: profile, compare plans, transactions, vector and BM25",
     ),
+    action(F(11), "Extensions: read-only panels and custom commands"),
     action(Char(':'), "DefraDB client command"),
     action(Char('W'), "Workspace groups and batch actions"),
     action(

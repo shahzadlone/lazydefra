@@ -17,6 +17,7 @@
   <a href="docs/usage.md#replication-lab"><strong>Replication</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#workspace-automation"><strong>Groups</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#headless-automation"><strong>Automation</strong></a> &nbsp;·&nbsp;
+  <a href="docs/usage.md#extensions"><strong>Extensions</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#keyboard-map"><strong>Keys</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#workspaces"><strong>Configuration</strong></a>
 </p>
@@ -269,6 +270,17 @@ lazydefra-preview -c examples/automation.toml run --group development \
 ```
 
 Check each target, command and variable. `observer` is read-only, so it stays out of the writes. Replace `--dry-run` with `--approve-writes` **only on fresh, running sandbox nodes**. [Run saved queries, replay a partition and consume JSON Lines in CI](docs/usage.md#headless-automation).
+
+### Add your own panel
+
+On `main`, [load the example extensions](docs/usage.md#extensions) and press <kbd>F11</kbd>. **Node pulse** compares the last health probe with a latency budget. **Direct health check** sends one fresh request after you approve the endpoint.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/extensions.png">
+  <img src="docs/assets/extensions.gif" width="100%" alt="Reviewing a status-only panel, opening Node pulse and approving a separate direct health check.">
+</picture>
+
+Programs are off by default. Review the path, arguments and access before enabling one. **Only use trusted programs:** they run as your OS user, not in a sandbox.
 
 ### Who can see this document?
 

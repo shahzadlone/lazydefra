@@ -1,0 +1,16 @@
+# Place this manifest beside the compiled node_tools example.
+version = 1
+
+[[extensions]]
+name = "Node pulse"
+kind = "panel"
+access = "status"
+executable = "node_tools"
+args = ["pulse", "100"] # latency budget in milliseconds
+
+[[extensions]]
+name = "Direct health check"
+kind = "command"
+access = "endpoint"
+executable = "node_tools"
+args = ["probe"]

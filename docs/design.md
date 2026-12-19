@@ -84,6 +84,12 @@ The selector builds a fixed plan in workspace order. Only eligible rows receive 
 
 [Headless automation](usage.md#headless-automation) shares batch exclusions, client argument checks and request execution with `W`. There is no session state, default target, implicit process startup or terminal initialization. The runner snapshots the workspace, workflow and any saved drafts, validates every step and checks approval before dispatch. Up to four requests are in flight; results stream in workspace order. A failed step stops subsequent steps, not its remaining targets. Replay instead uses the Playground lifecycle and completes teardown before reporting success.
 
+## Opt-in programs
+
+[Extensions](usage.md#extensions) are independent of both workspace parsing and headless dispatch. A grant binds one manifest entry to a stable profile ID in memory, not its name or list position. An invocation owns the foreground slot until its direct child is reaped. The modal keeps the target fixed while the event loop continues processing probes and cancellation. Output stays in the modal, separate from node results and drafts.
+
+The protocol accepts text, never instructions for the host. A panel can consume a small snapshot of cached status, not an endpoint. Only a separately reviewed command can receive the origin. These are limits on what LazyDefra sends, not OS permissions: trust the executable, its arguments and the directory containing it.
+
 ## Design choices
 
 Keep the database out of the TUI process. This allows a single build to inspect multiple servers without linking a particular engine version. The cost is a version boundary: the HTTP adapter needs wire-format tests, and commands and start flags depend on the installed CLI. Prefer structured HTTP for new read views and explicit reviews for mutating actions. Never use a shell to interpret user input.

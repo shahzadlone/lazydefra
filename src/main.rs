@@ -3,6 +3,7 @@ mod app;
 mod automation;
 mod config;
 mod editor;
+mod extensions;
 mod library;
 mod playground;
 mod process;
@@ -41,6 +42,9 @@ struct Cli {
     /// Open a disposable Network Playground scenario instead of workspace nodes
     #[arg(long,value_name="FILE",conflicts_with_all=["init","node"])]
     playground: Option<PathBuf>,
+    /// Load an opt-in extension manifest for F11; never auto-enable programs
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["init", "playground"])]
+    extensions: Option<PathBuf>,
     /// Create a starter workspace without overwriting an existing file
     #[arg(long, conflicts_with = "check")]
     init: bool,
@@ -76,9 +80,28 @@ async fn interactive(cli: Cli) -> Result<()> {
         println!("Created {}", path.display());
         return Ok(());
     }
-    let workspace = Workspace::load(path, implicit && (!cli.check || cli.playground.is_some()))?;
+    let workspace = Workspace::load(
+        path,
+        implicit && (!cli.check || cli.playground.is_some() || cli.extensions.is_some()),
+    )?;
     let (tx, rx) = mpsc::channel(256);
     let mut app = App::new(workspace, cli.node.as_deref(), tx)?;
+    if let Some(path) = cli.extensions {
+        match extensions::load(&path) {
+            Ok(specs) => {
+                if cli.check {
+                    println!("Valid extension manifest: {} entries · v1", specs.len());
+                    return Ok(());
+                }
+                app.extensions = app::extensions::Extensions::new(specs);
+            }
+            Err(error) if cli.check => return Err(error),
+            Err(error) => {
+                app.notice = "Extensions unavailable · F11 for details".into();
+                app.extensions.error = Some(error.to_string());
+            }
+        }
+    }
     if let Some(path) = cli.playground {
         let dialog = playground::Dialog::from_file(&path, &app.workspace.config.binary)?;
         if cli.check {
@@ -145,6 +168,7 @@ async fn run(
         let monitoring = matches!(app.mode, app::Mode::Monitor(_));
         tokio::select! {
             result=playground::completed(&mut app.mode)=>result?,
+            result=app.extensions.completed()=>app.extension_finished(result),
             result=&mut terminate=>{result?;break;}
             _ = frame.tick(), if dirty => {
                 area = terminal.draw(|f| ui::draw(f, app))?.area;

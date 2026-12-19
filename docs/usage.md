@@ -540,6 +540,49 @@ lazydefra-preview -c "$cfg" run --dry-run replay examples/scenarios/star.toml
 lazydefra-preview -c "$cfg" run --approve-writes replay examples/scenarios/star.toml
 ```
 
+## Extensions
+
+On `main`, add a panel or command with **`--extensions FILE`**. No programs are discovered or enabled automatically. Manifests are separate from workspaces and cannot be used with `run`, `--init` or `--playground`.
+
+### Try Node pulse
+
+From a trusted checkout, [build the preview](../README.md#try-the-preview), then put the [manifest](../examples/extensions/desk.toml) beside its [example executable](../examples/node_tools.rs):
+
+```sh
+cargo build --locked --example node_tools
+cp examples/extensions/desk.toml target/debug/examples/
+desk=target/debug/examples/desk.toml
+lazydefra-preview --extensions "$desk" --check
+lazydefra-preview -c examples/local.toml --extensions "$desk"
+```
+
+The native preview archive also includes both files under `examples/extensions/`. The installer doesn't enable or install extensions. `--check` validates the manifest format, **not** the executable or its behavior. A bad manifest fails validation; interactive mode still opens the workspace and shows the error in F11.
+
+1. Press **F11** or search for **Extensions** with Ctrl+P. Select **Node pulse** with `j`/`k`. Press Enter to review the executable, arguments and status access. Scroll with `j`/`k`, pan with `h`/`l`, reset with Home. `n` or Esc cancels.
+2. Press `y` to enable, **then Enter** to open. The panel works offline. `r` takes another snapshot from the normal health timer; it doesn't send a new request. Change `"100"` in the manifest to adjust the latency budget in milliseconds and restart to reload.
+3. On a writable profile with a running server, press Esc, select **Direct health check**, then Enter and `y` to enable. Press Enter again to inspect the exact JSON input. `y` runs it **once**. This example makes one unsigned `GET /health-check` with no redirects. Other commands may write. Read-only profiles block all extension commands.
+4. Esc returns to the list. `d` disables the selected program. A grant covers one profile at a time; enabling it elsewhere replaces the previous grant. Restarting clears all grants.
+
+[Watch the session](assets/extensions.gif) · [Still image](assets/extensions.png)
+
+**Trust the whole program, not just the data request.** These are native processes with your OS user's file and network permissions, not a sandbox. Check the path, directory, executable and arguments for changes. Keep secrets out of arguments: they are displayed and may appear in process lists. LazyDefra clears the inherited environment, uses a fresh temporary working directory and does not forward credentials, CLI identities, root directories, queries, documents or logs.
+
+### Write a v1 integration
+
+Use a UTF-8 TOML file of at most 64 KiB. Set `version = 1` and provide 1–32 `[[extensions]]` entries. Each requires a unique `name` (1–40 ASCII letters, digits, spaces, `.`, `_` or `-`, no surrounding spaces), `kind` (`panel` or `command`), `access` and `executable`. Paths are absolute or relative to the manifest, never searched on `PATH`. Windows requires native `.exe` files; the suffix may be omitted. Optional `args` is a literal list of up to 32 single-line strings of at most 1,024 bytes each. No shell or template expansion.
+
+Read one newline-terminated JSON object on stdin. `version` and `kind` are always present. The chosen `access` adds **only** the corresponding field:
+
+| Access | Extra input | Allowed for |
+| --- | --- | --- |
+| `none` | None | Either |
+| `status` | `status` with `online`, `latency_ms`, `readonly`, `managed`. Unknown health and unavailable latency are `null`. | Either |
+| `endpoint` | `endpoint` with the reviewed HTTP(S) origin | Commands only |
+
+For example, a status panel receives `{"version":1,"kind":"panel","status":{"online":true,"latency_ms":8,"readonly":false,"managed":true}}`. Return a single JSON object on stdout, for example `{"version":1,"text":"Healthy\n8 ms"}`, and exit successfully. Use nonempty plain text, LF for line breaks and no terminal controls. Output cannot trigger host actions. Each direction is capped at 64 KiB; stderr is discarded.
+
+Finish within five seconds and don't leave background processes. Esc or Ctrl+C during a run cancels it. Cancellation, timeout, launch failure, nonzero exit or an invalid response disables that entry. LazyDefra stops the direct child, not arbitrary detached processes. It cannot undo changes. Check the target before enabling or running again.
+
 ## Workspace automation
 
 **`W`** opens a target selector, initially marking only the current profile. Use `j`/`k` to move, Space to toggle a row, `a` for all or `n` for none. Tab replaces the selection with the next named group, in alphabetical order. Up to 32 profiles can be marked for a run.
@@ -627,6 +670,7 @@ mouse = true
 | <kbd>F8</kbd> | [Node monitor](#node-monitor), activity filter, capabilities and sanitized diagnostics. |
 | <kbd>F9</kbd> | [Schema Studio](#schema-studio): relationships, comparison, SDL, migrations and indexes. |
 | <kbd>F10</kbd> | [Network Playground](#network-playground): disposable cluster, partition, concurrent edits and replay. |
+| <kbd>F11</kbd> | [Extensions](#extensions): review access, open a panel or run a command. |
 | <kbd>F12</kbd> | [Advanced Query Studio](#advanced-query-studio): compare plans and results, rank vectors or text, manage transactions. |
 | <kbd>F4</kbd> / Space | In the explorer, open [Document Studio](#document-studio) / mark a row for bulk changes or selection backup. |
 | <kbd>F7</kbd> | [Import and export](#import-and-export): CSV, JSON, fixtures and selections. |

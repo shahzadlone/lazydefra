@@ -79,6 +79,10 @@ If CI reports exit 101, look for a source annotation on the failed job. The runn
 | Portable transfers | `Fields`, `Kind`, `IsPrimary`, generated relation IDs, `showDeleted`, mutation inputs and receipts | `src/api/transfer/`, `src/api/live/transfer.rs` |
 | User interactions and node isolation | Compare live results and error cases | `src/app.rs`, `src/app/input.rs`, `src/ui.rs` |
 
+### Extension checks
+
+Build the [node tools example](usage.md#extensions). Verify the cached panel and the explicit unsigned `/health-check` command on both server lanes. The extension interface version is independent of the server version. Run `cargo test --locked --bin lazydefra extensions::` for access boundaries, incompatible replies and workspace recovery. Reject an incompatible manifest with `--check`; in the TUI the error belongs in F11, not a startup failure. Test a slow command with Esc and confirm the child exits.
+
 ### Schema checks
 
 Exercise names plus individual descriptions on v0.20.0 and complete definitions on current `main`. The live contract adds a self-referencing type, checks stale review refusal, adds a field and creates and drops an index. Verify successful empty bodies by reading the result, not by replaying a mutation. Check the Lens manifest shape separately: the studio previews it locally and never registers a transform.

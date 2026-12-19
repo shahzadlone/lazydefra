@@ -131,6 +131,39 @@ Use action "query" with name for an F4 saved query, or "client" with
 command for a quoted client command. Unknown fields are rejected.
 Use only trusted files. Commands and variables are plaintext.
 No shell expansion or interactive signing state is used.
+.SH EXTENSION MANIFESTS
+Use \fB\-\-extensions FILE\fR with a separate UTF-8 TOML file of up to
+64 KiB. Interface 1 accepts 1 to 32 entries. For example:
+.PP
+.nf
+version = 1
+[[extensions]]
+name = "Node pulse"
+kind = "panel"
+access = "status"
+executable = "node_tools"
+args = ["pulse", "100"]
+.fi
+.PP
+Use unique names of 1 to 40 ASCII letters, digits, spaces, dots, underscores
+or hyphens, without surrounding spaces. Executables are absolute or relative
+to the manifest. Windows requires native .exe files (suffix optional).
+Optional args contains up to 32 literal arguments of 1024 bytes each,
+without controls. The host uses no shell and does not inherit the
+parent environment. The working directory is temporary.
+.PP
+Programs read one JSON object on stdin with version 1 and kind "panel"
+or "command". Access "none" adds nothing. Access "status" adds a status
+object with online, latency_ms, readonly and managed. Missing measurements
+are null. Only commands may request "endpoint", adding the HTTP(S) origin.
+No credentials or document contents are supplied. Do not put secrets in
+arguments. Programs run as your OS user without sandboxing.
+.PP
+Write one JSON object to stdout, for example {"version":1,"text":"Ready"}.
+Use nonempty plain text with LF line breaks. Limit each direction to 64 KiB.
+Standard error is discarded. Exit zero within five seconds and do not
+spawn background services. Failure or cancellation disables the entry.
+The \fB\-\-check\fR option validates syntax, not program behavior.
 .SH PLAYGROUND SCENARIOS
 The \fB\-\-playground\fR option takes a separate TOML file (up to 16 KiB).
 All six settings are required:

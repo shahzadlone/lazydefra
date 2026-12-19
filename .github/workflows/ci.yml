@@ -44,6 +44,7 @@ jobs:
           for workspace in examples/*.toml; do
             target/debug/lazydefra -c "$workspace" --check
           done
+          target/debug/lazydefra --extensions examples/extensions/desk.toml --check
           for scenario in examples/scenarios/*.toml; do
             target/debug/lazydefra --playground "$scenario" --check
           done

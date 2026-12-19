@@ -20,6 +20,7 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | Workspace validation and persistence | `src/config.rs`, `examples/local.toml` |
 | Groups, bindings, target review and results | `src/config/automation.rs`, `src/app/batch.rs`, `src/ui/batch.rs`, `examples/automation.toml` |
 | Headless commands, JSON Lines, workflow files and shared batch guards | `src/automation.rs`, `src/app/batch/plan.rs`, `tests/automation.rs`, `src/automation/live.rs`, `examples/workflows/` |
+| Opt-in executable panels and commands | `src/extensions.rs`, `src/app/extensions.rs`, `src/ui/extensions.rs`, `examples/extensions/`, `examples/node_tools.rs` |
 | HTTP envelope, API selection, schema compatibility | `src/api.rs` |
 | CSV, JSON, fixtures and selection transfers | `src/api/transfer.rs`, `src/api/transfer/`, `src/app/transfer.rs`, `src/ui/transfer.rs`, `src/api/live/transfer.rs` |
 | Schema Studio, comparison and reviewed changes | `src/api/studio.rs`, `src/api/schema_view.rs`, `src/api/schema_change.rs`, `src/app/studio.rs`, `src/ui/studio.rs` |
@@ -43,6 +44,7 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 - A read-only profile permits generated reads only. Enforce write restrictions in both the UI and adapter. Never infer authorization from a healthy endpoint. Never put private keys, tokens, production data or real user paths in tests, logs, recordings or examples.
 - Show the exact target and proposed changes before a write. Never retry an ambiguous mutation or fall back to another route after submitting it. Distinguish a rejected write from failed readback. Do not claim an optimistic comparison is an atomic lock.
 - Invoke the CLI with argument vectors, not a shell. Preserve endpoint and root-directory ownership, input restrictions, output limits, timeouts and cleanup. Stop only processes LazyDefra started. Use temporary loopback nodes, not a user's workspace, for testing.
+- Extensions are separate trusted programs, not sandboxed plugins. Preserve opt-in loading, per-profile approval, an empty child environment and the v1 request allowlist. Never serialize a workspace or node into a request. A failed extension must not replace the user's last result or disable built-in actions.
 
 ## Checks and delivery
 

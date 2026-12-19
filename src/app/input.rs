@@ -92,6 +92,10 @@ impl App {
     pub fn key(&mut self, key: KeyEvent) -> bool {
         self.notice.clear();
         if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == Char('c') {
+            if matches!(self.mode, Mode::Extensions(extensions::Dialog::Running(_))) {
+                self.extensions.cancel();
+                return false;
+            }
             if matches!(self.mode, Mode::Playground(_)) {
                 return true;
             }
@@ -119,6 +123,7 @@ impl App {
             Mode::Query(dialog) => self.query_key(dialog, key),
             Mode::Advanced(dialog) => self.advanced_key(dialog, key),
             Mode::Transfer(dialog) => self.transfer_key(*dialog, key),
+            Mode::Extensions(dialog) => self.extension_key(dialog, key.code),
             Mode::Lab(dialog) => self.lab_key(dialog, key),
             Mode::Operations(dialog) => self.operations_key(dialog, key),
             Mode::Explorer(dialog) => self.explorer_input(dialog, key),
@@ -308,7 +313,7 @@ impl App {
             {
                 Some("Start the workspace hub first · see Replication lab")
             }
-            F(4 | 6 | 7 | 9 | 12)
+            F(4 | 6 | 7 | 9 | 11 | 12)
             | Enter
             | Char(':' | 'g' | 'I' | 'v' | 'i' | 'e' | 'n' | 'p' | 'c' | '/')
                 if state.busy =>
@@ -342,6 +347,7 @@ impl App {
             },
             F(9) => self.mode = Mode::Studio(studio::Dialog::Menu),
             F(7) => self.mode = Mode::Transfer(Box::new(transfer::Dialog::Menu)),
+            F(11) => self.mode = Mode::Extensions(extensions::Dialog::Menu(0)),
             F(12) => self.mode = Mode::Advanced(advanced::Dialog::Menu),
             Char('W') => self.open_batch(),
             Char('P') => self.mode = Mode::Lab(lab::Dialog::Menu),

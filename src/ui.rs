@@ -6,6 +6,7 @@ use tui_input::Input;
 mod advanced;
 mod batch;
 mod documents;
+mod extensions;
 mod history;
 mod lab;
 mod monitor;
@@ -253,6 +254,8 @@ fn draw_workspace(f: &mut Frame, app: &App) {
         app.notice.as_str().fg(WARN)
     } else if matches!(app.mode, Mode::Palette(_)) {
         " Type to filter  ↑/↓ Select  Enter Open  Esc Back".fg(ACCENT)
+    } else if matches!(app.mode, Mode::Extensions(_)) {
+        " External programs run as your user · trust the executable".fg(WARN)
     } else if matches!(app.mode, Mode::Advanced(_)) {
         if let Some(tx) = &state.advanced.transaction {
             tx.label().fg(WARN)
@@ -602,6 +605,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
         Mode::Query(dialog) => query_workspace(f, app, area, dialog),
         Mode::Advanced(dialog) => advanced::draw(f, app, area, dialog),
         Mode::Transfer(dialog) => transfer::draw(f, app, area, dialog),
+        Mode::Extensions(dialog) => extensions::draw(f, app, area, dialog),
         Mode::Studio(dialog) => studio::draw(f, app, area, dialog),
         Mode::Documents(dialog) => documents::draw(f, app, area, dialog),
         Mode::Batch(dialog) => batch::draw(f, app, area, dialog),
@@ -612,7 +616,7 @@ fn overlay(f: &mut Frame, app: &App, area: Rect) {
             let key = |c| app.workspace.config.bindings.key(c);
             let help = [
                 ("Ctrl-P F8 F9", "Actions / Monitor / Schema Studio"),
-                ("F10 / F12", "Network Playground / Advanced Query Studio"),
+                ("F10 F11 F12", "Playground / Extensions / Query Studio"),
                 ("1–5 / Tab", "Focus a panel · Shift-Tab goes back"),
                 ("j/k  ↑/↓", "Select or scroll · PgUp/PgDn move 10"),
                 (

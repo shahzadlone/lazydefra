@@ -15,12 +15,17 @@ case "$target" in
     *) echo "Unsupported host: $target" >&2; exit 1 ;;
 esac
 
-cargo build --release --locked --bin lazydefra --target "$target" --target-dir target
+cargo build --release --locked --bin lazydefra --example node_tools --target "$target" --target-dir target
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 archive="lazydefra-$tag-$target.tar.gz"
+tool="node_tools${binary#lazydefra}"
+mkdir -p "$work/examples/extensions"
+cp "target/$target/release/examples/$tool" "$work/examples/extensions/"
 COPYFILE_DISABLE=1 tar -czf "$work/$archive" man/lazydefra.{1,5} examples/*.toml examples/scenarios/*.toml examples/workflows/*.toml \
-    -C "target/$target/release" "$binary"
+    examples/node_tools.rs examples/extensions/desk.toml -C "target/$target/release" "$binary" \
+    -C "$work" "examples/extensions/$tool"
+rm "$work/examples/extensions/$tool"
 
 # Native Windows programs need drive-qualified absolute paths, not Git Bash's /c/...
 home="$work/test home"
@@ -45,6 +50,10 @@ export HOME="$home" XDG_CONFIG_HOME="$home/.config"
     ./"$binary" --init
     ./"$binary" --check
     for workspace in examples/*.toml; do ./"$binary" -c "$workspace" --check; done
+    ./"$binary" --extensions examples/extensions/desk.toml --check
+    echo '{"version":1,"kind":"panel","status":{"online":true,"latency_ms":130,"readonly":true,"managed":false}}' |
+        "./examples/extensions/$tool" pulse 100 |
+        jq -e '.version == 1 and (.text | contains("over budget") and contains("Read only"))'
     for scenario in examples/scenarios/*.toml; do ./"$binary" --playground "$scenario" --check; done
     for workflow in examples/workflows/*.toml; do
         ./"$binary" -c examples/automation.toml run --group development --dry-run workflow "$workflow"
