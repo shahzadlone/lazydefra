@@ -128,7 +128,7 @@ jobs:
           sha256sum --check --strict SHA256SUMS
           [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.sha') == "$TAG_OBJECT" ]]
           cp "$BUNDLE" provenance.json
-          flags=()
+          flags=(--latest)
           if [[ $GITHUB_REF_NAME == *-rc.* ]]; then flags=(--prerelease --latest=false); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes \
             --title "LazyDefra $GITHUB_REF_NAME" "${flags[@]}" "${files[@]}" provenance.json
@@ -163,6 +163,10 @@ jobs:
           if [[ $tag == *-rc.* ]]; then prerelease=true; fi
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,tagName |
             jq -e --arg tag "$tag" --argjson rc "$prerelease" '.tagName == $tag and .isPrerelease == $rc and .isDraft == false'
+          if [[ $prerelease == false ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases/latest" |
+              jq -e --arg tag "$tag" '.tag_name == $tag'
+          fi
           archive="lazydefra-$tag-$TARGET.tar.gz"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir downloads \
             -p "$archive" -p SHA256SUMS -p provenance.json

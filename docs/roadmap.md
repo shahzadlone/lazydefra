@@ -14,7 +14,7 @@ The original seven milestones describe implemented workflows, not a production c
 
 **v0.1.0 — Linux x86-64:** [Source Network CI](https://github.com/sourcenetwork/lazydefra/actions/runs/50154036119) and [mirror CI](https://github.com/shahzadlone/lazydefra/actions/runs/50154029312) passed for `631ba232a9`. [Release notes](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) record the exact DefraDB.rs builds and limits. This checkpoint does not cover other platforms or later commits on `main`.
 
-**v0.2.0 — hold stable promotion.** [RC3](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.3) (`f431de6410`) passed [Source Network CI](https://github.com/sourcenetwork/lazydefra/actions/runs/50856216451), compact and wide operator exercises and [all three signed download checks](https://github.com/sourcenetwork/lazydefra/actions/runs/50859317484). Linux x86-64 exercised DefraDB.rs v0.20.0 (`27342659`) and upstream `main` (`e4947af9`). Apple silicon macOS and Windows x86-64 are client targets only. Confirm this scope before tagging stable.
+**v0.2.0 — supported scope.** [RC3](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.3) (`f431de6410`) passed [Source Network CI](https://github.com/sourcenetwork/lazydefra/actions/runs/50856216451), compact and wide operator exercises and [all three signed download checks](https://github.com/sourcenetwork/lazydefra/actions/runs/50859317484). Linux x86-64 exercised DefraDB.rs v0.20.0 (`27342659`) and upstream `main` (`e4947af9`). Apple silicon macOS and Windows x86-64 are client targets only. The [stable release notes](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0) record the separate stable build and server revisions.
 
 ## Initial release scope
 
@@ -46,74 +46,74 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ## Phase 2 plan
 
-**Planned unless marked as implemented on `main`.** P0 is the first release priority, P1 follows its prerequisites, and P2 extends the stable interfaces. The numbers identify milestones, not a strict build order. Keep each workflow usable without unsupported server features. If DefraDB.rs lacks a signal, document the upstream requirement and show “unavailable” rather than estimating it from unrelated data.
+**Planned unless marked as included in v0.2.0.** P0 is the first release priority, P1 follows its prerequisites, and P2 extends the stable interfaces. The numbers identify milestones, not a strict build order. Keep each workflow usable without unsupported server features. If DefraDB.rs lacks a signal, document the upstream requirement and show “unavailable” rather than estimating it from unrelated data.
 
 ### 8. Developer experience · P0
 
-- **Implemented on `main`:** the [Ctrl+P palette](usage.md#command-palette) provides fuzzy search, contextual actions and effective shortcuts. [Terminal preferences](usage.md#terminal-preferences) add light and monochrome themes and optional mouse navigation alongside the keyboard.
+- **Included in v0.2.0:** the [Ctrl+P palette](usage.md#command-palette) provides fuzzy search, contextual actions and effective shortcuts. [Terminal preferences](usage.md#terminal-preferences) add light and monochrome themes and optional mouse navigation alongside the keyboard.
 - **Acceptance:** find “replication” from any panel, open topology and return without losing focus or drafts. Show why an action is disabled. Palette, mouse and shortcuts must use the same target, read-only checks and confirmation path.
 
 ### 9. Node observability · P0
 
-- **Implemented on `main`:** the [F8 node monitor](usage.md#node-monitor) shows bounded latency and availability history, sampled sync counters, Linux child resources and filterable activity. Pause sampling or inspect stale results. Check HTTP routes, GraphQL features and CLI help without trial writes and preview a sanitized diagnostics file before saving.
+- **Included in v0.2.0:** the [F8 node monitor](usage.md#node-monitor) shows bounded latency and availability history, sampled sync counters, Linux child resources and filterable activity. Pause sampling or inspect stale results. Check HTTP routes, GraphQL features and CLI help without trial writes and preview a sanitized diagnostics file before saving.
 - **Acceptance:** stop a node and distinguish lost contact from zero activity. Show which features are unavailable on the pinned release. Verify diagnostics exclude credentials, query variables, documents, private paths and raw logs by default.
 
 ### 10. Visual replication debugger · P0
 
-- **Implemented on `main`:** the [replication timeline](usage.md#trace-replication) shows link changes, subscription evidence and opt-in live events. Compare heads across profiles for up to ten selected IDs in one collection. Report progress for the sample only; the API does not establish a collection-wide delivery fraction.
+- **Included in v0.2.0:** the [replication timeline](usage.md#trace-replication) shows link changes, subscription evidence and opt-in live events. Compare heads across profiles for up to ten selected IDs in one collection. Report progress for the sample only; the API does not establish a collection-wide delivery fraction.
 - **Acceptance:** disconnect one of three peers, edit a document and distinguish confirmed divergence from missing or inaccessible data. Reconnect and show convergence only after reading matching heads. Label coverage; a sample is not a database-wide count.
 
 ### 11. Schema studio · P0
 
-- **Implemented on `main`:** [Schema Studio](usage.md#schema-studio) validates new collection SDL, maps relationships, compares profiles and reviews field migrations and index creation or removal. Supported additive changes include readback. Destructive field changes and Lens/WASM manifests are preview-only.
+- **Included in v0.2.0:** [Schema Studio](usage.md#schema-studio) validates new collection SDL, maps relationships, compares profiles and reviews field migrations and index creation or removal. Supported additive changes include readback. Destructive field changes and Lens/WASM manifests are preview-only.
 - **Acceptance:** compare two different schemas, preview an index and a migration, cancel without changing either node, then apply a supported change to one node and read back the resulting schema. Keep unsupported transformations explicit.
 
 ### 12. Document studio · P0
 
-- **Implemented on `main`:** [Document Studio](usage.md#document-studio) adds typed fields and JSON drafts, forward and inverse relation navigation, and reviewed creates, updates and deletes. Select up to ten rows on one page. Results distinguish stale rows, confirmed changes and uncertain writes by ID.
+- **Included in v0.2.0:** [Document Studio](usage.md#document-studio) adds typed fields and JSON drafts, forward and inverse relation navigation, and reviewed creates, updates and deletes. Select up to ten rows on one page. Results distinguish stale rows, confirmed changes and uncertain writes by ID.
 - **Acceptance:** follow a relation and return, edit a row changed by another writer, and cancel a multi-document deletion. Report partial or unknown outcomes per document without replaying successful writes.
 
 ### 13. Document time travel · P1
 
-- **Implemented on `main`:** [Document Time Travel](usage.md#document-time-travel) maps up to 64 document commits, compares historical values, shows field links and explains supported LWW merges. Verify Merkle paths from observed heads and review a single-field restore as a new commit. Signer identity and returned snapshot values are not authenticated by the path check.
+- **Included in v0.2.0:** [Document Time Travel](usage.md#document-time-travel) maps up to 64 document commits, compares historical values, shows field links and explains supported LWW merges. Verify Merkle paths from observed heads and review a single-field restore as a new commit. Signer identity and returned snapshot values are not authenticated by the path check.
 - **Acceptance:** compare two concurrent edits with their merge, identify the affected fields, detect a mismatched proof and restore one eligible field while preserving the original commits.
 
 ### 14. Network playground · P1
 
-- **Implemented on `main`:** [Network Playground](usage.md#network-playground) runs seeded Star and Hub scenarios on 2–5 disposable nodes. Inspect the cut, concurrent updates and two-parent merge, reset or remove the cluster, and export a replayable recipe. Isolation is checked through DefraDB's reported routes, not enforced at the OS level.
+- **Included in v0.2.0:** [Network Playground](usage.md#network-playground) runs seeded Star and Hub scenarios on 2–5 disposable nodes. Inspect the cut, concurrent updates and two-parent merge, reset or remove the cluster, and export a replayable recipe. Isolation is checked through DefraDB's reported routes, not enforced at the OS level.
 - **Acceptance:** replay a five-node hub scenario with concurrent writes during a partition. Compare heads after reconnection, reproduce the scenario from its export and verify cleanup after interruption. A direct disconnect alone does not establish a partition.
 
 ### 15. Security studio · P1
 
-- **Implemented on `main`:** [Security Studio](usage.md#security-studio) compares signed reads, reviews document policy creation and relationship grants or revocations, and inspects encrypted indexes and profile settings. F8 in GraphQL selects signed CLI submission. The CLI cannot replace policies in place or attest live storage encryption.
+- **Included in v0.2.0:** [Security Studio](usage.md#security-studio) compares signed reads, reviews document policy creation and relationship grants or revocations, and inspects encrypted indexes and profile settings. F8 in GraphQL selects signed CLI submission. The CLI cannot replace policies in place or attest live storage encryption.
 - **Acceptance:** compare the same protected read as two identities. Distinguish denial, hidden data and transport failure. Review policy changes with the acting identity and destination visible. Never silently downgrade a signed request to unsigned.
 
 ### 16. Advanced query studio · P1
 
 - Profile queries and compare plans, timings and result differences across nodes. Inspect explicit transactions and pending changes; commit or discard on the original node under the original identity.
 - Add a vector search playground for embeddings, similarity scores and index behavior, plus a full-text debugger for BM25 ranking and available scoring details.
-- **Implemented on `main`:** [Advanced Query Studio](usage.md#advanced-query-studio) compares a draft and plan on two profiles, ranks vector and text results and tracks reviewed transactions per node. Signed transactions require `identity token`; v0.20.0 supports unsigned transactions but not outcome lookup.
+- **Included in v0.2.0:** [Advanced Query Studio](usage.md#advanced-query-studio) compares a draft and plan on two profiles, ranks vector and text results and tracks reviewed transactions per node. Signed transactions require `identity token`; v0.20.0 supports unsigned transactions but not outcome lookup.
 - **Acceptance:** compare two query plans under the same inputs, inspect ranked results on a known fixture, discard one transaction and commit another. If a commit response is lost, inspect the transaction outcome rather than resubmitting.
 
 ### 17. Import and export · P1
 
-- **Implemented on `main`:** [Import and export](usage.md#import-and-export) streams flat CSV and JSON, maps fields, generates seeded fixture files and restores selections with their stored dependencies. Create-only imports require compatible, visibly empty collections.
+- **Included in v0.2.0:** [Import and export](usage.md#import-and-export) streams flat CSV and JSON, maps fields, generates seeded fixture files and restores selections with their stored dependencies. Create-only imports require compatible, visibly empty collections.
 - **Acceptance:** round-trip a selection into a fresh compatible node, including nulls, quoted fields and relations. Identify malformed rows, preserve existing files and report partial imports without claiming that document IDs are stable.
 
 ### 18. Automation · P1
 
-- **Implemented on `main`:** [Headless automation](usage.md#headless-automation) runs workspace actions, saved queries, TOML workflows and disposable scenarios without a terminal. Scripts and CI get JSON Lines, dry runs, explicit write approval and nonzero failure statuses.
+- **Included in v0.2.0:** [Headless automation](usage.md#headless-automation) runs workspace actions, saved queries, TOML workflows and disposable scenarios without a terminal. Scripts and CI get JSON Lines, dry runs, explicit write approval and nonzero failure statuses.
 - **Acceptance:** run a saved scenario without a terminal. Return machine-readable results for successful, offline and read-only profiles, a nonzero status for failures, and no writes on a dry run.
 
 ### 19. Extensions · P2
 
-- **Implemented on `main`:** [Extensions](usage.md#extensions) loads a separate v1 manifest on request. F11 reviews executable paths, arguments and data access for each profile. Read-only panels refresh manually; commands need separate approval on every run. Failures disable the affected integration, not the workspace.
+- **Included in v0.2.0:** [Extensions](usage.md#extensions) loads a separate v1 manifest on request. F11 reviews executable paths, arguments and data access for each profile. Read-only panels refresh manually; commands need separate approval on every run. Failures disable the affected integration, not the workspace.
 - **Acceptance:** load a read-only panel and a custom command, reject an incompatible interface and disable a failing extension without losing the workspace. Never pass credentials or document data implicitly.
 
 ### 20. Distribution · P0
 
-- **Implemented on `main`:** [native installers](usage.md#native-installers) and CI packaging for Linux x86-64, Apple silicon macOS and Windows x86-64. [Homebrew and Arch recipes](usage.md#package-managers) pin the published v0.1.0 source and Linux binary respectively. [Release notifications](usage.md#release-notifications) are opt-in and never install updates.
-- **Release candidate:** [v0.2.0-rc.3](usage.md#release-candidate) targets all three platforms. The [publication checks](compatibility.md#release-checkpoint) verify Source Network downloads on fresh native runners. v0.1.0 remains the Linux-only stable release. Do not submit the old recipes externally; update them from a verified, licensed stable release.
+- **Included in v0.2.0:** [native installers](usage.md#native-installers) and CI packaging for Linux x86-64, Apple silicon macOS and Windows x86-64. [Homebrew and Arch recipes](usage.md#package-managers) pin the source and Linux binary respectively. [Release notifications](usage.md#release-notifications) are opt-in and never install updates.
+- **Distribution:** [v0.2.0](usage.md#verify-a-download) targets all three platforms. The [publication checks](compatibility.md#release-checkpoint) verify Source Network downloads on fresh native runners. Update the recipes separately after verifying the release.
 - **Acceptance:** install, verify, upgrade and uninstall on clean systems. Reject a mismatched checksum, preserve existing configuration and allow offline startup without an update check.
 
 ## Delivery order
@@ -125,7 +125,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 ## Release engineering
 
-**Hardening on `main`:** [workspace format 1](usage.md#workspace-upgrades) has an explicit backed-up migration. [Release checks](compatibility.md#release-engineering-checks) drive native terminals, compare minimum and wide Playground screens, bound large-workspace workloads and check locked license metadata. The release workflow requires signed artifact provenance before publication. This is not a new production sign-off.
+**Hardening in v0.2.0:** [workspace format 1](usage.md#workspace-upgrades) has an explicit backed-up migration. [Release checks](compatibility.md#release-engineering-checks) drive native terminals, compare minimum and wide Playground screens, bound large-workspace workloads and check locked license metadata. The release workflow requires signed artifact provenance before publication. This is not a new production sign-off.
 
 **Candidate gates:** verify Source Network downloads and attestations against the reviewed tag and commit. Compare the GraphQL and batch approval screens as well as replay. Review the [contribution terms](../CONTRIBUTING.md), licenses and per-target notices before packaging.
 

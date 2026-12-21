@@ -10,23 +10,25 @@
 
 ## Native installers
 
-[Install v0.1.0](../README.md#install) on Linux x86-64 or read the [guide for that release](https://github.com/sourcenetwork/lazydefra/blob/v0.1.0/docs/usage.md). This page also covers features on `main`. The release predates the installer, so the quick start pins the installer separately from the binary.
+[Install v0.2.0](../README.md#install) on Linux x86-64, Apple silicon macOS or Windows x86-64. See the [older guide](https://github.com/sourcenetwork/lazydefra/blob/v0.1.0/docs/usage.md) if you still use v0.1.0.
 
-**Offline install:** save the [installer](https://raw.githubusercontent.com/sourcenetwork/lazydefra/237df92f3198be18daae01685695bfbabbea599f/scripts/install.sh) as `install.sh`. Download `lazydefra-v0.1.0-x86_64-unknown-linux-gnu.tar.gz` and `SHA256SUMS` from the [release assets](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) into the same directory. From that directory, as your regular user:
+**Offline install:** save the [Unix installer](https://raw.githubusercontent.com/sourcenetwork/lazydefra/v0.2.0/scripts/install.sh) or [PowerShell installer](https://raw.githubusercontent.com/sourcenetwork/lazydefra/v0.2.0/scripts/install.ps1), `SHA256SUMS` and your platform's `.tar.gz` from the [release](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0) in one folder. [Verify the archive](#verify-a-download) before going offline. Run the matching command from that folder as your regular user:
 
 ```sh
-bash install.sh v0.1.0 --archive-dir .
+bash install.sh v0.2.0 --archive-dir .
 ```
 
-**Upgrade:** follow the new release's install instructions, then run `lazydefra --check -c /path/to/your/workspace.toml` if you use a workspace file. Don't repeat `--init`.
+```powershell
+.\install.ps1 -Tag v0.2.0 -ArchiveDir .
+```
 
-**Remove:** run `bash install.sh --uninstall` using the same installer. It removes only unchanged files it installed, not your configuration. It won't overwrite unmanaged binaries or manuals.
+**Upgrade:** quit LazyDefra, repeat the installation with the new release's installer and tag, then run `lazydefra --check -c /path/to/your/workspace.toml`. Don't repeat `--init`. [Workspace migration](#workspace-upgrades) is optional.
 
-For development builds from a trusted checkout, use `cargo run --locked`. The checkout also includes [Unix](../scripts/install.sh) and [Windows](../scripts/install.ps1) installers for testing native packages; they require a matching archive. v0.1.0 has no macOS or Windows archive.
+**Remove:** run `bash install.sh --uninstall` or `.\install.ps1 -Uninstall` using the same installer. It removes only unchanged files it installed, not your configuration. It won't overwrite unmanaged binaries or manuals.
 
-### Release candidate
+### Verify a download
 
-[**v0.2.0-rc.3**](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.3) is for testing, not a stable upgrade. The archives include the client, both manuals, example workspaces, optional extension tools and [license notices](../README.md#license). The matching installers put the notices in `share/lazydefra` under the install prefix. They do not install DefraDB. Live server compatibility is tested on Linux; the other platforms are client builds.
+The [v0.2.0 release archives](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0) include the client, both manuals, example workspaces, optional extension tools and [license notices](../README.md#license). The matching installers put the notices in `share/lazydefra` under the install prefix. They do not install DefraDB. Live server compatibility is tested on Linux; the other platforms are client builds.
 
 In a **new empty directory**, download `provenance.json` and the archive for your system from that release. Use a current [GitHub CLI](https://cli.github.com/) to verify the signed archive **before** extracting it. The bundle avoids a GitHub login; verification can still need network access for trust material. Stop if verification fails. For a full check against the release commit, see [provenance verification](compatibility.md#release-engineering-checks).
 
@@ -35,7 +37,7 @@ In a **new empty directory**, download `provenance.json` and the archive for you
 ```bash
 (
   set -e
-  tag=v0.2.0-rc.3
+  tag=v0.2.0
   case "$(uname -s)-$(uname -m)" in
     Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
     Darwin-arm64) target=aarch64-apple-darwin ;;
@@ -46,16 +48,15 @@ In a **new empty directory**, download `provenance.json` and the archive for you
     --signer-workflow sourcenetwork/lazydefra/.github/workflows/release.yml \
     --source-ref "refs/tags/$tag" --deny-self-hosted-runners
   tar -xzf "$file"
-  mv lazydefra lazydefra-preview
-  ./lazydefra-preview --version
-  ./lazydefra-preview --playground examples/scenarios/star.toml
+  ./lazydefra --version
+  ./lazydefra --playground examples/scenarios/star.toml
 )
 ```
 
 **Windows x86-64** — run in PowerShell:
 
 ```powershell
-$tag = 'v0.2.0-rc.3'
+$tag = 'v0.2.0'
 $file = "lazydefra-$tag-x86_64-pc-windows-msvc.tar.gz"
 gh attestation verify $file --bundle provenance.json --repo sourcenetwork/lazydefra `
   --signer-workflow sourcenetwork/lazydefra/.github/workflows/release.yml `
@@ -63,16 +64,15 @@ gh attestation verify $file --bundle provenance.json --repo sourcenetwork/lazyde
 if ($LASTEXITCODE) { throw 'Release verification failed' }
 tar.exe -xzf $file
 if ($LASTEXITCODE) { throw 'Extraction failed' }
-Rename-Item lazydefra.exe lazydefra-preview.exe -ErrorAction Stop
-.\lazydefra-preview.exe --version
-.\lazydefra-preview.exe --playground examples/scenarios/star.toml
+.\lazydefra.exe --version
+.\lazydefra.exe --playground examples/scenarios/star.toml
 ```
 
-Press **a** to review, **n** to cancel and **q** to quit. No server or DefraDB executable is needed for this review. To run the experiment, [configure a trusted DefraDB CLI](#replay-a-scenario) first. To use the rest of the guide, run `./lazydefra-preview` (Windows: `.\lazydefra-preview.exe`) from the extracted directory. Keep shared workspaces [unversioned](#workspace-upgrades) while using v0.1.0. Delete the extracted directory when finished, after saving any files you created there.
+Press **a** to review, **n** to cancel and **q** to quit. No server or DefraDB executable is needed for this review. To run the experiment, [configure a trusted DefraDB CLI](#replay-a-scenario) first. To use the rest of the guide, run `./lazydefra` (Windows: `.\lazydefra.exe`) from the extracted directory. Keep shared workspaces [unversioned](#workspace-upgrades) while using v0.1.0. Delete the extracted directory when finished, after saving any files you created there.
 
 ### Package managers
 
-Use one installation method per binary. Run `command -v lazydefra` to check which copy wins on `PATH`. Both recipes install the v0.1.0 client and manuals, not DefraDB or features marked **on `main`**. They pin different inputs: Homebrew verifies the source archive, Arch verifies the prebuilt Linux archive. Neither is a submission to an external registry.
+Use one installation method per binary. Run `command -v lazydefra` to check which copy wins on `PATH`. Check the version in each recipe before installing. Both install the client and manuals, not DefraDB. They pin different inputs: Homebrew verifies the source archive, Arch verifies the prebuilt Linux archive. Neither is a submission to an external registry.
 
 **Homebrew:** review the [formula](../Formula/lazydefra.rb) and use the [tap commands](../README.md#install). The tap points at this repository, not Homebrew Core. It uses Rust at build time and the release's `Cargo.lock`. To upgrade after a formula change:
 
@@ -90,11 +90,11 @@ Never bypass a checksum failure. Verify the tag, repository and download, then s
 
 ### Release notifications
 
-On `main`, use the [preview](../README.md#try-the-preview). Ordinary startup never checks for releases. It still probes your configured nodes.
+Ordinary startup never checks for releases. It still probes your configured nodes.
 
 ```sh
-lazydefra-preview --check-update
-lazydefra-preview --notify-updates -c ~/.local/share/lazydefra/sandbox/local.toml
+lazydefra --check-update
+lazydefra --notify-updates -c ~/.local/share/lazydefra/sandbox/local.toml
 ```
 
 - `--check-update` works alone without a terminal, workspace or DefraDB. It prints the installed package version, the latest stable version and the release page. Exit zero means the comparison succeeded, even if a newer version is available. It compares versions, not Git commits.
@@ -209,7 +209,7 @@ query FindBook($name: String!) {
 > [!WARNING]
 > Explicit saves include **plain-text variables and operation text**. Never save credentials or sensitive data. The library is shared by profiles in this workspace, not sent to a node on open. Its filename appends `.lazydefra-queries.json` to the configuration path, for example `config.toml.lazydefra-queries.json`. Keep it out of version control. The library limit is 4 MiB.
 
-**Signed GraphQL on `main`.** Select an alias with `I i`, open `g` and press **F8**. Check **Signed CLI**, the alias, endpoint and variables at review. F5 runs a query or mutation; F6 explains a query. Signing stays on for this profile until you toggle it off or quit. Clearing the alias blocks signed submission. Loading a draft changes neither the alias nor the signing mode. Autocomplete still uses unsigned introspection.
+**Signed GraphQL.** Select an alias with `I i`, open `g` and press **F8**. Check **Signed CLI**, the alias, endpoint and variables at review. F5 runs a query or mutation; F6 explains a query. Signing stays on for this profile until you toggle it off or quit. Clearing the alias blocks signed submission. Loading a draft changes neither the alias nor the signing mode. Autocomplete still uses unsigned introspection.
 
 Signed submissions use the configured DefraDB CLI and keyring. There is no unsigned retry, including for missing aliases and unsupported subscriptions. LazyDefra launches the CLI once; the CLI can retry internally. The query and compact variables are each limited to 64 KiB and appear in process arguments. Use only non-sensitive inputs on a trusted machine. Shorter OS command-line limits can apply. A failed or empty mutation result is unconfirmed: check the node before repeating it.
 
@@ -221,7 +221,7 @@ The stream occupies this node's foreground request. You can switch nodes and kee
 
 ## Advanced Query Studio
 
-On `main`, press **F12** from the workspace or GraphQL editor, or search for **Advanced Query Studio** with Ctrl+P. Use writable profiles. Check the targets and requests before `y`; `n` or Escape backs out. Scroll with `j`/`k`, pan with `h`/`l`, Home resets the view. Leaving a running request does not cancel it. Results also land in the original profile's Detail panel.
+Press **F12** from the workspace or GraphQL editor, or search for **Advanced Query Studio** with Ctrl+P. Use writable profiles. Check the targets and requests before `y`; `n` or Escape backs out. Scroll with `j`/`k`, pan with `h`/`l`, Home resets the view. Leaving a running request does not cancel it. Results also land in the original profile's Detail panel.
 
 ### Compare two profiles
 
@@ -275,7 +275,7 @@ Match IDs to the mutation response. Configured indexes appear separately from th
 
 ## Schema Studio
 
-On `main`, use **F9** or search for **Schema Studio** with Ctrl+P. The header is your target. The studio uses unsigned HTTP, not the CLI identity. The map and comparison work on read-only profiles.
+Use **F9** or search for **Schema Studio** with Ctrl+P. The header is your target. The studio uses unsigned HTTP, not the CLI identity. The map and comparison work on read-only profiles.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/studio.png">
@@ -311,7 +311,7 @@ Press <kbd>2</kbd>, highlight a collection, then press <kbd>v</kbd>. The explore
 | <kbd>/</kbd> | Search all string fields case-insensitively or enter an exact document ID. `%` matches any sequence. Enter applies the filter from page one; submit an empty search to clear it. |
 | <kbd>i</kbd> | Inspect the collection's indexes and execution details. Also works in Collections. |
 | <kbd>c</kbd> | Show up to 50 commit records for the selected or open document, ordered by descending height. |
-| <kbd>F6</kbd> | On `main`, open [Document Time Travel](#document-time-travel) on the selected or open document. |
+| <kbd>F6</kbd> | Open [Document Time Travel](#document-time-travel) on the selected or open document. |
 | <kbd>r</kbd> | Reload the current page, preserving the filter. |
 | <kbd>Esc</kbd> | Return from a document or report to the page, or from the page to Collections. |
 
@@ -319,7 +319,7 @@ Filtering and ordering run on the server. LazyDefra asks for ten rows plus one l
 
 ### Document Studio
 
-On `main`, press **F4** on a page or an open document. You can also search for **Document Studio** with Ctrl+P. The node in the header is the target. All requests use unsigned HTTP, not the selected CLI identity.
+Press **F4** on a page or an open document. You can also search for **Document Studio** with Ctrl+P. The node in the header is the target. All requests use unsigned HTTP, not the selected CLI identity.
 
 [Watch the walkthrough](assets/documents.gif) · [Still image of a deletion review](assets/documents.png)
 
@@ -343,7 +343,7 @@ Read-only profiles allow only reads and links here. Reviews are limited to 256 K
 
 ### Document Time Travel
 
-On `main`, select a document in the explorer and press **F6**, or search for **Time Travel** with Ctrl+P. This is a snapshot of one node's answers, not a live feed. Esc returns to the explorer. Close and reopen to refresh.
+Select a document in the explorer and press **F6**, or search for **Time Travel** with Ctrl+P. This is a snapshot of one node's answers, not a live feed. Esc returns to the explorer. Close and reopen to refresh.
 
 [Watch the branch comparison](assets/history.gif) · [Still image](assets/history.png)
 
@@ -377,7 +377,7 @@ Only changed, non-null LWW booleans, numbers, strings and dates under the same s
 
 ## Import and export
 
-On `main`, press **F7** in the workspace or search for **Import and export** with Ctrl+P. In the GraphQL editor F7 still opens history. All transfers use unsigned HTTP, not your CLI alias. Read-only profiles can export visible data and generate files. Imports and restores require a writable profile with GraphQL signing off and no tracked transaction.
+Press **F7** in the workspace or search for **Import and export** with Ctrl+P. In the GraphQL editor F7 still opens history. All transfers use unsigned HTTP, not your CLI alias. Read-only profiles can export visible data and generate files. Imports and restores require a writable profile with GraphQL signing off and no tracked transaction.
 
 | Key | What moves |
 | --- | --- |
@@ -408,9 +408,9 @@ Stored outgoing links pull in their targets once, before their dependents. Inver
 
 ## Network Playground
 
-On `main`, press **F10** or search for **Network Playground** with Ctrl+P. Unlike the [replication lab](#replication-lab), this experiment never targets your workspace nodes. It uses the workspace's **trusted DefraDB executable** to launch new development nodes on loopback with temporary data and no keyring. Use a trusted machine: other local users may be able to reach those ports.
+Press **F10** or search for **Network Playground** with Ctrl+P. Unlike the [replication lab](#replication-lab), this experiment never targets your workspace nodes. It uses the workspace's **trusted DefraDB executable** to launch new development nodes on loopback with temporary data and no keyring. Use a trusted machine: other local users may be able to reach those ports.
 
-Start with **Star** for DefraDB.rs v0.20.0 or current `main`. Before starting, **t** switches the built-in scenario to **Hub**, which needs a pinc build with `hub` and `--pinc-hubs`. The preview can run either experiment without a checkout.
+Start with **Star** for DefraDB.rs v0.20.0 or current `main`. Before starting, **t** switches the built-in scenario to **Hub**, which needs a pinc build with `hub` and `--pinc-hubs`. Both experiments are built into the client.
 
 | Key | What to look for |
 | :--- | :--- |
@@ -441,8 +441,8 @@ Press **e** then **y** to create `lazydefra-replay.toml` in the current director
 From the same directory, using the [sandbox](../README.md#try-two-local-nodes) for a Star replay:
 
 ```sh
-lazydefra-preview -c ~/.local/share/lazydefra/sandbox/local.toml --playground lazydefra-replay.toml --check
-lazydefra-preview -c ~/.local/share/lazydefra/sandbox/local.toml --playground lazydefra-replay.toml
+lazydefra -c ~/.local/share/lazydefra/sandbox/local.toml --playground lazydefra-replay.toml --check
+lazydefra -c ~/.local/share/lazydefra/sandbox/local.toml --playground lazydefra-replay.toml
 ```
 
 `--check` validates files without running the CLI. The second command opens the scenario without polling workspace profiles. Press **a** then **y** to replay. For a Hub recipe, choose a workspace with a pinc CLI instead. Without `-c`, the default workspace supplies the binary, or `defradb` on PATH if there is no workspace.
@@ -462,7 +462,7 @@ Press <kbd>P</kbd> (uppercase) from any panel. The header identifies the node th
 | `+` / `-` | Subscribe / unsubscribe one document by ID. |
 | `y` | Request synchronization of a document by ID and collection name. |
 | `a` / `r` | Push one collection to a replicator / remove that collection from a replicator. Removal takes `@profile` or a peer **ID**, not a full address. |
-| `m` | Compare document heads across workspace endpoints. From a document or row press `m` directly to fill in the ID and collection. On `main`, enter up to ten distinct IDs separated by commas. |
+| `m` | Compare document heads across workspace endpoints. From a document or row press `m` directly to fill in the ID and collection. Enter up to ten distinct IDs separated by commas. |
 
 ### Explore the network map
 
@@ -486,7 +486,7 @@ Press `P`, then `t`. LazyDefra reads addresses, active peers and configured repl
 
 [Open the recording](assets/timeline.gif) · [Still image of divergent heads](assets/timeline.png). The initial replay can produce several events for one document. Count matching head sets, not events.
 
-On `main`, the map also reads collection and document subscriptions. **SUB** counts the focused profile's subscriptions, not documents in sync. Press `i` for names, document IDs and any collection IDs the selected push target reports. An empty push scope is not interpreted as “all”.
+The map also reads collection and document subscriptions. **SUB** counts the focused profile's subscriptions, not documents in sync. Press `i` for names, document IDs and any collection IDs the selected push target reports. An empty push scope is not interpreted as “all”.
 
 1. Open `P` → `t` on the workspace. Use Tab to focus a receiver, then `t` for the timeline. It keeps the last 200 entries until the map closes. Times are local seconds since opening the map. `ACTIVE` and `PUSH` changes compare consecutive successful lists by peer ID. An unavailable list creates a gap, not a disconnect. Brief changes between polls can be missed.
 2. Press `e` to open the focused node's unsigned HTTP event stream. Wait for **SSE Live**, then make a change on another node from a second terminal. A `merge-complete` event reports a merge on the receiver, not the sender, final heads or a database-wide success rate. Repeats are possible. Restricted or unsupported streams may return no events or show **Unavailable**. There is no automatic reconnect or replay.
@@ -524,7 +524,7 @@ Press **`I`** on a writable profile. The selection is local to that profile and 
 
 ### Security Studio
 
-On `main`, press **I** or search for **Security Studio** with Ctrl+P. Use a writable profile with a trusted DefraDB CLI, an HTTP IP address or `localhost`, and an unlocked keyring. The two-node tour disables the keyring: use a separate development node with local document ACP and named identities for this exercise. Never export key material.
+Press **I** or search for **Security Studio** with Ctrl+P. Use a writable profile with a trusted DefraDB CLI, an HTTP IP address or `localhost`, and an unlocked keyring. The two-node tour disables the keyring: use a separate development node with local document ACP and named identities for this exercise. Never export key material.
 
 **Compare signed reads.** Press `m`. On the first line enter two to four distinct aliases separated by commas. On the following lines enter one to six resources, one per line. For example:
 
@@ -576,20 +576,20 @@ Export and named import use the CLI with `--development` on the **client**; that
 
 ## Headless automation
 
-On `main`, [build the preview](../README.md#try-the-preview). `run` never opens the TUI or starts workspace nodes. From the checkout, preview a [workflow](../examples/workflows/notes.toml) without installing DefraDB or opening a socket:
+`run` never opens the TUI or starts workspace nodes. From the checkout, preview a [workflow](../examples/workflows/notes.toml) without installing DefraDB or opening a socket:
 
 ```sh
 cfg=examples/automation.toml
-lazydefra-preview -c "$cfg" run --group development --dry-run --show-data \
+lazydefra -c "$cfg" run --group development --dry-run --show-data \
   workflow examples/workflows/notes.toml
 ```
 
 The [example workspace](../examples/automation.toml) has two writers and a read-only alias. To try the workflow, use a private copy with the correct CLI path, point `cfg` at that copy and start both **fresh** nodes in the TUI in another terminal. Leave them running. Review the dry run again against that file, then:
 
 ```sh
-lazydefra-preview -c "$cfg" run --group development --approve-writes --show-data \
+lazydefra -c "$cfg" run --group development --approve-writes --show-data \
   workflow examples/workflows/notes.toml
-lazydefra-preview -c "$cfg" run --all --show-data collections
+lazydefra -c "$cfg" run --all --show-data collections
 ```
 
 The workflow creates `Note`, inserts a note with a variable, then reads it. It isn't idempotent. Inspect each node before repeating a failed or interrupted operation. Use a trusted workspace, CLI, environment, saved queries and workflow; review changes between invocations. A dry run validates locally, not server capabilities, schema or authorization.
@@ -620,31 +620,31 @@ Exit **0** for a valid preview or successful execution (skips allowed), **1** on
 ```bash
 # Require every writer to succeed, with no skipped profiles.
 set -o pipefail
-lazydefra-preview -c "$cfg" run --group writers collections |
+lazydefra -c "$cfg" run --group writers collections |
   jq -se 'any(.[]; .status == "ok") and all(.[]; .status == "ok")'
 
 # No TTY or running workspace nodes needed. Use a trusted matching CLI.
-lazydefra-preview -c "$cfg" run --dry-run replay examples/scenarios/star.toml
-lazydefra-preview -c "$cfg" run --approve-writes replay examples/scenarios/star.toml
+lazydefra -c "$cfg" run --dry-run replay examples/scenarios/star.toml
+lazydefra -c "$cfg" run --approve-writes replay examples/scenarios/star.toml
 ```
 
 ## Extensions
 
-On `main`, add a panel or command with **`--extensions FILE`**. No programs are discovered or enabled automatically. Manifests are separate from workspaces and cannot be used with `run`, `--init` or `--playground`.
+Add a panel or command with **`--extensions FILE`**. No programs are discovered or enabled automatically. Manifests are separate from workspaces and cannot be used with `run`, `--init` or `--playground`.
 
 ### Try Node pulse
 
-From a trusted checkout, [build the preview](../README.md#try-the-preview), then put the [manifest](../examples/extensions/desk.toml) beside its [example executable](../examples/node_tools.rs):
+From a trusted checkout, build the example and put the [manifest](../examples/extensions/desk.toml) beside its [executable](../examples/node_tools.rs):
 
 ```sh
 cargo build --locked --example node_tools
 cp examples/extensions/desk.toml target/debug/examples/
 desk=target/debug/examples/desk.toml
-lazydefra-preview --extensions "$desk" --check
-lazydefra-preview -c examples/local.toml --extensions "$desk"
+lazydefra --extensions "$desk" --check
+lazydefra -c examples/local.toml --extensions "$desk"
 ```
 
-The native preview archive also includes both files under `examples/extensions/`. The installer doesn't enable or install extensions. `--check` validates the manifest format, **not** the executable or its behavior. A bad manifest fails validation; interactive mode still opens the workspace and shows the error in F11.
+The native release archive also includes both files under `examples/extensions/`. The installer doesn't enable or install extensions. `--check` validates the manifest format, **not** the executable or its behavior. A bad manifest fails validation; interactive mode still opens the workspace and shows the error in F11.
 
 1. Press **F11** or search for **Extensions** with Ctrl+P. Select **Node pulse** with `j`/`k`. Press Enter to review the executable, arguments and status access. Scroll with `j`/`k`, pan with `h`/`l`, reset with Home. `n` or Esc cancels.
 2. Press `y` to enable, **then Enter** to open. The panel works offline. `r` takes another snapshot from the normal health timer; it doesn't send a new request. Change `"100"` in the manifest to adjust the latency budget in milliseconds and restart to reload.
@@ -721,7 +721,7 @@ The six configurable browse shortcuts are `query` (`g`), `command` (`:`), `refre
 
 [Watch the three-node monitor](assets/monitor.gif) · [Still image](assets/monitor.png). With `beta` stopped, compare its unavailable counters with the zeroes reported by `alpha`.
 
-On `main`, press **F8** or use **Ctrl+P** → `monitor`. Move with ↑ / ↓ or Tab / Shift+Tab. The monitor header names the profile under inspection, **not a new command target**. Esc returns to the previous panel and node.
+Press **F8** or use **Ctrl+P** → `monitor`. Move with ↑ / ↓ or Tab / Shift+Tab. The monitor header names the profile under inspection, **not a new command target**. Esc returns to the previous panel and node.
 
 - **Health:** the last 24 completed health probes per profile, oldest first. `+` means the health check succeeded; `x` means it failed. Latency includes the optional version lookup. Offline means the probe failed, not necessarily that the process stopped. Age greater than twice `refresh_seconds` is marked stale.
   LazyDefra checks up to eight profiles at once. A slow sweep can span several refresh intervals; repeated ticks don't queue extra copies. Latency excludes time waiting for a slot. Pausing drops queued probes, not those already in flight.
@@ -736,13 +736,13 @@ On `main`, press **F8** or use **Ctrl+P** → `monitor`. Move with ↑ / ↓ or 
 
 [Watch a three-node session](assets/palette.gif) · [Still image of the filtered palette](assets/palette.png)
 
-On `main`, press **Ctrl+P** in any of the five panels. Type part of an action name, for example `repl map` or `grql`. Letters match in order, ignoring case and spaces. Panel actions appear first before filtering. Use ↑ / ↓ or Tab / Shift+Tab to select, Page Up / Down for longer lists, Enter to choose and Esc to cancel. An `×` marks an unavailable action; highlight it to see why. The displayed shortcuts reflect [your bindings](#customize-groups-and-keys).
+Press **Ctrl+P** in any of the five panels. Type part of an action name, for example `repl map` or `grql`. Letters match in order, ignoring case and spaces. Panel actions appear first before filtering. Use ↑ / ↓ or Tab / Shift+Tab to select, Page Up / Down for longer lists, Enter to choose and Esc to cancel. An `×` marks an unavailable action; highlight it to see why. The displayed shortcuts reflect [your bindings](#customize-groups-and-keys).
 
 Try `replication` → **Replication: topology map and event timeline**. Press Esc from the map to return to the same panel. The palette does not replace an open editor or confirmation. Close the GraphQL editor with Esc first; reopening it restores the node's draft. A command still goes through the usual target checks and review.
 
 ## Terminal preferences
 
-On `main`, set these optional **top-level** keys before `[groups]`, `[bindings]` or `[[nodes]]`:
+Set these optional **top-level** keys before `[groups]`, `[bindings]` or `[[nodes]]`:
 
 ```toml
 theme = "light"
@@ -810,14 +810,14 @@ lazydefra --config team.toml --node staging
 
 ### Workspace upgrades
 
-On `main`, `--init` creates **format 1**. Existing workspaces without a version remain usable. Opening, checking, running a workflow or adding a node does not opt an old file into the new format. **Keep the file unversioned if you also use v0.1.0**: that client rejects the new key.
+`--init` creates **format 1**. Existing workspaces without a version remain usable. Opening, checking, running a workflow or adding a node does not opt an old file into the new format. **Keep the file unversioned if you also use v0.1.0**: that client rejects the new key.
 
 To switch, close other editors and LazyDefra sessions first:
 
 ```sh
-lazydefra-preview -c team.toml --check
-lazydefra-preview -c team.toml --migrate-config
-lazydefra-preview -c team.toml --check
+lazydefra -c team.toml --check
+lazydefra -c team.toml --migrate-config
+lazydefra -c team.toml --check
 ```
 
 The offline migration creates `team.toml.v0.bak` beside the original, then adds only the top-level `format_version = 1`. Keep the backup private. No saved queries or node directories move. Repeating the command on format 1 makes no changes. Invalid files, unsupported versions, a symlinked migration target or a pre-existing backup block replacement. Don't delete a backup to bypass an error; inspect both files.

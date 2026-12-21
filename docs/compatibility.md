@@ -167,7 +167,7 @@ done
 sha256sum --check --strict SHA256SUMS
 ```
 
-Stop on a missing or unverifiable file. To additionally check GitHub's current repository association, sign in and repeat without `--bundle provenance.json`. From a trusted checkout of the same tag with the terminal dependencies active, run `bash scripts/package.sh "$tag" --archive-dir /absolute/path/to/verified/files` on the matching host. This executes the downloaded code, not a rebuild. The original Linux-only v0.1.0 predates attestations; use its [pinned install instructions](../README.md#install).
+Stop on a missing or unverifiable file. To additionally check GitHub's current repository association, sign in and repeat without `--bundle provenance.json`. From a trusted checkout of the same tag with the terminal dependencies active, run `bash scripts/package.sh "$tag" --archive-dir /absolute/path/to/verified/files` on the matching host. This executes the downloaded code, not a rebuild. The original Linux-only v0.1.0 predates attestations; use its [pinned install instructions](https://github.com/sourcenetwork/lazydefra/blob/a41422be7e106fc48f2f420c384365f0c0c04e31/README.md#install).
 
 ### Distribution checks
 

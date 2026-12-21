@@ -11,7 +11,7 @@
   <a href="#install"><strong>Install</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md"><strong>Usage guide</strong></a> &nbsp;·&nbsp;
   <a href="#try-two-local-nodes"><strong>Try two nodes</strong></a> &nbsp;·&nbsp;
-  <a href="#try-the-preview"><strong>Preview</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/sourcenetwork/lazydefra/releases/latest"><strong>Latest release</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#data-explorer"><strong>Data explorer</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#query-workspace"><strong>GraphQL</strong></a> &nbsp;·&nbsp;
   <a href="docs/usage.md#replication-lab"><strong>Replication</strong></a> &nbsp;·&nbsp;
@@ -40,19 +40,27 @@
 
 ## Install
 
-**[LazyDefra v0.1.0](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) · Linux x86-64** (Ubuntu 24.04-compatible glibc). No Rust, Git, `sudo` or configuration file required.
+**[LazyDefra v0.2.0](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0)** · Linux x86-64 (Ubuntu 24.04-compatible glibc), Apple silicon macOS and Windows x86-64. No Rust, Git or administrator privileges required.
+
+**Linux or macOS** — install or upgrade as your regular user:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/sourcenetwork/lazydefra/237df92f3198be18daae01685695bfbabbea599f/scripts/install.sh | bash -s -- v0.1.0
+curl -fsSL https://raw.githubusercontent.com/sourcenetwork/lazydefra/v0.2.0/scripts/install.sh | bash -s -- v0.2.0
 export PATH="$HOME/.local/bin:$PATH"
 lazydefra --version
 ```
 
-The [pinned installer](https://github.com/sourcenetwork/lazydefra/blob/237df92f3198be18daae01685695bfbabbea599f/scripts/install.sh) checks the release archive against `SHA256SUMS` and installs the binary and both manuals under `~/.local`. If needed, add the `export` line to your shell profile.
+**Windows** — save the [PowerShell installer](https://raw.githubusercontent.com/sourcenetwork/lazydefra/v0.2.0/scripts/install.ps1) as `install.ps1`, review it, then run from that folder:
 
-[**v0.1.0 usage guide**](https://github.com/sourcenetwork/lazydefra/blob/v0.1.0/docs/usage.md) · [Downloads and checksums](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) · [Offline install, upgrades and removal](docs/usage.md#native-installers)
+```powershell
+.\install.ps1 -Tag v0.2.0
+$env:Path = "$env:LOCALAPPDATA\Programs\LazyDefra\bin;$env:Path"
+lazydefra --version
+```
 
-**Looking for macOS, Windows or the new tools?** [Try v0.2.0-rc.3 alongside stable](docs/usage.md#release-candidate). The prerelease includes Linux x86-64, Apple silicon and Windows x86-64 binaries, both manuals and runnable examples. Use RC3 rather than RC2 for [backups with newer DefraDB builds](docs/usage.md#restore-into-a-fresh-node).
+Both installers check the archive against `SHA256SUMS` and install the client, manuals and notices. Add the `bin` directory to your user `PATH` for future terminals. Your workspaces stay unchanged. DefraDB is separate.
+
+[**v0.2.0 usage guide**](https://github.com/sourcenetwork/lazydefra/blob/v0.2.0/docs/usage.md) · [Verify signed downloads](docs/usage.md#verify-a-download) · [Offline install, upgrades and removal](docs/usage.md#native-installers)
 
 <details>
 <summary>Build the same release with Cargo</summary>
@@ -60,15 +68,15 @@ The [pinned installer](https://github.com/sourcenetwork/lazydefra/blob/237df92f3
 With Git and [stable Rust](https://rustup.rs/):
 
 ```sh
-cargo install --locked --git https://github.com/sourcenetwork/lazydefra.git --tag v0.1.0 lazydefra
+cargo install --locked --git https://github.com/sourcenetwork/lazydefra.git --tag v0.2.0 lazydefra
 ```
 
-Cargo installs the binary only, normally in `~/.cargo/bin`. There are no macOS or Windows binaries in v0.1.0.
+Cargo installs the binary only, normally in `~/.cargo/bin`.
 
 </details>
 
 <details>
-<summary><strong>Homebrew or Arch Linux</strong> · v0.1.0 with both manuals</summary>
+<summary><strong>Homebrew or Arch Linux</strong> · check the pinned version before installing</summary>
 
 **Homebrew** builds the pinned release from source. Review the [formula](Formula/lazydefra.rb) before trusting it.
 
@@ -105,7 +113,7 @@ The default profile checks `http://127.0.0.1:9181`. Press <kbd>2</kbd> to select
 <details open>
 <summary><strong>One-time setup · Linux x86-64</strong> — skip if you already have the sandbox</summary>
 
-This downloads [DefraDB.rs v0.20.0](https://github.com/sourcenetwork/defradb.rs/releases/tag/v0.20.0), verifies its checksum and configures the [v0.1.0 example](https://github.com/sourcenetwork/lazydefra/blob/v0.1.0/examples/local.toml) in a new directory. It won't replace an existing sandbox or change your default workspace.
+This downloads [DefraDB.rs v0.20.0](https://github.com/sourcenetwork/defradb.rs/releases/tag/v0.20.0), verifies its checksum and configures the [v0.2.0 example](https://github.com/sourcenetwork/lazydefra/blob/v0.2.0/examples/local.toml) in a new directory. It won't replace an existing sandbox or change your default workspace.
 
 ```sh
 (
@@ -117,7 +125,7 @@ This downloads [DefraDB.rs v0.20.0](https://github.com/sourcenetwork/defradb.rs/
   curl -fsSL https://github.com/sourcenetwork/defradb.rs/releases/download/v0.20.0/defra_v0.20.0_linux_amd64.tar.gz -o defra.tar.gz
   echo '654ecc7e48c88744a2d0bb3bd4697de95eec6b806b258c4ee2a639a871236c29  defra.tar.gz' | sha256sum -c -
   tar -xzf defra.tar.gz defra
-  curl -fsSL https://raw.githubusercontent.com/sourcenetwork/lazydefra/v0.1.0/examples/local.toml -o local.toml
+  curl -fsSL https://raw.githubusercontent.com/sourcenetwork/lazydefra/v0.2.0/examples/local.toml -o local.toml
   sed -i -e 's|lazydefra/|lazydefra/sandbox/|g' -e "s|^binary = .*|binary = \"$sandbox/defra\"|" local.toml
   lazydefra -c local.toml --check
   mkdir -p "$HOME/.local/share/lazydefra"
@@ -164,39 +172,15 @@ Press <kbd>F5</kbd> to review, then <kbd>y</kbd> to submit. Look for `Dune` and 
 
 **4. Stop or keep exploring.** Press <kbd>?</kbd> for help or [continue the two-node tour](docs/usage.md#write-and-query-documents). Press <kbd>q</kbd> then <kbd>y</kbd> to quit and stop both nodes. **Stopping a sandbox node clears its in-memory data.**
 
-## Try the preview
+## Explore v0.2.0
 
-[**Download v0.2.0-rc.3**](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.3) · [Verify and run without replacing stable](docs/usage.md#release-candidate) · [Release checks](docs/compatibility.md#release-checkpoint)
+Press <kbd>Ctrl</kbd> + <kbd>P</kbd> to search for an action, <kbd>F9</kbd> for [Schema Studio](docs/usage.md#schema-studio) or <kbd>F8</kbd> for the [node monitor](docs/usage.md#node-monitor).
 
-Features marked **on `main`** aren't in v0.1.0. Quit the release before opening the same sandbox in the preview. The commands below use `lazydefra-preview` for the preview executable.
-
-<details>
-<summary><strong>Build <code>lazydefra-preview</code> alongside the release</strong> · Git and stable Rust required</summary>
-
-From a checkout of [LazyDefra `main`](https://github.com/sourcenetwork/lazydefra/tree/main), run:
-
-```sh
-cargo build --release --locked --target-dir target &&
-  install -Dm755 target/release/lazydefra "$HOME/.local/bin/lazydefra-preview"
-```
-
-This leaves `lazydefra` and its release manuals untouched.
-
-</details>
-
-```sh
-lazydefra-preview -c ~/.local/share/lazydefra/sandbox/local.toml
-```
-
-Start the nodes with the same keys as above. Press <kbd>F9</kbd> for [Schema Studio](docs/usage.md#schema-studio), <kbd>F8</kbd> for the [node monitor](docs/usage.md#node-monitor) or <kbd>Ctrl</kbd> + <kbd>P</kbd> to search for an action.
-
-**Check for releases only when you want to.** Run `lazydefra-preview --check-update` once, or add `--notify-updates` when opening the workspace. [Release checks](docs/usage.md#release-notifications) are off by default and never install software.
-
-**Sharing a workspace with v0.1.0?** Keep it unversioned. The preview reads it as-is. When you're ready to switch, [migrate with a backup](docs/usage.md#workspace-upgrades) without contacting any nodes.
+**Upgrading from v0.1.0?** Keep shared workspaces unversioned until all users upgrade. Then [migrate with a backup](docs/usage.md#workspace-upgrades) without contacting any nodes. Run `lazydefra --check-update` to check for a new stable release. [Release checks](docs/usage.md#release-notifications) are off by default and never install software.
 
 ### Split a five-node network
 
-On `main`, press <kbd>F10</kbd> for [Network Playground](docs/usage.md#network-playground). You don't need to start `alpha` or `beta`. The sandbox CLI supports the default **Star**. With a current pinc build, press <kbd>t</kbd> for **Hub** before starting.
+Press <kbd>F10</kbd> for [Network Playground](docs/usage.md#network-playground). You don't need to start `alpha` or `beta`. The sandbox CLI supports the default **Star**. With a current pinc build, press <kbd>t</kbd> for **Hub** before starting.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/playground.png">
@@ -221,7 +205,7 @@ From any panel, press <kbd>:</kbd> for a [client command](docs/usage.md#run-a-cl
 
 ### Review a schema change
 
-On `main`, press <kbd>F9</kbd> for [Schema Studio](docs/usage.md#schema-studio). Map relationships, compare two nodes and review SDL, migrations or index changes before writing to one node. [Watch the two-node demo](docs/assets/studio.gif).
+Press <kbd>F9</kbd> for [Schema Studio](docs/usage.md#schema-studio). Map relationships, compare two nodes and review SDL, migrations or index changes before writing to one node. [Watch the two-node demo](docs/assets/studio.gif).
 
 ### Find an action without leaving your panel
 
@@ -230,7 +214,7 @@ On `main`, press <kbd>F9</kbd> for [Schema Studio](docs/usage.md#schema-studio).
   <img src="docs/assets/palette.gif" width="100%" alt="Searching for the topology map from Peers, following gamma and returning to alpha without changing the command target">
 </picture>
 
-On `main`, press <kbd>Ctrl</kbd> + <kbd>P</kbd>, type `repl map` and press <kbd>Enter</kbd>. Follow a peer without changing your command target. <kbd>Esc</kbd> returns to your panel. The [command palette](docs/usage.md#command-palette) shows remapped keys and explains disabled actions. [Light and monochrome themes and mouse navigation](docs/usage.md#terminal-preferences) are optional.
+Press <kbd>Ctrl</kbd> + <kbd>P</kbd>, type `repl map` and press <kbd>Enter</kbd>. Follow a peer without changing your command target. <kbd>Esc</kbd> returns to your panel. The [command palette](docs/usage.md#command-palette) shows remapped keys and explains disabled actions. [Light and monochrome themes and mouse navigation](docs/usage.md#terminal-preferences) are optional.
 
 ### Check a node before you retry
 
@@ -239,7 +223,7 @@ On `main`, press <kbd>Ctrl</kbd> + <kbd>P</kbd>, type `repl map` and press <kbd>
   <img src="docs/assets/monitor.gif" width="100%" alt="Beta goes offline. Its missing counters show question marks while alpha still reports measured zeroes. Inspect alpha’s capabilities and filter child logs.">
 </picture>
 
-On `main`, open the [node monitor](docs/usage.md#node-monitor) with <kbd>F8</kbd>. See failed probes alongside the last successful ones, inspect push queues, filter managed logs and compare available HTTP, GraphQL and CLI features. Preview a diagnostics report without exporting names, addresses, query text or logs.
+Open the [node monitor](docs/usage.md#node-monitor) with <kbd>F8</kbd>. See failed probes alongside the last successful ones, inspect push queues, filter managed logs and compare available HTTP, GraphQL and CLI features. Preview a diagnostics report without exporting names, addresses, query text or logs.
 
 ### One query, two nodes
 
@@ -247,7 +231,7 @@ Write a multiline operation, complete fields with <kbd>Tab</kbd> and add JSON va
 
 ### Same query, different answer?
 
-On `main`, press <kbd>F12</kbd> in the GraphQL editor, then <kbd>p</kbd>. Choose a second node and review both targets. [Advanced Query Studio](docs/usage.md#advanced-query-studio) shows where the results and plans differ, with separate request timings.
+Press <kbd>F12</kbd> in the GraphQL editor, then <kbd>p</kbd>. Choose a second node and review both targets. [Advanced Query Studio](docs/usage.md#advanced-query-studio) shows where the results and plans differ, with separate request timings.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/advanced.png">
@@ -260,7 +244,7 @@ Try the [ranked search fixture](docs/usage.md#ranked-search) or [stage a write](
 
 In the explorer, press <kbd>/</kbd> to search across the collection, <kbd>n</kbd> or <kbd>p</kbd> to page, and <kbd>c</kbd> to inspect the selected document's commits. Open a row with <kbd>Enter</kbd> and press <kbd>e</kbd> to [review a JSON patch](docs/usage.md#edit-a-document). LazyDefra shows the proposed changes, then reads the document back after a confirmed write.
 
-On `main`, press <kbd>F4</kbd> in the explorer for [Document Studio](docs/usage.md#document-studio). Try it with the **Book** collection above: press <kbd>a</kbd>, select `title`, press <kbd>Enter</kbd>, type `Dune Messiah`, then press <kbd>Enter</kbd> and <kbd>F5</kbd>. Check the target before pressing <kbd>y</kbd>. Press <kbd>Esc</kbd> to reload the page.
+Press <kbd>F4</kbd> in the explorer for [Document Studio](docs/usage.md#document-studio). Try it with the **Book** collection above: press <kbd>a</kbd>, select `title`, press <kbd>Enter</kbd>, type `Dune Messiah`, then press <kbd>Enter</kbd> and <kbd>F5</kbd>. Check the target before pressing <kbd>y</kbd>. Press <kbd>Esc</kbd> to reload the page.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/documents.png">
@@ -269,7 +253,7 @@ On `main`, press <kbd>F4</kbd> in the explorer for [Document Studio](docs/usage.
 
 ### Take one story and its author to a fresh node
 
-On `main`, mark stories with <kbd>Space</kbd> in the explorer. Press <kbd>F7</kbd> then <kbd>b</kbd> to see which authors will come along. Switch to a fresh node with the same schema, press <kbd>F7</kbd> then <kbd>r</kbd>, and review the new documents before writing. LazyDefra reconnects each story using the author's **new** ID.
+Mark stories with <kbd>Space</kbd> in the explorer. Press <kbd>F7</kbd> then <kbd>b</kbd> to see which authors will come along. Switch to a fresh node with the same schema, press <kbd>F7</kbd> then <kbd>r</kbd>, and review the new documents before writing. LazyDefra reconnects each story using the author's **new** ID.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/transfer.png">
@@ -285,7 +269,7 @@ On `main`, mark stories with <kbd>Space</kbd> in the explorer. Press <kbd>F7</kb
   <img src="docs/assets/history.gif" width="100%" alt="Comparing concurrent book titles, inspecting their merge and reviewing a single-field restore on a real node.">
 </picture>
 
-On `main`, press <kbd>F6</kbd> on a document. Pin one commit with <kbd>Space</kbd>, move to another and press <kbd>d</kbd>. Inspect a merge with <kbd>Enter</kbd> or check its Merkle path with <kbd>p</kbd>. [Document Time Travel](docs/usage.md#document-time-travel) can bring back one eligible value in a new commit without erasing either branch.
+Press <kbd>F6</kbd> on a document. Pin one commit with <kbd>Space</kbd>, move to another and press <kbd>d</kbd>. Inspect a merge with <kbd>Enter</kbd> or check its Merkle path with <kbd>p</kbd>. [Document Time Travel](docs/usage.md#document-time-travel) can bring back one eligible value in a new commit without erasing either branch.
 
 ### Run one operation across a group
 
@@ -298,10 +282,10 @@ Press <kbd>W</kbd> to select profiles and compare collections, run a CLI command
   <img src="docs/assets/headless.gif" width="100%" alt="A dry run, approved workflow and readback on two writers, followed by an offline node causing a nonzero pipeline exit.">
 </picture>
 
-From the checkout, [build the preview](#try-the-preview) and inspect a three-step workflow. This dry run needs neither a running node nor the DefraDB CLI.
+From a checkout or [extracted release](docs/usage.md#verify-a-download), inspect a three-step workflow. This dry run needs neither a running node nor the DefraDB CLI.
 
 ```sh
-lazydefra-preview -c examples/automation.toml run --group development \
+lazydefra -c examples/automation.toml run --group development \
   --dry-run --show-data workflow examples/workflows/notes.toml
 ```
 
@@ -309,7 +293,7 @@ Check each target, command and variable. `observer` is read-only, so it stays ou
 
 ### Add your own panel
 
-On `main`, [load the example extensions](docs/usage.md#extensions) and press <kbd>F11</kbd>. **Node pulse** compares the last health probe with a latency budget. **Direct health check** sends one fresh request after you approve the endpoint.
+[Load the example extensions](docs/usage.md#extensions) and press <kbd>F11</kbd>. **Node pulse** compares the last health probe with a latency budget. **Direct health check** sends one fresh request after you approve the endpoint.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/extensions.png">
@@ -320,7 +304,7 @@ Programs are off by default. Review the path, arguments and access before enabli
 
 ### Who can see this document?
 
-On `main`, open [Security Studio](docs/usage.md#security-studio) with <kbd>I</kbd> then <kbd>m</kbd>. Compare a protected read as `alice` and `bob`, review a reader grant, then run the same comparison again. An empty result is not proof of denial.
+Open [Security Studio](docs/usage.md#security-studio) with <kbd>I</kbd> then <kbd>m</kbd>. Compare a protected read as `alice` and `bob`, review a reader grant, then run the same comparison again. An empty result is not proof of denial.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/security.png">
@@ -338,7 +322,7 @@ Select a CLI alias with <kbd>I</kbd> then <kbd>i</kbd>. In the GraphQL editor, <
 
 Press <kbd>P</kbd> then <kbd>t</kbd> to [explore the network map](docs/usage.md#explore-the-network-map). Follow a peer with <kbd>Enter</kbd> or pause the map with <kbd>p</kbd>. Disconnect a replica, edit a document and press <kbd>m</kbd> in the explorer to compare its heads. [Try the replication lab](docs/usage.md#replication-lab) with [current pinc](examples/replication.toml) or [v0.20.0 libp2p](examples/replication-release.toml).
 
-On `main`, press <kbd>t</kbd> again to open the [replication timeline](docs/usage.md#trace-replication). Follow merge events on a receiver, filter by document ID, then compare up to ten documents across your workspace. A missing response is never counted as a match.
+Press <kbd>t</kbd> again to open the [replication timeline](docs/usage.md#trace-replication). Follow merge events on a receiver, filter by document ID, then compare up to ten documents across your workspace. A missing response is never counted as a match.
 
 The topology view takes inspiration from [Edjroz's Meshscope](https://github.com/edjroz/meshscope). LazyDefra observes existing Rust nodes over HTTP rather than joining the mesh.
 
@@ -380,6 +364,6 @@ See [release checks](docs/compatibility.md#release-engineering-checks) for the p
 
 ## License
 
-LazyDefra is available under [MIT](LICENSE-MIT) **or** [Apache-2.0](LICENSE-APACHE), at your option. Dependencies retain their own terms. Starting with RC3, release archives include the project licenses, Cargo dependency notices and Rust standard library notices.
+LazyDefra is available under [MIT](LICENSE-MIT) **or** [Apache-2.0](LICENSE-APACHE), at your option. Dependencies retain their own terms. The v0.2.0 archives include the project licenses, Cargo dependency notices and Rust standard library notices.
 
 <p align="center"><sub>Built with <a href="https://www.rust-lang.org/">Rust</a> and <a href="https://ratatui.rs/">Ratatui</a></sub></p>
