@@ -16,6 +16,13 @@ if ([Environment]::OSVersion.Platform -ne 'Win32NT' -or $arch -ne 'AMD64') {
 if (![IO.Path]::IsPathRooted($env:LOCALAPPDATA)) { throw 'LOCALAPPDATA must be an absolute path.' }
 $prefix = Join-Path $env:LOCALAPPDATA 'Programs\LazyDefra'
 $files = @('bin\lazydefra.exe', 'share\man\man1\lazydefra.1', 'share\man\man5\lazydefra.5')
+$members = @('lazydefra.exe', 'man/lazydefra.1', 'man/lazydefra.5')
+if ($Tag -notin 'v0.2.0-rc.1', 'v0.2.0-rc.2') {
+    foreach ($name in 'LICENSE-MIT', 'LICENSE-APACHE', 'THIRD-PARTY-NOTICES.txt', 'COPYRIGHT-library.html') {
+        $files += "share\lazydefra\$name"
+        $members += $name
+    }
+}
 $receipt = Join-Path $prefix 'install.sha256'
 
 function Test-RegularFile($item) {
@@ -27,8 +34,8 @@ $recorded = @{}
 if (Test-Path -LiteralPath $receipt) {
     if (!(Test-RegularFile (Get-Item -Force -LiteralPath $receipt))) { throw "Invalid receipt: $receipt" }
     $lines = [IO.File]::ReadAllLines($receipt)
-    if ($lines.Count -ne $files.Count) { throw "Invalid receipt: $receipt" }
-    for ($i = 0; $i -lt $files.Count; $i++) {
+    if ($lines.Count -notin 3, $files.Count) { throw "Invalid receipt: $receipt" }
+    for ($i = 0; $i -lt $lines.Count; $i++) {
         $pattern = '^([0-9a-fA-F]{64})  ' + [regex]::Escape($files[$i]) + '$'
         if ($lines[$i] -cnotmatch $pattern) { throw "Invalid receipt: $receipt" }
         $recorded[$files[$i]] = $Matches[1]
@@ -77,9 +84,9 @@ try {
     }
 
     # Use Windows tar, not Git Bash's tar which can interpret drive letters as remote hosts.
-    & "$env:SystemRoot\System32\tar.exe" -xzf "$work\$archive" -C $work lazydefra.exe man/lazydefra.1 man/lazydefra.5
+    & "$env:SystemRoot\System32\tar.exe" -xzf "$work\$archive" -C $work @members
     if ($LASTEXITCODE -ne 0) { throw "Could not extract $archive" }
-    $sources = @("$work\lazydefra.exe", "$work\man\lazydefra.1", "$work\man\lazydefra.5")
+    $sources = foreach ($member in $members) { Join-Path $work $member }
     [string[]]$lines = for ($i = 0; $i -lt $files.Count; $i++) {
         $item = Get-Item -Force -LiteralPath $sources[$i]
         if (!(Test-RegularFile $item) -or !$item.Length) { throw "Invalid archive member: $item" }

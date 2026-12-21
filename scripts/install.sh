@@ -22,6 +22,11 @@ esac
 [[ ${HOME:-} == /* ]] || die 'Set HOME to your absolute home directory'
 prefix=$HOME/.local
 files=(bin/lazydefra share/man/man1/lazydefra.1 share/man/man5/lazydefra.5)
+# Earlier archives and their receipts contain only the executable and manuals.
+case "$tag" in
+    v0.1.0|v0.2.0-rc.[12]) ;;
+    *) files+=(share/lazydefra/{LICENSE-MIT,LICENSE-APACHE,THIRD-PARTY-NOTICES.txt,COPYRIGHT-library.html}) ;;
+esac
 receipt=$prefix/share/lazydefra/install.sha256
 
 digest_file() {
@@ -35,7 +40,10 @@ if [[ -e $receipt || -L $receipt ]]; then
     [[ -f $receipt && ! -L $receipt ]] || die "Invalid receipt: $receipt"
     {
         for i in "${!files[@]}"; do
-            IFS= read -r line || die "Incomplete receipt: $receipt"
+            if ! IFS= read -r line; then
+                [[ $i == 3 && -z $line ]] && break
+                die "Incomplete receipt: $receipt"
+            fi
             digest=${line%% *}
             [[ $digest =~ ^[0-9a-f]{64}$ && $line == "$digest  ${files[i]}" ]] || die "Invalid receipt: $receipt"
             recorded[i]=$digest
@@ -85,7 +93,7 @@ actual=$(digest_file "$work/$archive")
 for file in "${files[@]}"; do
     name=${file##*/}
     member=$name
-    if [[ $file != bin/* ]]; then member=man/$name; fi
+    if [[ $file == share/man/* ]]; then member=man/$name; fi
     tar -xOzf "$work/$archive" "$member" > "$work/$name"
     [[ -s $work/$name ]] || die "Missing or empty archive member: $member"
     digest=$(digest_file "$work/$name")

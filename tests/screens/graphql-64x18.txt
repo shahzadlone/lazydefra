@@ -1,0 +1,18 @@
+ LazyDefra   alpha  http://127.0.0.1:PORT_
+╭ Review GraphQL · may change data ────────────────────────────╮
+│alpha · http://127.0.0.1:PORT_                                │
+│Unsigned HTTP                                                 │
+│                                                              │
+│{ Book { title } }                                            │
+│                                                              │
+│Variables                                                     │
+│{}                                                            │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+╰──────────────────────────────────────────────────────────────╯
+ y Submit once  n/Esc Edit  j/k Scroll  h/l Pan  Home Reset
+ Esc Back to editor

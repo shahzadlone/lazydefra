@@ -26,10 +26,11 @@ if [[ $# -le 1 ]]; then
     cargo build --release --locked --bin lazydefra --example node_tools --target "$target" --target-dir target
     mkdir -p "$work/examples/extensions"
     cp "target/$target/release/examples/$tool" "$work/examples/extensions/"
-    COPYFILE_DISABLE=1 tar -czf "$work/$archive" man/lazydefra.{1,5} examples/*.toml examples/scenarios/*.toml examples/workflows/*.toml \
+    python scripts/notices.py "$target" "$work"
+    COPYFILE_DISABLE=1 tar -czf "$work/$archive" LICENSE-MIT LICENSE-APACHE man/lazydefra.{1,5} examples/*.toml examples/scenarios/*.toml examples/workflows/*.toml \
         examples/node_tools.rs examples/extensions/desk.toml -C "target/$target/release" "$binary" \
-        -C "$work" "examples/extensions/$tool"
-    rm "$work/examples/extensions/$tool"
+        -C "$work" "examples/extensions/$tool" THIRD-PARTY-NOTICES.txt COPYRIGHT-library.html
+    rm "$work/examples/extensions/$tool" "$work/THIRD-PARTY-NOTICES.txt" "$work/COPYRIGHT-library.html"
     (cd "$work" && "${sha[@]}" "$archive" > SHA256SUMS)
 elif [[ $# == 3 && $2 == --archive-dir && -n $3 ]]; then
     cp "$3/$archive" "$3/SHA256SUMS" "$work/"
@@ -68,6 +69,7 @@ else
     install_args=("$tag" --archive-dir "$work")
     uninstall_args=(--uninstall)
 fi
+notices=(LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt COPYRIGHT-library.html)
 tool_home=$HOME
 export HOME="$home" XDG_CONFIG_HOME="$home/.config"
 (
@@ -103,6 +105,13 @@ mv "$work/good" "$work/SHA256SUMS"
 "${installer[@]}" "${install_args[@]}"
 "$prefix/bin/$binary" --check
 cmp "$work/$binary" "$prefix/bin/$binary"
+for file in "${notices[@]}"; do
+    [[ -s $work/$file ]]
+    cmp "$work/$file" "$prefix/share/lazydefra/$file"
+done
+cmp LICENSE-MIT "$work/LICENSE-MIT"
+cmp LICENSE-APACHE "$work/LICENSE-APACHE"
+grep -Fq "LazyDefra Cargo dependencies for $target," "$work/THIRD-PARTY-NOTICES.txt"
 if [[ $# == 3 ]]; then
     # The harness provides its own home. rustup needs the original one for rustc.
     HOME="$tool_home" python scripts/check-terminal.py "$prefix/bin/$binary"
@@ -127,6 +136,7 @@ done
 cmp "$config" "$work/original.toml"
 "${installer[@]}" "${uninstall_args[@]}"
 [[ ! -e "$prefix/bin/$binary" && ! -e "$prefix/share/man/man1/lazydefra.1" && ! -e "$prefix/share/man/man5/lazydefra.5" ]]
+for file in "${notices[@]}"; do [[ ! -e $prefix/share/lazydefra/$file ]]; done
 cmp "$config" "$work/original.toml"
 
 if [[ $# -le 1 ]]; then

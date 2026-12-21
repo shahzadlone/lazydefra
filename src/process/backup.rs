@@ -198,6 +198,10 @@ fn json_summary(path: &Path, mut file: &File, bytes: u64) -> Result<Option<Strin
     if magic == 0xfd2f_b528u32.to_le_bytes() {
         return Ok(None);
     }
+    ensure!(
+        magic != *b"age-",
+        "Encrypted backups require the DefraDB CLI outside LazyDefra"
+    );
     let summary = describe(path, file, bytes)?;
     file.rewind()?;
     Ok(Some(summary))
@@ -212,25 +216,69 @@ async fn car_summary(binary: &str, file: &Path, path: &Path, bytes: u64) -> Resu
             "CAR verification failed. Use a complete full archive and a CLI with backup verify."
         )
     })?;
-    let cid = receipt
-        .trim()
-        .strip_prefix("ok ")
-        .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric()))
-        .context("Unexpected CAR verification receipt")?;
     let report = checked(binary, &command("inspect"))
         .await
         .map_err(|_| anyhow!("Cannot inspect CAR archive with this CLI"))?;
+    car_report(path, bytes, &receipt, &report)
+}
+
+fn car_report(path: &Path, bytes: u64, receipt: &str, report: &str) -> Result<String> {
+    // Older CLIs omit the seal in both commands. Never accept a partial
+    // upgrade, multiple receipts or a signer from an unrelated inspection.
+    let mut receipts = receipt.lines();
+    let verified = receipts
+        .next()
+        .filter(|_| receipts.next().is_none())
+        .and_then(|line| line.strip_prefix("ok "))
+        .context("Unexpected CAR verification receipt")?;
+    let (cid, seal) = match verified.split_once(' ') {
+        None => (verified, None),
+        Some((cid, "unsealed")) => (cid, Some("none")),
+        Some((cid, status)) => {
+            let did = status
+                .strip_prefix("sealed by ")
+                .filter(|did| {
+                    did.strip_prefix("did:key:z").is_some_and(|key| {
+                        !key.is_empty() && key.bytes().all(|b| b.is_ascii_alphanumeric())
+                    })
+                })
+                .context("Unexpected CAR seal receipt")?;
+            (cid, Some(did))
+        }
+    };
+    let mut lines = report.lines();
+    if let Some(expected) = seal {
+        ensure!(
+            lines
+                .next_back()
+                .and_then(|line| line.strip_prefix("sealed by: "))
+                == Some(expected),
+            "Expected a matching CAR seal"
+        );
+    }
     ensure!(
-        report.lines().nth(1) == Some("kind: full")
-            && report
-                .lines()
-                .last()
-                .and_then(|s| s.strip_prefix("trailer: "))
-                == Some(cid),
-        "Expected a full CAR archive matching the verified trailer"
+        !cid.is_empty()
+            && cid.bytes().all(|b| b.is_ascii_alphanumeric())
+            && lines
+                .next_back()
+                .and_then(|line| line.strip_prefix("trailer: "))
+                == Some(cid)
+            && lines
+                .next()
+                .is_some_and(|line| line.starts_with("format: "))
+            && lines.next() == Some("kind: full")
+            && !lines.any(|line| line.starts_with("trailer:")
+                || line.starts_with("sealed by:")
+                || line.starts_with("kind:")),
+        "Expected a full CAR archive matching the verified trailer and seal"
     );
+    let status = match seal {
+        None => "not reported",
+        Some("none") => "unsealed",
+        Some(_) => "present · signer not pinned",
+    };
     let mut summary = format!(
-        "{}\nCAR + zstd · {bytes} bytes · verified blocks (not signatures)\nTrailer: {cid}",
+        "{}\nCAR + zstd · {bytes} bytes · blocks verified\nSeal: {status} · block signatures not checked\nTrailer: {cid}",
         path.display()
     );
     let mut count = 0;
@@ -293,6 +341,12 @@ pub async fn export(
     path: &Path,
 ) -> Result<String> {
     ensure!(!node.readonly, "Backup disabled for read-only nodes");
+    // New CLIs encrypt and include document keys implicitly when this is set.
+    // Never silently clear it and produce plaintext instead.
+    ensure!(
+        std::env::var_os("DEFRA_BACKUP_PASSPHRASE").is_none(),
+        "DEFRA_BACKUP_PASSPHRASE set; use the DefraDB CLI for encrypted backups"
+    );
     let path = path.to_owned();
     let (path, dir) = spawn_blocking(move || stage(&path).map(|dir| (path, dir))).await??;
     let staged = dir.path().join("backup");
@@ -376,6 +430,49 @@ mod tests {
 
     const DATA: &str = r#"{"Book":[{"_docID":"original","_docIDNew":"alias","title":"private title"},{"title":"second"}],"Paper":[]}"#;
 
+    #[test]
+    fn full_car_review_requires_consistent_trailer_and_seal() -> Result<()> {
+        let report = "format: 1.0\nkind: full\ncollection Book bafy1: 2 documents, 5 blocks\ntrailer: bafy2\n";
+        let review = |receipt: &str, suffix: &str| {
+            car_report(
+                Path::new("books.car"),
+                512,
+                receipt,
+                &format!("{report}{suffix}"),
+            )
+        };
+        let signer = "sealed by: did:key:zAlice\n";
+        let sealed = "ok bafy2 sealed by did:key:zAlice\r\n";
+        for (receipt, suffix, status) in [
+            ("ok bafy2\n", "", "not reported"),
+            ("ok bafy2 unsealed", "sealed by: none\n", "unsealed"),
+            (sealed, signer, "signer not pinned"),
+        ] {
+            let summary = review(receipt, suffix)?;
+            assert!(summary.contains("Trailer: bafy2") && summary.contains(status));
+            assert!(summary.contains("Book: 2 documents, 5 blocks"));
+            assert!(!summary.contains("zAlice"));
+        }
+        for (receipt, suffix) in [
+            ("ok bafy3", ""),
+            ("ok bafy2", signer),
+            ("ok bafy2 unsealed", ""),
+            ("ok bafy2 unsealed", signer),
+            (sealed, "sealed by: did:key:zBob\n"),
+            (sealed, "trailer: bafy2\nsealed by: did:key:zAlice\n"),
+            ("ok bafy2 sealed by none", "sealed by: none\n"),
+            ("ok bafy2 sealed by did:key:zAlice extra", signer),
+            ("ok bafy2\nok bafy2", ""),
+            ("ok bafy2 unknown", ""),
+        ] {
+            let error = review(receipt, suffix).unwrap_err();
+            assert!(!error.to_string().contains("zAlice"));
+        }
+        let incremental = report.replace("kind: full", "kind: incremental");
+        assert!(car_report(Path::new("inc"), 512, "ok bafy2", &incremental).is_err());
+        Ok(())
+    }
+
     #[tokio::test]
     async fn export_only_publishes_valid_private_data() -> Result<()> {
         let dir = tempfile::tempdir()?;
@@ -444,6 +541,7 @@ mod tests {
             r#"{"bad name":[{}]}"#,
             r#"{"Book":[{"_docID":4}]}"#,
             r#"{"Book":[{}]}{}"#,
+            "age-encryption.org/v1\nprivate title",
         ] {
             fs::write(&path, bad)?;
             let error = prepare("unused", &path).await.unwrap_err();

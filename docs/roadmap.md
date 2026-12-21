@@ -14,6 +14,8 @@ The original seven milestones describe implemented workflows, not a production c
 
 **v0.1.0 — Linux x86-64:** [Source Network CI](https://github.com/sourcenetwork/lazydefra/actions/runs/50154036119) and [mirror CI](https://github.com/shahzadlone/lazydefra/actions/runs/50154029312) passed for `631ba232a9`. [Release notes](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) record the exact DefraDB.rs builds and limits. This checkpoint does not cover other platforms or later commits on `main`.
 
+**v0.2.0 — hold stable promotion.** RC2 passed native download checks in [Source Network](https://github.com/sourcenetwork/lazydefra/actions/runs/50518197514) and the [mirror](https://github.com/shahzadlone/lazydefra/actions/runs/50518194963), but later DefraDB builds changed CAR verification receipts. RC3 must pass both live contracts, operator acceptance and all native download checks on its own commit. Confirm the tested scope before promoting it. Live server coverage is Linux x86-64 only; the other two platforms are client targets.
+
 ## Initial release scope
 
 - Manage local and remote profiles, validate workspaces, switch targets without crossing output streams, and refuse free-form operations on read-only profiles.
@@ -111,7 +113,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 ### 20. Distribution · P0
 
 - **Implemented on `main`:** [native installers](usage.md#native-installers) and CI packaging for Linux x86-64, Apple silicon macOS and Windows x86-64. [Homebrew and Arch recipes](usage.md#package-managers) pin the published v0.1.0 source and Linux binary respectively. [Release notifications](usage.md#release-notifications) are opt-in and never install updates.
-- **Release candidate:** [v0.2.0-rc.2](usage.md#release-candidate) targets all three platforms. The [publication checks](compatibility.md#release-checkpoint) verify signed downloads on fresh native runners for both repositories. RC1 did not pass the Windows post-publication check. v0.1.0 remains the Linux-only stable release. Agree on licensing and contribution guidelines before external package submissions.
+- **Release candidate:** [v0.2.0-rc.3](usage.md#release-candidate) targets all three platforms. The [publication checks](compatibility.md#release-checkpoint) verify signed downloads on fresh native runners for both repositories. v0.1.0 remains the Linux-only stable release. Do not submit the old recipes externally; update them from a verified, licensed stable release.
 - **Acceptance:** install, verify, upgrade and uninstall on clean systems. Reject a mismatched checksum, preserve existing configuration and allow offline startup without an update check.
 
 ## Delivery order
@@ -125,13 +127,13 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 **Hardening on `main`:** [workspace format 1](usage.md#workspace-upgrades) has an explicit backed-up migration. [Release checks](compatibility.md#release-engineering-checks) drive native terminals, compare minimum and wide Playground screens, bound large-workspace workloads and check locked license metadata. The release workflow requires signed artifact provenance before publication. This is not a new production sign-off.
 
-**Remaining evidence:** verify the first multi-platform downloads and their attestations on native hosts, extend repeatable captures beyond replay, and resolve project licensing, attribution and contribution terms before external packaging. Keep the following gates for each candidate.
+**Candidate gates:** verify each repository's downloads and attestations separately. Compare the GraphQL and batch approval screens as well as replay. Review the [contribution terms](../CONTRIBUTING.md), licenses and per-target notices before packaging.
 
 - **Portability:** run Linux, macOS and Windows CI. Exercise terminal restoration, resizing, key input, path handling and process shutdown on each supported OS. Keep live server support distinct from client build support.
 - **Visual regressions:** capture deterministic terminal screenshots at minimum and wide sizes. Make the GIFs reproducible from disposable fixtures and actual keyboard sessions, with reduced-motion stills.
 - **Upgrades:** version configuration changes, test migration from older workspaces, preserve user settings and refuse unsupported newer formats without overwriting them.
 - **Performance:** track input latency, peak memory, network requests and subprocess concurrency with large collections and many nodes. Set regression budgets from measured baselines; keep paging and monitoring bounded.
-- **Supply chain:** audit dependencies, licenses and release inputs. Pin build tooling, verify checksums and publish provenance. Agree on an explicit project license and contribution guidelines before package publication.
+- **Supply chain:** audit dependencies, licenses and release inputs. Pin build tooling, verify checksums and publish provenance. Ship both project licenses and dependency notices.
 
 ## Release checks
 

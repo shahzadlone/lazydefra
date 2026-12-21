@@ -96,13 +96,26 @@ class Terminal:
         self.child.close(force=True)
 
 
-def snapshot(screen, record):
-    path = ROOT / 'tests/screens' / f'playground-{screen.columns}x{screen.lines}.txt'
-    actual = ''.join(line.rstrip() + '\n' for line in screen.display)
+def snapshot(screen, record, name='playground', origin=None):
+    if WINDOWS:  # ConPTY reflows cells; check its visible states instead.
+        return
+    path = ROOT / 'tests/screens' / f'{name}-{screen.columns}x{screen.lines}.txt'
+    rows = screen.display
+    if name == 'targets':
+        # Only the approval dialog is stable; the panels behind it include paths and errors.
+        top = next(i for i, line in enumerate(rows) if 'Review targets' in line)
+        left = rows[top].rindex('╭', 0, rows[top].index('Review targets'))
+        right = rows[top].index('╮', left) + 1
+        bottom = next(i for i in range(top + 1, len(rows)) if rows[i][left] == '╰')
+        rows = [line[left:right] for line in rows[top:bottom + 1]]
+    actual = ''.join(line.rstrip() + '\n' for line in rows)
+    if origin:
+        assert origin in actual
+        actual = actual.replace(origin, 'http://127.0.0.1:PORT_')
     if record:
         path.parent.mkdir(exist_ok=True)
         path.write_text(actual, encoding='utf-8', newline='\n')
-    elif not WINDOWS:  # ConPTY reflows cells; check its visible states, not byte parity.
+    else:
         expected = path.read_text(encoding='utf-8')
         if actual != expected:
             raise RuntimeError(''.join(difflib.unified_diff(
@@ -141,7 +154,38 @@ def replay(root, binary, env, record):
         save(frames, ROOT / 'docs/assets')
 
 
-def workspace(root, binary, env):
+def approvals(term, origin, record):
+    query = '{ Book { title } }'
+    term.send('g', 'Variables')
+    term.send('\x15' + query, query)  # Ctrl-U clears the prior draft
+    term.send('\x12', 'Review GraphQL')  # Ctrl-R
+    snapshot(term.screen, record, 'graphql', origin)
+    term.send('n', 'Variables · JSON')
+    term.send('\x1b', 'Ctrl-P')
+    term.send('Wa', '2 marked')
+    term.send('g', 'SKIP (read-only)')
+    text = '\n'.join(term.screen.display)
+    assert f'RUN  alpha · {origin}' in text and 'SKIP (read-only) observer' in text and query in text
+    snapshot(term.screen, record, 'targets', origin)
+    term.send('n', '2 marked')
+    term.send('\x1b', 'Ctrl-P')
+
+
+def late_reply(term, parent):
+    term.send(':storage stats\r', 'Run CLI?')
+    term.send('y', 'Running')
+    with parent.accept()[0] as cli:
+        cli.settimeout(5)
+        assert cli.makefile('rb').read(7) == b'pending'
+        term.send('1j', 'READ ONLY')
+        cli.sendall(b'1')
+        assert cli.recv(1) == b''
+    term.send('g', 'Read-only profile')
+    assert 'alpha-only reply' not in '\n'.join(term.screen.display)
+    term.send('k', 'alpha-only reply')
+
+
+def workspace(root, binary, env, record):
     owned = root / ('owned node.exe' if WINDOWS else 'owned node')
     subprocess.run(['rustc', '--edition=2024', ROOT / 'tests/fixtures/owned.rs', '-o', owned], check=True)
     with socket.socket() as offline, socket.socket() as parent:
@@ -170,8 +214,11 @@ readonly = true
             term.send('j', 'READ ONLY')
             term.send('g', 'Read-only profile')
             term.send('k', 'alpha  http')
+            approvals(term, origin, record)
             term.resize(110, 32)
             term.send('', 'Refresh  q Quit')  # wait for the wide footer before typing
+            approvals(term, origin, record)
+            late_reply(term, parent)
             term.send('s', 'Child started')
             with parent.accept()[0] as child:
                 child.settimeout(5)
@@ -201,8 +248,8 @@ def main():
         env.update(HOME=tmp, USERPROFILE=tmp, XDG_CONFIG_HOME=tmp, TEMP=tmp, TMP=tmp,
                    LANG='en_US.UTF-8', TERM='xterm-256color', PYTHONUTF8='1')
         replay(Path(tmp), binary, env, args.record)
-        workspace(Path(tmp), binary, env)
-    print('PTY passed: 64x18, resize, 110x32, replay review, no-clobber export, read-only, stop, restore')
+        workspace(Path(tmp), binary, env, args.record)
+    print('PTY passed: 64x18, resize, 110x32, replay, no-clobber export, GraphQL, batch, read-only, late CLI reply, stop, restore')
 
 
 if __name__ == '__main__':

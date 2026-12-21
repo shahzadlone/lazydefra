@@ -1,4 +1,4 @@
-.TH LAZYDEFRA 1 "2026-12-19" "LazyDefra 0.2.0-rc.2" "User Commands"
+.TH LAZYDEFRA 1 "2026-12-21" "LazyDefra 0.2.0-rc.3" "User Commands"
 .SH NAME
 lazydefra \- manage DefraDB nodes in a keyboard-driven terminal
 .SH SYNOPSIS
@@ -277,7 +277,10 @@ a snapshot (100 MiB maximum). Protect unencrypted files. Use a fresh
 development node with matching schemas for legacy JSON (IDs can change),
 or an empty node for full zstd CAR including history and access policies.
 CAR requires a matching CLI for local verification and inspection.
-Signatures are not checked. Check the identity and endpoint before y.
+The verified trailer and any reported seal must agree. A seal is not
+a trusted signer check. Block signatures are not requested.
+Use the standalone DefraDB CLI for encrypted backups or chains.
+Check the identity and endpoint before y.
 Inspect for partial writes before retrying.
 .TP
 .B I m

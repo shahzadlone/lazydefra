@@ -97,6 +97,14 @@ exec "$LAZYDEFRA_TEST_BINARY" "$@"
                     }
                 } else {
                     let reviewed = backup::prepare(binary, &path).await?;
+                    if car {
+                        ensure!(
+                            reviewed.summary.contains("Book: 1 documents")
+                                && reviewed.summary.contains("Seal: ")
+                                && !reviewed.summary.contains("did:key:"),
+                            "Unexpected CAR restore review"
+                        );
+                    }
                     fs::write(&path, "{}")?;
                     backup::restore(binary, &node, None, reviewed).await?;
                     let rows = explore::page(client, &node, "Book", 0, "").await?;

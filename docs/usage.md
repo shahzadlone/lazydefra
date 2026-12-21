@@ -26,7 +26,7 @@ For development builds from a trusted checkout, use `cargo run --locked`. The ch
 
 ### Release candidate
 
-[**v0.2.0-rc.2**](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.2) is for testing, not a stable upgrade. The archives include the client, both manuals, example workspaces and the optional extension tools. They do not install DefraDB. Live server compatibility is tested on Linux; the other platforms are client builds.
+[**v0.2.0-rc.3**](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.3) is for testing, not a stable upgrade. The archives include the client, both manuals, example workspaces, optional extension tools and [license notices](../README.md#license). The matching installers put the notices in `share/lazydefra` under the install prefix. They do not install DefraDB. Live server compatibility is tested on Linux; the other platforms are client builds.
 
 In a **new empty directory**, download `provenance.json` and the archive for your system from that release. Use a current [GitHub CLI](https://cli.github.com/) to verify the signed archive **before** extracting it. The bundle avoids a GitHub login; verification can still need network access for trust material. Stop if verification fails. For a full check against the release commit, see [provenance verification](compatibility.md#release-engineering-checks).
 
@@ -35,7 +35,7 @@ In a **new empty directory**, download `provenance.json` and the archive for you
 ```bash
 (
   set -e
-  tag=v0.2.0-rc.2
+  tag=v0.2.0-rc.3
   case "$(uname -s)-$(uname -m)" in
     Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
     Darwin-arm64) target=aarch64-apple-darwin ;;
@@ -55,7 +55,7 @@ In a **new empty directory**, download `provenance.json` and the archive for you
 **Windows x86-64** — run in PowerShell:
 
 ```powershell
-$tag = 'v0.2.0-rc.2'
+$tag = 'v0.2.0-rc.3'
 $file = "lazydefra-$tag-x86_64-pc-windows-msvc.tar.gz"
 gh attestation verify $file --bundle provenance.json --repo sourcenetwork/lazydefra `
   --signer-workflow sourcenetwork/lazydefra/.github/workflows/release.yml `
@@ -565,8 +565,10 @@ For the *same document*, append a space and its exact ID to the collection name.
 ### Restore into a fresh node
 
 1. Use `I e` on a disposable development node. Enter a **new absolute path** in a private directory, review and press `y`. The DefraDB build determines the format, not the extension. Neither format is encrypted. Use a filesystem supporting hard links. LazyDefra refuses symlink paths and backups over 100 MiB.
-2. Use a fresh development node and a matching CLI/server pair. **v0.20.0 JSON** contains visible documents only: create matching schemas first. IDs can change. **Full CAR + zstd** on newer builds includes definitions, history, policies and relationships: start empty. On `main`, LazyDefra runs `backup verify` and `backup inspect` locally for CAR, checking blocks and trailer, not signatures. It does not request keys, convert formats or assemble incremental backups.
+2. Use a fresh development node and a matching CLI/server pair. **v0.20.0 JSON** contains visible documents only: create matching schemas first. IDs can change. **Full CAR + zstd** on newer builds includes definitions, history, policies and relationships: start empty. LazyDefra runs `backup verify` and `backup inspect` locally. Both must agree on the trailer and any reported seal.
 3. Select the target identity independently. Use `I r`, enter the absolute path, then check the target, transport, format and counts. `j`/`k` scroll; `n` edits; Esc from the input cancels. Confirm with `y` only on the intended target. The reviewed snapshot is used even if the source file changes. Check counts, values and relations afterwards. Failures can leave partial writes; inspect before retrying.
+
+**What the seal means:** `present` does not establish that you trust the signer. `unsealed` means the CLI found no seal; `not reported` means an older CLI did not say. LazyDefra does not pin a signer or request per-block signature checks. Use the standalone CLI if you need those checks, encrypted archives or incremental chains. The backup menu refuses encrypted input and refuses export if `DEFRA_BACKUP_PASSPHRASE` is set. The `:` prompt rejects `--passphrase-file` and `--key-identity`.
 
 Export and named import use the CLI with `--development` on the **client**; that does not change the server. LazyDefra launches it once, but v0.20.0 may retry internally. With no selected identity, restore sends one unsigned HTTP request without retries. Use only development nodes you control and grant the minimum required read or update access.
 

@@ -47,7 +47,7 @@ The [pinned installer](https://github.com/sourcenetwork/lazydefra/blob/237df92f3
 
 [**v0.1.0 usage guide**](https://github.com/sourcenetwork/lazydefra/blob/v0.1.0/docs/usage.md) · [Downloads and checksums](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) · [Offline install, upgrades and removal](docs/usage.md#native-installers)
 
-**Looking for macOS, Windows or the new tools?** [Try v0.2.0-rc.2 alongside stable](docs/usage.md#release-candidate). The prerelease includes Linux x86-64, Apple silicon and Windows x86-64 binaries, both manuals and runnable examples.
+**Looking for macOS, Windows or the new tools?** [Try v0.2.0-rc.3 alongside stable](docs/usage.md#release-candidate). The prerelease includes Linux x86-64, Apple silicon and Windows x86-64 binaries, both manuals and runnable examples. Use RC3 rather than RC2 for [backups with newer DefraDB builds](docs/usage.md#restore-into-a-fresh-node).
 
 <details>
 <summary>Build the same release with Cargo</summary>
@@ -161,7 +161,7 @@ Press <kbd>F5</kbd> to review, then <kbd>y</kbd> to submit. Look for `Dune` and 
 
 ## Try the preview
 
-[**Download v0.2.0-rc.2**](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.2) · [Verify and run without replacing stable](docs/usage.md#release-candidate) · [Release checks](docs/compatibility.md#release-checkpoint)
+[**Download v0.2.0-rc.3**](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.3) · [Verify and run without replacing stable](docs/usage.md#release-candidate) · [Release checks](docs/compatibility.md#release-checkpoint)
 
 Features marked **on `main`** aren't in v0.1.0. Quit the release before opening the same sandbox in the preview. The commands below use `lazydefra-preview` for the preview executable.
 
@@ -355,7 +355,7 @@ The `PID` tags identify processes started by LazyDefra. The [example workspace](
 | **Using LazyDefra** | [Usage guide](docs/usage.md) · [Keyboard map](docs/usage.md#keyboard-map) · [Troubleshooting](docs/usage.md#troubleshooting) |
 | **Running nodes** | [Workspace settings](docs/usage.md#workspaces) · [Example TOML](examples/local.toml) · [Read-only profiles](docs/usage.md#read-only-profiles) |
 | **Terminal manuals** | [lazydefra(1)](man/lazydefra.1) · [lazydefra(5)](man/lazydefra.5) · [Install the man pages](docs/usage.md#manuals) |
-| **Contributing** | [Design](docs/design.md) · [Production checkpoint](docs/roadmap.md#production-checkpoint) · [Phase 2 roadmap](docs/roadmap.md#phase-2-plan) · [DefraDB.rs](https://github.com/sourcenetwork/defradb.rs) |
+| **Contributing** | [Workflow and terms](CONTRIBUTING.md) · [Design](docs/design.md) · [Production checkpoint](docs/roadmap.md#production-checkpoint) · [Phase 2 roadmap](docs/roadmap.md#phase-2-plan) · [DefraDB.rs](https://github.com/sourcenetwork/defradb.rs) |
 | **Compatibility** | [Agent handbook](AGENTS.md) · [Upstream upgrade runbook](docs/compatibility.md) · [Release and main CI](https://github.com/sourcenetwork/lazydefra/actions/workflows/ci.yml) |
 
 <details>
@@ -372,5 +372,9 @@ Use the [two-node tour](docs/usage.md#two-node-tour) for a live CLI and HTTP smo
 See [release checks](docs/compatibility.md#release-engineering-checks) for the pinned toolchain, native terminal recordings, performance budgets, dependency inventory and artifact verification.
 
 </details>
+
+## License
+
+LazyDefra is available under [MIT](LICENSE-MIT) **or** [Apache-2.0](LICENSE-APACHE), at your option. Dependencies retain their own terms. Starting with RC3, release archives include the project licenses, Cargo dependency notices and Rust standard library notices.
 
 <p align="center"><sub>Built with <a href="https://www.rust-lang.org/">Rust</a> and <a href="https://ratatui.rs/">Ratatui</a></sub></p>

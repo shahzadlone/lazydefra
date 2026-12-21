@@ -94,7 +94,7 @@ pub(super) fn draw(f: &mut Frame, app: &App, area: Rect, dialog: &Dialog) {
                 ),
                 Field::Restore => (
                     "Restore backup",
-                    "Absolute JSON or CAR path · fresh target only",
+                    "Plain JSON or full CAR · absolute path · fresh target only",
                 ),
             };
             let inner = modal(f, area, title, 6);

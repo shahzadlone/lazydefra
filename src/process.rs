@@ -102,7 +102,11 @@ pub fn command_args(node: &Node, identity: Option<&str>, input: &str) -> Result<
             .strip_prefix('-')
             .is_some_and(|s| s.trim_start_matches(['v', 'e', 'f']).starts_with('i'));
         ensure!(
-            !inline && !matches!(flag, "--identity" | "--secret-file"),
+            !inline
+                && !matches!(
+                    flag,
+                    "--identity" | "--secret-file" | "--key-identity" | "--passphrase-file"
+                ),
             "Inline keys and secret files are disabled; use --identity-name"
         );
     }
@@ -517,6 +521,8 @@ mod tests {
             "query --identity key",
             "query --identity=key",
             "query --secret-file=path",
+            "backup export out --passphrase-file secret",
+            "backup import in --key-identity=secret",
         ] {
             assert!(command_args(&local(), None, input).is_err(), "{input}");
         }

@@ -1,0 +1,16 @@
+╭ Review targets · y run / n edit · j/k scroll · h/l pan ────╮
+│ RUN  alpha · http://127.0.0.1:PORT_ · unsigned HTTP        │
+│ SKIP (read-only) observer · http://127.0.0.1:PORT_ · unsig │
+│                                                            │
+│ GraphQL · may write                                        │
+│ { Book { title } }                                         │
+│                                                            │
+│ Variables                                                  │
+│ {}                                                         │
+│                                                            │
+│                                                            │
+│                                                            │
+│                                                            │
+│                                                            │
+│                                                            │
+╰────────────────────────────────────────────────────────────╯

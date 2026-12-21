@@ -4,6 +4,8 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 
 ## Start here
 
+Follow the [contribution terms](CONTRIBUTING.md). Preserve both project licenses and review third-party notices whenever the locked inputs change.
+
 1. Read [the user guide](docs/usage.md), [design](docs/design.md) and the relevant [roadmap](docs/roadmap.md) acceptance criterion. Check the current tree for user edits. Do not reset or commit unrelated changes.
 2. Reproduce the affected workflow with disposable data. For API or CLI drift, follow [the compatibility runbook](docs/compatibility.md) before editing. Record the exact failing server SHA; the reported version number alone is not a reliable identifier.
 3. Keep the change focused. Do not replace the client with an embedded database, add another async runtime, or change wire formats based on a README alone.
@@ -20,7 +22,7 @@ These instructions apply to the entire repository. LazyDefra is a Rust terminal 
 | Stable packages and opt-in release checks | `Formula/lazydefra.rb`, `packaging/aur/`, `src/api/updates.rs`, `src/main.rs` |
 | Workspace validation, migration and persistence | `src/config.rs`, `tests/workspace.rs`, `scripts/check-upgrade.sh`, `examples/local.toml` |
 | Native terminals, replay snapshots and performance budgets | `scripts/check-terminal.py`, `scripts/render_terminal.py`, `tests/screens/`, `scripts/check-performance.py` |
-| Toolchain, locked licenses and provenance | `rust-toolchain.toml`, `scripts/check-supply-chain.sh`, `.github/workflows/release.yml` |
+| Toolchain, locked licenses and provenance | `rust-toolchain.toml`, `scripts/check-supply-chain.sh`, `scripts/notices.py`, `.github/workflows/release.yml` |
 | Groups, bindings, target review and results | `src/config/automation.rs`, `src/app/batch.rs`, `src/ui/batch.rs`, `examples/automation.toml` |
 | Headless commands, JSON Lines, workflow files and shared batch guards | `src/automation.rs`, `src/app/batch/plan.rs`, `tests/automation.rs`, `src/automation/live.rs`, `examples/workflows/` |
 | Opt-in executable panels and commands | `src/extensions.rs`, `src/app/extensions.rs`, `src/ui/extensions.rs`, `examples/extensions/`, `examples/node_tools.rs` |
