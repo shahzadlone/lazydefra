@@ -41,7 +41,14 @@ def collect(target, out):
             file.write(text)
             file.write(b'\n')
     sysroot = Path(subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip())
-    shutil.copyfile(sysroot / 'share/doc/rust/COPYRIGHT-library.html', out / 'COPYRIGHT-library.html')
+    docs = sysroot / 'share/doc'
+    name = 'COPYRIGHT-library.html'
+    for product in ('rust', 'rustc'):  # rustup and source installs (including Homebrew)
+        notice = docs / product / name
+        if notice.is_file():
+            shutil.copyfile(notice, out / name)
+            return
+    sys.exit(f'Missing {name} under {docs}/rust or {docs}/rustc')
 
 
 if __name__ == '__main__':

@@ -12,6 +12,8 @@ class Lazydefra < Formula
     system "cargo", "install", *std_cargo_args
     man1.install "man/lazydefra.1"
     man5.install "man/lazydefra.5"
+    # v0.2.0 assumes rustup's layout. Homebrew installs rustc's docs separately.
+    inreplace "scripts/notices.py", "share/doc/rust/", "share/doc/rustc/"
     target = Utils.safe_popen_read("rustc", "--print", "host-tuple").strip
     system "python3", "scripts/notices.py", target, "."
     pkgshare.install "LICENSE-MIT", "LICENSE-APACHE", "THIRD-PARTY-NOTICES.txt", "COPYRIGHT-library.html"

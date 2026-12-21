@@ -177,6 +177,8 @@ For the shutdown check, use a numeric loopback profile and a DNS server that rec
 
 After verifying a new stable release, update the [formula](../Formula/lazydefra.rb) and [Arch recipe](../packaging/aur/PKGBUILD) in a **separate** change. Pin the GitHub source tarball digest for Homebrew (verify its commit against the annotated tag), and the Source Network Linux asset digest for Arch (compare `SHA256SUMS` and the GitHub asset digest). Reset `pkgrel` to 1 on a version bump. Regenerate metadata with `(cd packaging/aur && makepkg --printsrcinfo > .SRCINFO)`. Push CI builds the formula in a local macOS tap and uses an isolated Arch environment to check `.SRCINFO`, install the package and remove it. Never substitute a mirror archive or skip verification. Check that the tagged source and packages carry the approved licenses and notices before external submissions.
 
+For Homebrew, compare the installed `COPYRIGHT-library.html` with the build compiler's notice under `share/doc/rustc` (rustup uses `share/doc/rust`). Remove the v0.2.0 formula's `inreplace` when the pinned source supports both layouts. A missing notice must fail the build.
+
 ## Maintaining the baseline
 
 When deliberately raising the minimum release, get the Linux amd64 archive URL and digest from the official GitHub release. Verify the archive, inspect its executable name, and record the build's `/api/v1/version` commit (or `/api/v0/version` on older builds). Update the tag, digest, expected SHA and extraction path together in the runner. Keep fixtures for any wire shapes that remain supported. Update this page and rerun both lanes.
