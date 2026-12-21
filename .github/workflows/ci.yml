@@ -18,7 +18,7 @@ concurrency:
 jobs:
   rust:
     name: Rust / ${{ matrix.os }}
-    if: github.event_name != 'schedule'
+    if: github.repository != 'shahzadlone/lazydefra' && github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -107,7 +107,7 @@ jobs:
 
   arch:
     name: Arch Linux / release package
-    if: github.event_name == 'push'
+    if: github.repository != 'shahzadlone/lazydefra' && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     container: archlinux:base-devel@sha256:77c25013573c376b92eb96021aa0e2920d7430c0cb81c44dcfe98838d4b05b4a
@@ -142,6 +142,7 @@ jobs:
 
   audit:
     name: RustSec dependency audit
+    if: github.repository != 'shahzadlone/lazydefra'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -159,6 +160,7 @@ jobs:
 
   compatibility:
     name: DefraDB.rs / ${{ matrix.target }}
+    if: github.repository != 'shahzadlone/lazydefra'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:

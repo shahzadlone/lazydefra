@@ -4,7 +4,7 @@ version = "0.2.0-rc.3"
 license = "MIT OR Apache-2.0"
 edition = "2024"
 description = "Keyboard-driven terminal workspace for DefraDB nodes"
-repository = "https://github.com/shahzadlone/lazydefra"
+repository = "https://github.com/sourcenetwork/lazydefra"
 
 [dependencies]
 anyhow = "1"

@@ -33,6 +33,11 @@
   <sub>Recorded with two local DefraDB.rs nodes &nbsp;·&nbsp; <a href="docs/assets/workspace.png">Full-size screenshot</a> &nbsp;·&nbsp; <a href="docs/usage.md#run-a-client-command">CLI demo</a> &nbsp;·&nbsp; <a href="docs/usage.md#edit-a-document">Edit a document</a></sub>
 </p>
 
+<p align="center">
+  <strong>Source Network</strong> &nbsp;·&nbsp; <a href="https://github.com/sourcenetwork/lazydefra">Repository</a> &nbsp;·&nbsp; <a href="https://github.com/sourcenetwork/lazydefra/issues">Issues</a> &nbsp;·&nbsp; <a href="https://github.com/sourcenetwork/lazydefra/pulls">Pull requests</a> &nbsp;·&nbsp; <a href="https://github.com/sourcenetwork/lazydefra/releases">Official releases</a><br>
+  <sub><a href="https://github.com/shahzadlone/lazydefra">shahzadlone/lazydefra</a> mirrors Git commits and tags only.</sub>
+</p>
+
 ## Install
 
 **[LazyDefra v0.1.0](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) · Linux x86-64** (Ubuntu 24.04-compatible glibc). No Rust, Git, `sudo` or configuration file required.

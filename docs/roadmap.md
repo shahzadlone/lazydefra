@@ -4,17 +4,17 @@
 
 ## Production checkpoint
 
-The original seven milestones describe implemented workflows, not a production certification. Before opening Phase 2, record a go/no-go decision for a specific LazyDefra commit and supported environment. Use the same candidate on both repositories. Do not promote a build with a failed, skipped or pending required check.
+The original seven milestones describe implemented workflows, not a production certification. Before opening Phase 2, record a go/no-go decision for a specific LazyDefra commit and supported environment. Source Network is the sole release authority. Do not promote a build with a failed, skipped or pending required check there.
 
 - **Build:** formatting, Clippy, offline tests, the [dependency audit](compatibility.md#release-checkpoint), every example workspace and both rendered manuals pass. Check installation and first launch from a clean home.
 - **Compatibility:** both [CI lanes](compatibility.md) run the real contract on the pinned release and the exact upstream `main` revision. Record both server SHAs. A missing artifact is not a pass or an API regression.
 - **Operator exercise:** repeat the workflows below on disposable data at 64 × 18 and a wider size. Check cancellation, an unreachable target, stale replies after switching profiles, terminal restoration and cleanup of owned processes only.
 - **Data safety:** verify reviewed targets, read-only exclusions, stale-edit refusal, ambiguous write outcomes, identity isolation and fresh-node restore. Identify unsupported transports and operational limits explicitly. Never treat development-mode backups as a production disaster-recovery plan.
-- **Sign-off:** link the two CI runs, list tested platforms and remaining risks, and obtain confirmation before starting the next feature phase. Shipping source to `main` and approving a production release are separate decisions.
+- **Sign-off:** link the Source Network CI and publication runs, list tested platforms and remaining risks, and obtain confirmation before starting the next feature phase. Shipping source to `main` and approving a production release are separate decisions.
 
 **v0.1.0 — Linux x86-64:** [Source Network CI](https://github.com/sourcenetwork/lazydefra/actions/runs/50154036119) and [mirror CI](https://github.com/shahzadlone/lazydefra/actions/runs/50154029312) passed for `631ba232a9`. [Release notes](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) record the exact DefraDB.rs builds and limits. This checkpoint does not cover other platforms or later commits on `main`.
 
-**v0.2.0 — hold stable promotion.** RC2 passed native download checks in [Source Network](https://github.com/sourcenetwork/lazydefra/actions/runs/50518197514) and the [mirror](https://github.com/shahzadlone/lazydefra/actions/runs/50518194963), but later DefraDB builds changed CAR verification receipts. RC3 must pass both live contracts, operator acceptance and all native download checks on its own commit. Confirm the tested scope before promoting it. Live server coverage is Linux x86-64 only; the other two platforms are client targets.
+**v0.2.0 — hold stable promotion.** [RC3](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.3) (`f431de6410`) passed [Source Network CI](https://github.com/sourcenetwork/lazydefra/actions/runs/50856216451), compact and wide operator exercises and [all three signed download checks](https://github.com/sourcenetwork/lazydefra/actions/runs/50859317484). Linux x86-64 exercised DefraDB.rs v0.20.0 (`27342659`) and upstream `main` (`e4947af9`). Apple silicon macOS and Windows x86-64 are client targets only. Confirm this scope before tagging stable.
 
 ## Initial release scope
 
@@ -113,7 +113,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 ### 20. Distribution · P0
 
 - **Implemented on `main`:** [native installers](usage.md#native-installers) and CI packaging for Linux x86-64, Apple silicon macOS and Windows x86-64. [Homebrew and Arch recipes](usage.md#package-managers) pin the published v0.1.0 source and Linux binary respectively. [Release notifications](usage.md#release-notifications) are opt-in and never install updates.
-- **Release candidate:** [v0.2.0-rc.3](usage.md#release-candidate) targets all three platforms. The [publication checks](compatibility.md#release-checkpoint) verify signed downloads on fresh native runners for both repositories. v0.1.0 remains the Linux-only stable release. Do not submit the old recipes externally; update them from a verified, licensed stable release.
+- **Release candidate:** [v0.2.0-rc.3](usage.md#release-candidate) targets all three platforms. The [publication checks](compatibility.md#release-checkpoint) verify Source Network downloads on fresh native runners. v0.1.0 remains the Linux-only stable release. Do not submit the old recipes externally; update them from a verified, licensed stable release.
 - **Acceptance:** install, verify, upgrade and uninstall on clean systems. Reject a mismatched checksum, preserve existing configuration and allow offline startup without an update check.
 
 ## Delivery order
@@ -127,7 +127,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 
 **Hardening on `main`:** [workspace format 1](usage.md#workspace-upgrades) has an explicit backed-up migration. [Release checks](compatibility.md#release-engineering-checks) drive native terminals, compare minimum and wide Playground screens, bound large-workspace workloads and check locked license metadata. The release workflow requires signed artifact provenance before publication. This is not a new production sign-off.
 
-**Candidate gates:** verify each repository's downloads and attestations separately. Compare the GraphQL and batch approval screens as well as replay. Review the [contribution terms](../CONTRIBUTING.md), licenses and per-target notices before packaging.
+**Candidate gates:** verify Source Network downloads and attestations against the reviewed tag and commit. Compare the GraphQL and batch approval screens as well as replay. Review the [contribution terms](../CONTRIBUTING.md), licenses and per-target notices before packaging.
 
 - **Portability:** run Linux, macOS and Windows CI. Exercise terminal restoration, resizing, key input, path handling and process shutdown on each supported OS. Keep live server support distinct from client build support.
 - **Visual regressions:** capture deterministic terminal screenshots at minimum and wide sizes. Make the GIFs reproducible from disposable fixtures and actual keyboard sessions, with reduced-motion stills.

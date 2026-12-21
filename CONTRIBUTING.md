@@ -4,6 +4,8 @@ LazyDefra is the terminal client for [DefraDB.rs](https://github.com/sourcenetwo
 
 ## Propose a change
 
+Use [Source Network issues](https://github.com/sourcenetwork/lazydefra/issues) for bugs and proposals, even if you cloned the Git mirror.
+
 1. For a bug, include the LazyDefra revision, OS, terminal size, exact server and CLI commits, minimal steps, expected result and observed result. Use disposable data. Do not post private workspaces, keys, tokens, query histories or raw logs.
 2. For a new workflow or a change to supported platforms, discuss the use case, risks and acceptance criteria in an issue first.
 3. Branch from `main`. Keep the change focused. Include a regression case for changed behavior, update the guide and manuals for user-facing changes, and open a pull request against [Source Network](https://github.com/sourcenetwork/lazydefra/pulls). Maintainers handle mirroring and release tags.

@@ -86,7 +86,7 @@ To remove it, run `brew uninstall sourcenetwork/lazydefra/lazydefra` then `brew 
 
 **Arch Linux x86-64:** install `base-devel` and review the [AUR-format recipe](../packaging/aur/PKGBUILD) from a trusted checkout. As a regular user in `packaging/aur`, run `makepkg --verifysource` then `makepkg -si`. For upgrades use a fresh copy of the updated recipe. Remove with `sudo pacman -R lazydefra-bin`. There is no need to run the native installer as well.
 
-Never bypass a checksum failure. Verify the tag, repository and download, then start with a clean build directory. The two GitHub repositories build independently: matching filenames do not imply matching bytes. These recipes use **sourcenetwork**.
+Never bypass a checksum failure. Verify the tag, repository and download, then start with a clean build directory. Use only [Source Network releases](https://github.com/sourcenetwork/lazydefra/releases). Older assets on the Git mirror were built separately and are not interchangeable.
 
 ### Release notifications
 
