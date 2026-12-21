@@ -223,6 +223,11 @@ impl Cluster {
             pinc || has("--p2paddr"),
             "DefraDB must support loopback pinc or libp2p"
         );
+        // The release's default 30s replication backoff outlasts a checkpoint.
+        // Only adjust the owned libp2p nodes, never a workspace process.
+        if !pinc && has("--replicator-retry-intervals") {
+            args.push("--replicator-retry-intervals=1,2,4".into());
+        }
         if has("--workers") && has("--worker-placement") {
             args.extend(["--workers=1", "--worker-placement=unpinned"].map(String::from));
         }

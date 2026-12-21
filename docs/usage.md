@@ -414,12 +414,14 @@ Start with **Star** for DefraDB.rs v0.20.0 or current `main`. Before starting, *
 
 | Key | What to look for |
 | :--- | :--- |
-| `s` | Seed three Notes on `n1`. All five nodes must show matching heads. Star uses direct pushes; Hub uses topic subscriptions. |
+| `s` | Seed three Notes on `n1`. Star checks matching heads before adding each successive push target. Hub uses topic subscriptions. All five nodes must agree. |
 | `p` | Unsubscribe from the topic-only hub or remove the star pushes. Disconnect the last node and check both sides for up to five seconds. Two snapshots must show isolation, 750 ms apart on v0.20.0 or 250 ms on pinc. The hub stays up but does not relay peer connections. |
 | `w` | Write `west` and `east` concurrently to the first Note on opposite sides. Look for distinct new heads on `n1` and `n5`. |
 | `c` | Replay the eastern branch to `n1`. After observing both tips, write `revision: 1` to create a merge and push it to all peers. Both parent IDs and every fixture head must match the expected result. Hub mode then restores subscriptions. |
 
 Review each action with **y** to proceed or **n** to cancel. Wait for the status before the next step. **a** reviews all four steps as one replay. The table is a checkpoint, not a live monitor: it shows the first Note's head suffixes. Pan with `h`/`l` for full branch and merge IDs. Agreement covers the fixtures, not unrelated data. The partition is an observed cut in DefraDB routes, not an OS firewall.
+
+Direct pushes share a 15-second delivery window per checkpoint. If delivery through `n3` is inconclusive, for example, the run could not verify the first three nodes together. It stops without adding further targets or repeating a write. Disposable v0.20.0 nodes use shorter replication backoff intervals (1, 2, then 4 seconds); workspace nodes are unaffected.
 
 [Watch the hub experiment](assets/playground.gif) · [Still image](assets/playground.png)
 

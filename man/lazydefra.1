@@ -156,7 +156,9 @@ Failures do not roll back changes. Only run trusted programs: no sandbox.
 Open Network Playground on disposable development nodes.
 Toggle the built-in star or pinc hub with t before starting.
 Use s to seed, p to partition, w for concurrent writes and c to reconnect
-and compare heads, or a for all four steps. Use r to reset, d to remove
+and compare heads, or a for all four steps. Direct pushes check delivery
+before adding the next target, with 15 seconds for the whole checkpoint.
+Use r to reset, d to remove
 and e to export lazydefra-replay.toml without overwriting an existing file.
 Review with y to proceed or n to cancel. Escape interrupts a running
 experiment and removes its temporary data. Ctrl+C exits the application.

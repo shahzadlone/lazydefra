@@ -121,20 +121,41 @@ impl Run {
         heads::single_tips(&self.client, self.nodes(), "Note", &self.ids).await
     }
 
-    async fn agreed(&self) -> Result<Vec<Vec<String>>> {
+    async fn agreed(&self, push: bool) -> Result<Vec<Vec<String>>> {
+        // A replicator acknowledgement starts a background replay. Overlapping
+        // replays can lose libp2p streams. Gate each new push on actual delivery,
+        // keeping one deadline and a final sample of every node together.
+        let last = self.nodes().len() - 1;
+        let mut peer = if push { 1 } else { last };
         timeout(SETTLE, async {
             loop {
-                self.check()?;
-                if let Ok(tips) = self.sample().await
-                    && tips[1..].iter().all(|row| row == &tips[0])
-                {
-                    return Ok(tips);
+                if push {
+                    self.link(0, AddReplicator, peer).await?;
                 }
-                sleep(Duration::from_millis(150)).await;
+                loop {
+                    self.check()?;
+                    let nodes = &self.nodes()[..=peer];
+                    if let Ok(tips) =
+                        heads::single_tips(&self.client, nodes, "Note", &self.ids).await
+                        && tips[1..].iter().all(|row| row == &tips[0])
+                    {
+                        if peer == last {
+                            return Ok(tips);
+                        }
+                        peer += 1;
+                        break;
+                    }
+                    sleep(Duration::from_millis(150)).await;
+                }
             }
         })
         .await
-        .context("Inconclusive: not all fixture heads matched within 15s")?
+        .with_context(|| {
+            format!(
+                "Inconclusive: delivery through n{} not verified within 15s; no replay repeated",
+                peer + 1
+            )
+        })?
     }
 
     pub async fn start(&mut self, scenario: &Scenario) -> Result<()> {
@@ -194,12 +215,7 @@ impl Run {
             ensure!(!self.ids.iter().any(|x| x == id), "Duplicate fixture ID");
             self.ids.push(id.to_owned());
         }
-        if scenario.topology == Topology::Star {
-            for peer in 1..scenario.nodes {
-                self.link(0, AddReplicator, peer).await?;
-            }
-        }
-        self.tips = self.agreed().await?;
+        self.tips = self.agreed(scenario.topology == Topology::Star).await?;
         Ok(())
     }
 
@@ -384,10 +400,7 @@ impl Run {
                 && merge.parents.contains(east),
             "Could not verify both parents"
         );
-        for peer in 1..=last {
-            self.link(0, AddReplicator, peer).await?;
-        }
-        let tips = self.agreed().await?;
+        let tips = self.agreed(true).await?;
         ensure!(
             tips[0][0] == merge.cid && tips[0][1..] == self.tips[0][1..],
             "Unexpected heads after merge"
