@@ -14,7 +14,7 @@ The original seven milestones describe implemented workflows, not a production c
 
 **v0.1.0 — Linux x86-64:** [Source Network CI](https://github.com/sourcenetwork/lazydefra/actions/runs/50154036119) and [mirror CI](https://github.com/shahzadlone/lazydefra/actions/runs/50154029312) passed for `631ba232a9`. [Release notes](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.1.0) record the exact DefraDB.rs builds and limits. This checkpoint does not cover other platforms or later commits on `main`.
 
-**v0.2.0 — supported scope.** [RC3](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.3) (`f431de6410`) passed [Source Network CI](https://github.com/sourcenetwork/lazydefra/actions/runs/50856216451), compact and wide operator exercises and [all three signed download checks](https://github.com/sourcenetwork/lazydefra/actions/runs/50859317484). Linux x86-64 exercised DefraDB.rs v0.20.0 (`27342659`) and upstream `main` (`e4947af9`). Apple silicon macOS and Windows x86-64 are client targets only. The [stable release notes](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0) record the separate stable build and server revisions.
+**v0.2.0 — supported scope.** [RC3](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0-rc.3) (`f431de6410`) passed [Source Network CI](https://github.com/sourcenetwork/lazydefra/actions/runs/50856216451), compact and wide operator exercises and [all three signed download checks](https://github.com/sourcenetwork/lazydefra/actions/runs/50859317484). Linux x86-64 exercised DefraDB.rs v0.20.0 (`27342659`) and upstream `main` (`e4947af9`). Apple silicon macOS and Windows x86-64 are client targets only. [Stable v0.2.0](https://github.com/sourcenetwork/lazydefra/releases/tag/v0.2.0) (`fda431a1b2`) passed [CI](https://github.com/sourcenetwork/lazydefra/actions/runs/50870206448) against `27342659` and `13fadb24` and [all three native download checks](https://github.com/sourcenetwork/lazydefra/actions/runs/50871727046).
 
 ## Initial release scope
 
@@ -113,7 +113,7 @@ Release exercise: follow the [two-node walkthrough](usage.md#two-node-tour), swi
 ### 20. Distribution · P0
 
 - **Included in v0.2.0:** [native installers](usage.md#native-installers) and CI packaging for Linux x86-64, Apple silicon macOS and Windows x86-64. [Homebrew and Arch recipes](usage.md#package-managers) pin the source and Linux binary respectively. [Release notifications](usage.md#release-notifications) are opt-in and never install updates.
-- **Distribution:** [v0.2.0](usage.md#verify-a-download) targets all three platforms. The [publication checks](compatibility.md#release-checkpoint) verify Source Network downloads on fresh native runners. Update the recipes separately after verifying the release.
+- **Distribution:** [v0.2.0](usage.md#verify-a-download) targets all three platforms. The [publication checks](compatibility.md#release-checkpoint) verify Source Network downloads on fresh native runners. Homebrew and Arch pin the verified v0.2.0 source and Linux archive respectively.
 - **Acceptance:** install, verify, upgrade and uninstall on clean systems. Reject a mismatched checksum, preserve existing configuration and allow offline startup without an update check.
 
 ## Delivery order

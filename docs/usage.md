@@ -72,7 +72,7 @@ Press **a** to review, **n** to cancel and **q** to quit. No server or DefraDB e
 
 ### Package managers
 
-Use one installation method per binary. Run `command -v lazydefra` to check which copy wins on `PATH`. Check the version in each recipe before installing. Both install the client and manuals, not DefraDB. They pin different inputs: Homebrew verifies the source archive, Arch verifies the prebuilt Linux archive. Neither is a submission to an external registry.
+Use one installation method per binary. Run `command -v lazydefra` to check which copy wins on `PATH`. Both recipes install the v0.2.0 client, manuals and license notices, not DefraDB. They pin different inputs: Homebrew verifies the source archive, Arch verifies the prebuilt Linux archive. Neither is a submission to an external registry.
 
 **Homebrew:** review the [formula](../Formula/lazydefra.rb) and use the [tap commands](../README.md#install). The tap points at this repository, not Homebrew Core. It uses Rust at build time and the release's `Cargo.lock`. To upgrade after a formula change:
 

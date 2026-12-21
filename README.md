@@ -76,7 +76,7 @@ Cargo installs the binary only, normally in `~/.cargo/bin`.
 </details>
 
 <details>
-<summary><strong>Homebrew or Arch Linux</strong> · check the pinned version before installing</summary>
+<summary><strong>Homebrew or Arch Linux</strong> · v0.2.0 with both manuals and license notices</summary>
 
 **Homebrew** builds the pinned release from source. Review the [formula](Formula/lazydefra.rb) before trusting it.
 

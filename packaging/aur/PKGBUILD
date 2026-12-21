@@ -1,16 +1,16 @@
 pkgname=lazydefra-bin
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc='Keyboard-driven terminal workspace for DefraDB nodes'
 arch=('x86_64')
 url='https://github.com/sourcenetwork/lazydefra'
-# No license was declared for this release. Do not redistribute the archive.
+license=('MIT OR Apache-2.0')
 depends=('glibc' 'libgcc')
 provides=("lazydefra=$pkgver")
 conflicts=('lazydefra')
 options=('!strip' '!debug')
 source=("$url/releases/download/v$pkgver/lazydefra-v$pkgver-x86_64-unknown-linux-gnu.tar.gz")
-sha256sums=('705d37a71d1251078fc3798ab54785aca85828fd47a340fefa61ce69a60b0a09')
+sha256sums=('8e9503484638829b2ae0a670e0c6805cab316ebf1f00ebd670139f70f9e5db79')
 
 check() {
     [[ $(./lazydefra --version) == "lazydefra $pkgver" ]]
@@ -21,4 +21,6 @@ package() {
     install -Dm755 lazydefra "$pkgdir/usr/bin/lazydefra"
     install -Dm644 man/lazydefra.1 "$pkgdir/usr/share/man/man1/lazydefra.1"
     install -Dm644 man/lazydefra.5 "$pkgdir/usr/share/man/man5/lazydefra.5"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" \
+        LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt COPYRIGHT-library.html
 }

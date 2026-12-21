@@ -136,6 +136,9 @@ jobs:
           runuser -u builder -- lazydefra -c /home/builder/workspace.toml --check
           cp workspace.toml original
           for n in 1 5; do test -s "/usr/share/man/man$n/lazydefra.$n"*; done
+          for notice in LICENSE-MIT LICENSE-APACHE THIRD-PARTY-NOTICES.txt COPYRIGHT-library.html; do
+            test -s "/usr/share/licenses/lazydefra-bin/$notice"
+          done
           pacman --config "$config" -R --noconfirm lazydefra-bin
           test ! -e /usr/bin/lazydefra
           cmp workspace.toml original

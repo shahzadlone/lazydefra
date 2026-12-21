@@ -1,16 +1,17 @@
 pkgbase = lazydefra-bin
 	pkgdesc = Keyboard-driven terminal workspace for DefraDB nodes
-	pkgver = 0.1.0
+	pkgver = 0.2.0
 	pkgrel = 1
 	url = https://github.com/sourcenetwork/lazydefra
 	arch = x86_64
+	license = MIT OR Apache-2.0
 	depends = glibc
 	depends = libgcc
-	provides = lazydefra=0.1.0
+	provides = lazydefra=0.2.0
 	conflicts = lazydefra
 	options = !strip
 	options = !debug
-	source = https://github.com/sourcenetwork/lazydefra/releases/download/v0.1.0/lazydefra-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
-	sha256sums = 705d37a71d1251078fc3798ab54785aca85828fd47a340fefa61ce69a60b0a09
+	source = https://github.com/sourcenetwork/lazydefra/releases/download/v0.2.0/lazydefra-v0.2.0-x86_64-unknown-linux-gnu.tar.gz
+	sha256sums = 8e9503484638829b2ae0a670e0c6805cab316ebf1f00ebd670139f70f9e5db79
 
 pkgname = lazydefra-bin
